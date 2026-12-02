@@ -477,6 +477,29 @@ fn audio_players_match_python_edition() {
     )
     .unwrap();
     assert_eq!(g["tail_ms"].as_u64().unwrap(), TAIL_MS as u64);
+    for c in g["installs"].as_array().unwrap() {
+        let tools: Vec<&str> = c[2]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_str().unwrap())
+            .collect();
+        let want: Vec<String> = c[3]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(
+            dictz::audioplay::install_command(
+                c[0].as_str().unwrap(),
+                c[1].as_str().unwrap(),
+                &tools
+            ),
+            want,
+            "{c}"
+        );
+    }
     for c in g["commands"].as_array().unwrap() {
         let s = |i: usize| c[i].as_str().unwrap().to_string();
         let want: Vec<String> = c[6]

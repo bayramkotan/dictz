@@ -139,6 +139,17 @@ QWidget#find_bar {{ background: {header}; border-top: 1px solid {border}; }}
 QProgressBar {{ border: 1px solid {border}; border-radius: 2px; background: {bg}; height: 8px; text-align: center; }}
 QProgressBar::chunk {{ background: {accent}; }}
 QToolTip {{ background: {panel}; color: {text}; border: 1px solid {border}; padding: 3px 5px; }}
+QFrame#popup_frame {{ border: 1px solid {_mix(border, text, 0.25)}; background: {panel}; }}
+QWidget#popup_bar {{ background: {header}; border-bottom: 1px solid {border}; }}
+QWidget#popup_dict_row {{ background: {bg}; border-bottom: 1px solid {border}; }}
+QLineEdit#popup_word {{ background: transparent; border: 1px solid transparent; padding: 1px 5px; font-weight: 600; font-size: {size + 1}px; }}
+QLineEdit#popup_word:hover {{ border-color: {border}; }}
+QLineEdit#popup_word:focus {{ background: {panel}; border-color: {accent}; }}
+QToolButton#popup_btn {{ background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 2px; }}
+QToolButton#popup_btn:hover {{ background: {hover}; border-color: {border}; }}
+QToolButton#popup_btn:checked {{ background: {sel_bg}; border-color: {_mix(accent, bg, 0.5)}; }}
+QFrame#popup_frame QTextBrowser {{ border: none; }}
+QSizeGrip {{ background: transparent; }}
 """
 
 

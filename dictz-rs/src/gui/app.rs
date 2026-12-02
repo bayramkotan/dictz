@@ -215,6 +215,13 @@ struct Popup {
     left_at: Option<Instant>,
     focused: bool,
     size: Option<egui::Vec2>,
+    /// Words shown in the popup (back / forward), newest last.
+    history: Vec<String>,
+    hist_pos: usize,
+    /// The next lookup comes from back / forward: not added to `history`.
+    going: bool,
+    /// The dictionary to scroll to (dictionary bar click).
+    scroll_to: Option<usize>,
 }
 
 impl Default for Popup {
@@ -231,6 +238,10 @@ impl Default for Popup {
             left_at: None,
             focused: false,
             size: None,
+            history: Vec::new(),
+            hist_pos: 0,
+            going: false,
+            scroll_to: None,
         }
     }
 }
@@ -300,6 +311,8 @@ pub struct DictzApp {
     show_about: bool,
     show_shortcuts: bool,
     show_cli: bool,
+    /// The filter box of the command-line help window.
+    cli_filter: String,
     info: Option<String>,
     update_rx: Option<Receiver<Result<String, String>>>,
     update_silent: bool,
@@ -413,6 +426,7 @@ impl DictzApp {
             show_about: false,
             show_shortcuts: false,
             show_cli: false,
+            cli_filter: String::new(),
             info: None,
             update_rx: None,
             update_silent: true,
@@ -518,6 +532,22 @@ impl DictzApp {
         };
         self.popup.word = word.clone();
         self.popup.edit = word.clone();
+        self.popup.scroll_to = None;
+        if !std::mem::take(&mut self.popup.going)
+            && self.popup.history.get(self.popup.hist_pos) != Some(&word)
+        {
+            let keep = if self.popup.history.is_empty() {
+                0
+            } else {
+                self.popup.hist_pos + 1
+            };
+            self.popup.history.truncate(keep);
+            self.popup.history.push(word.clone());
+            if self.popup.history.len() > 50 {
+                self.popup.history.remove(0);
+            }
+            self.popup.hist_pos = self.popup.history.len() - 1;
+        }
         if !self.popup.open {
             self.popup.open = true;
             self.popup.entered = false;
@@ -558,6 +588,9 @@ impl DictzApp {
     }
 
     fn handle_services(&mut self, ctx: &egui::Context) {
+        if self.services.tray_retry_due() {
+            self.services.configure(&self.prefs);
+        }
         let focused = ctx.input(|i| i.focused) || self.popup.focused;
         for ev in self.services.poll() {
             if std::env::var_os("DICTZ_DEBUG").is_some() {
@@ -615,6 +648,11 @@ impl DictzApp {
                         self.prefs_win = Some(PrefsWindow::new(&self.prefs));
                     }
                     TrayAction::Quit => self.quit(ctx),
+                    TrayAction::Autostart(on) => {
+                        self.set_pref("general.autostart", Value::from(on));
+                        self.sync_autostart();
+                        self.services.configure(&self.prefs);
+                    }
                 },
                 SvcEvent::Remote(req) => {
                     let word = req["word"].as_str().unwrap_or("").trim().to_string();
@@ -657,6 +695,11 @@ impl DictzApp {
         }
     }
 
+    /// The scan popup, made like GoldenDict's: no window frame; one thin
+    /// strip (back / forward, the word, sound, dictionary bar, open in the
+    /// main window, pin, close) that moves the window when dragged; the
+    /// dictionary bar of the dictionaries that answered; the articles edge to
+    /// edge; a resize corner. Same window as the Python edition.
     fn popup_viewport(&mut self, ctx: &egui::Context) {
         if !self.popup.open {
             self.popup.focused = false;
@@ -668,6 +711,8 @@ impl DictzApp {
             .with_title(tr("dictz — tarama"))
             .with_inner_size([w, h])
             .with_min_inner_size([240.0, 160.0])
+            .with_decorations(false)
+            .with_resizable(true)
             .with_taskbar(false)
             .with_icon(Arc::new(egui::IconData {
                 rgba: crate::icon::app_icon_rgba(64),
@@ -684,130 +729,358 @@ impl DictzApp {
         let mut close = false;
         let mut lookup: Option<String> = None;
         let mut open_main: Option<String> = None;
+        let mut play_first = false;
+        let mut toggle_bar = false;
         let mut clicks: Vec<(String, Click)> = Vec::new();
+        let show_bar = self.prefs.bool("scan.dictionary_bar");
         ctx.show_viewport_immediate(id, builder, |ctx, _class| {
             if ctx.input(|i| i.viewport().close_requested() || i.key_pressed(Key::Escape)) {
                 close = true;
             }
+            let (alt_left, alt_right) = ctx.input(|i| {
+                (
+                    i.modifiers.alt && i.key_pressed(Key::ArrowLeft),
+                    i.modifiers.alt && i.key_pressed(Key::ArrowRight),
+                )
+            });
             self.popup.focused = ctx.input(|i| i.focused);
             if let Some(r) = ctx.input(|i| i.viewport().inner_rect) {
                 self.popup.size = Some(r.size());
             }
-            egui::TopBottomPanel::top("popup-bar").show(ctx, |ui| {
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    let edit = egui::TextEdit::singleline(&mut self.popup.edit)
-                        .hint_text(tr("Kelime…"))
-                        .desired_width((ui.available_width() - 130.0).max(80.0));
-                    let r = ui.add(edit);
-                    if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
-                        lookup = Some(self.popup.edit.trim().to_string());
+            let dark = ctx.style().visuals.dark_mode;
+            let strip_fill = ctx.style().visuals.faint_bg_color;
+            let line = ctx.style().visuals.widgets.noninteractive.bg_stroke;
+            let (can_back, can_fwd) = (
+                self.popup.hist_pos > 0,
+                self.popup.hist_pos + 1 < self.popup.history.len(),
+            );
+            let mut go: Option<usize> = None;
+            if alt_left && can_back {
+                go = Some(self.popup.hist_pos - 1);
+            }
+            if alt_right && can_fwd {
+                go = Some(self.popup.hist_pos + 1);
+            }
+            let has_sound = match &self.popup.content {
+                Content::Articles(groups) => groups.iter().any(|g| {
+                    g.articles
+                        .iter()
+                        .any(|a| render::first_audio(&a.lines).is_some())
+                }),
+                _ => false,
+            };
+            egui::TopBottomPanel::top("popup-bar")
+                .frame(
+                    egui::Frame::NONE
+                        .fill(strip_fill)
+                        .inner_margin(egui::Margin::symmetric(3, 2))
+                        .stroke(egui::Stroke::NONE),
+                )
+                .show_separator_line(true)
+                .show(ctx, |ui| {
+                    // the strip's empty space moves the window
+                    let bg = ui.interact(
+                        ui.max_rect(),
+                        egui::Id::new("popup-drag"),
+                        egui::Sense::click_and_drag(),
+                    );
+                    if bg.drag_started() {
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
                     }
-                    let pin = if self.popup.pinned {
-                        format!("📌 {}", tr("Sabit"))
-                    } else {
-                        "📌".to_string()
-                    };
-                    if ui
-                        .selectable_label(self.popup.pinned, pin)
-                        .on_hover_text(tr("Sabitle (fare çıkınca kapanmaz)"))
-                        .clicked()
-                    {
-                        self.popup.pinned = !self.popup.pinned;
-                    }
-                    if ui
-                        .button("⤢")
-                        .on_hover_text(tr("Ana pencerede aç"))
-                        .clicked()
-                    {
-                        open_main = Some(self.popup.word.clone());
-                    }
-                    if ui.button("✕").on_hover_text(tr("Kapat (Esc)")).clicked() {
-                        close = true;
-                    }
-                });
-                if let Content::Articles(groups) = &self.popup.content {
-                    let n: usize = groups.iter().map(|g| g.articles.len()).sum();
-                    ui.weak(tr_args(
-                        "{n} madde · {m} sözlük",
-                        &[("n", &n), ("m", &groups.len())],
-                    ));
-                }
-                ui.add_space(2.0);
-            });
-            egui::CentralPanel::default().show(ctx, |ui| {
-                let ready =
-                    ui.fonts(|f| f.families().contains(&FontFamily::Name(fonts::BOLD.into())));
-                if !ready {
-                    ui.ctx().request_repaint();
-                    return;
-                }
-                let opts = self.article_opts(ui, false);
-                let size = opts.size;
-                let head_scale = self.prefs.float("article.headword_scale") as f32;
-                let accent = ui.visuals().hyperlink_color;
-                let mut find = render::Find::default();
-                egui::ScrollArea::vertical()
-                    .id_salt(("popup", self.popup.generation))
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| match &self.popup.content {
-                        Content::Articles(groups) => {
-                            for g in groups {
-                                ui.add_space(4.0);
-                                ui.label(
-                                    RichText::new(&g.dict)
-                                        .size(size * 0.8)
-                                        .color(accent)
-                                        .strong(),
+                    uiicons::flat(ui);
+                    ui.spacing_mut().item_spacing.x = 0.0;
+                    ui.horizontal(|ui| {
+                        if uiicons::button(ui, "back", &tr("Geri"), false, can_back).clicked() {
+                            go = Some(self.popup.hist_pos.saturating_sub(1));
+                        }
+                        if uiicons::button(ui, "forward", &tr("İleri"), false, can_fwd).clicked() {
+                            go = Some(self.popup.hist_pos + 1);
+                        }
+                        ui.add_space(3.0);
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if uiicons::button(ui, "close", &tr("Kapat (Esc)"), false, true)
+                                .clicked()
+                            {
+                                close = true;
+                            }
+                            if uiicons::button(
+                                ui,
+                                "pin",
+                                &tr("Sabitle (fare çıkınca kapanmaz)"),
+                                self.popup.pinned,
+                                true,
+                            )
+                            .clicked()
+                            {
+                                self.popup.pinned = !self.popup.pinned;
+                            }
+                            if uiicons::button(
+                                ui,
+                                "main-window",
+                                &tr("Ana pencerede aç"),
+                                false,
+                                true,
+                            )
+                            .clicked()
+                            {
+                                open_main = Some(self.popup.word.clone());
+                            }
+                            if uiicons::button(ui, "dict", &tr("Sözlük çubuğu"), show_bar, true)
+                                .clicked()
+                            {
+                                toggle_bar = true;
+                            }
+                            if uiicons::button(ui, "sound", &tr("Sesi çal"), false, has_sound)
+                                .clicked()
+                            {
+                                play_first = true;
+                            }
+                            ui.add_space(3.0);
+                            let size = ui.text_style_height(&egui::TextStyle::Body) + 1.0;
+                            let edit = egui::TextEdit::singleline(&mut self.popup.edit)
+                                .hint_text(tr("Kelime…"))
+                                .font(egui::FontId::new(
+                                    size,
+                                    FontFamily::Name(fonts::BOLD.into()),
+                                ))
+                                .frame(false)
+                                .margin(egui::Margin::symmetric(4, 2))
+                                .desired_width(ui.available_width());
+                            let r = ui.add(edit);
+                            if r.hovered() || r.has_focus() {
+                                let c = if r.has_focus() {
+                                    ui.visuals().selection.stroke.color
+                                } else {
+                                    line.color
+                                };
+                                ui.painter().rect_stroke(
+                                    r.rect,
+                                    3.0,
+                                    egui::Stroke::new(1.0_f32, c),
+                                    egui::StrokeKind::Inside,
                                 );
-                                for a in &g.articles {
-                                    ui.label(
-                                        RichText::new(&a.headword)
-                                            .font(egui::FontId::new(
-                                                size * head_scale,
-                                                FontFamily::Name(fonts::BOLD.into()),
-                                            ))
-                                            .strong(),
-                                    );
-                                    let mut local = Vec::new();
-                                    let mut media = MediaCache {
-                                        qm: &self.qm,
-                                        dict: &g.dict,
-                                        cache: &mut self.media_cache,
-                                    };
-                                    render::lines(
-                                        ui, &a.lines, &opts, &g.dict, &mut media, &mut find,
-                                        &mut local,
-                                    );
-                                    clicks.extend(local.into_iter().map(|c| (g.dict.clone(), c)));
-                                    ui.add_space(size * 0.5);
-                                }
-                                ui.separator();
                             }
-                        }
-                        Content::NotFound { query, suggestions } => {
-                            ui.add_space(12.0);
-                            ui.label(RichText::new(tr("Sonuç yok")).size(size * 1.2).strong());
-                            ui.label(tr_args(
-                                "“{word}” için hiçbir sözlükte eşleşme bulunamadı.",
-                                &[("word", query)],
-                            ));
-                            if !suggestions.is_empty() {
-                                ui.add_space(8.0);
-                                ui.strong(tr("Bunu mu demek istediniz?"));
-                                for (w, score) in suggestions {
-                                    ui.horizontal(|ui| {
-                                        if ui.link(w).clicked() {
-                                            lookup = Some(w.clone());
-                                        }
-                                        ui.weak(format!("%{:.0}", score));
-                                    });
-                                }
+                            if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
+                                lookup = Some(self.popup.edit.trim().to_string());
                             }
-                        }
-                        Content::Welcome => {}
+                        });
                     });
-            });
+                });
+            if show_bar {
+                if let Content::Articles(groups) = &self.popup.content {
+                    let looks: Vec<_> = groups
+                        .iter()
+                        .map(|g| self.dict_looks.get(ctx, &self.qm, &g.dict))
+                        .collect();
+                    let n: usize = groups.iter().map(|g| g.articles.len()).sum();
+                    egui::TopBottomPanel::top("popup-dicts")
+                        .frame(
+                            egui::Frame::NONE
+                                .fill(ctx.style().visuals.panel_fill)
+                                .inner_margin(egui::Margin::symmetric(5, 3)),
+                        )
+                        .show(ctx, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 4.0;
+                                for (i, look) in looks.iter().enumerate() {
+                                    let r = super::dictbadge::badge(ui, look, 18.0)
+                                        .on_hover_text(look.tooltip())
+                                        .on_hover_cursor(egui::CursorIcon::PointingHand);
+                                    if r.clicked() {
+                                        self.popup.scroll_to = Some(i);
+                                    }
+                                }
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        ui.weak(tr_args(
+                                            "{n} madde · {m} sözlük",
+                                            &[("n", &n), ("m", &groups.len())],
+                                        ));
+                                    },
+                                );
+                            });
+                        });
+                }
+            }
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE.fill(ctx.style().visuals.extreme_bg_color))
+                .show(ctx, |ui| {
+                    let ready =
+                        ui.fonts(|f| f.families().contains(&FontFamily::Name(fonts::BOLD.into())));
+                    if !ready {
+                        ui.ctx().request_repaint();
+                        return;
+                    }
+                    let opts = self.article_opts(ui, false);
+                    let size = opts.size;
+                    let head_scale = self.prefs.float("article.headword_scale") as f32;
+                    let mut find = render::Find::default();
+                    let scroll_to = self.popup.scroll_to.take();
+                    egui::ScrollArea::vertical()
+                        .id_salt(("popup", self.popup.generation))
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| match &self.popup.content {
+                            Content::Articles(groups) => {
+                                for (gi, g) in groups.iter().enumerate() {
+                                    // a thin strip per dictionary, as in the main window
+                                    let look = self.dict_looks.get(ui.ctx(), &self.qm, &g.dict);
+                                    let hdr = egui::Frame::NONE
+                                        .fill(look.tint(dark))
+                                        .inner_margin(egui::Margin {
+                                            left: 7,
+                                            right: 6,
+                                            top: 2,
+                                            bottom: 2,
+                                        })
+                                        .show(ui, |ui| {
+                                            ui.set_width(ui.available_width());
+                                            ui.horizontal(|ui| {
+                                                ui.spacing_mut().item_spacing.x = 6.0;
+                                                super::dictbadge::badge(ui, &look, size * 1.0);
+                                                ui.add(
+                                                    egui::Label::new(
+                                                        RichText::new(&g.dict)
+                                                            .size(size * 0.82)
+                                                            .strong()
+                                                            .color(
+                                                                ui.visuals().strong_text_color(),
+                                                            ),
+                                                    )
+                                                    .truncate(),
+                                                )
+                                                .on_hover_text(look.tooltip());
+                                                if let Some((a, b)) = &look.langs {
+                                                    ui.label(
+                                                        RichText::new(format!("{} → {}", a, b))
+                                                            .size(size * 0.72)
+                                                            .color(look.ink(dark)),
+                                                    );
+                                                }
+                                            });
+                                        });
+                                    let r = hdr.response.rect;
+                                    ui.painter().rect_filled(
+                                        egui::Rect::from_min_max(
+                                            r.min,
+                                            egui::pos2(r.min.x + 3.0, r.max.y),
+                                        ),
+                                        0.0,
+                                        look.ink(dark),
+                                    );
+                                    if scroll_to == Some(gi) {
+                                        hdr.response.scroll_to_me(Some(egui::Align::TOP));
+                                    }
+                                    egui::Frame::NONE
+                                        .inner_margin(egui::Margin {
+                                            left: 12,
+                                            right: 10,
+                                            top: 3,
+                                            bottom: 6,
+                                        })
+                                        .show(ui, |ui| {
+                                            for a in &g.articles {
+                                                ui.label(
+                                                    RichText::new(&a.headword)
+                                                        .font(egui::FontId::new(
+                                                            size * head_scale,
+                                                            FontFamily::Name(fonts::BOLD.into()),
+                                                        ))
+                                                        .color(ui.visuals().hyperlink_color),
+                                                );
+                                                let mut local = Vec::new();
+                                                let mut media = MediaCache {
+                                                    qm: &self.qm,
+                                                    dict: &g.dict,
+                                                    cache: &mut self.media_cache,
+                                                };
+                                                render::lines(
+                                                    ui, &a.lines, &opts, &g.dict, &mut media,
+                                                    &mut find, &mut local,
+                                                );
+                                                clicks.extend(
+                                                    local.into_iter().map(|c| (g.dict.clone(), c)),
+                                                );
+                                                ui.add_space(size * 0.35);
+                                            }
+                                        });
+                                }
+                            }
+                            Content::NotFound { query, suggestions } => {
+                                ui.add_space(10.0);
+                                ui.horizontal(|ui| {
+                                    ui.add_space(12.0);
+                                    ui.vertical(|ui| {
+                                        ui.label(
+                                            RichText::new(tr("Sonuç yok"))
+                                                .size(size * 1.2)
+                                                .strong(),
+                                        );
+                                        ui.label(tr_args(
+                                            "“{word}” için hiçbir sözlükte eşleşme bulunamadı.",
+                                            &[("word", query)],
+                                        ));
+                                        if !suggestions.is_empty() {
+                                            ui.add_space(8.0);
+                                            ui.strong(tr("Bunu mu demek istediniz?"));
+                                            for (w, score) in suggestions {
+                                                ui.horizontal(|ui| {
+                                                    if ui.link(w).clicked() {
+                                                        lookup = Some(w.clone());
+                                                    }
+                                                    ui.weak(format!("%{:.0}", score));
+                                                });
+                                            }
+                                        }
+                                    });
+                                });
+                            }
+                            Content::Welcome => {}
+                        });
+                });
+            // frame line and resize corner (the window has no frame of its own)
+            let screen = ctx.screen_rect();
+            let fg = egui::LayerId::new(egui::Order::Foreground, egui::Id::new("popup-border"));
+            let painter = ctx.layer_painter(fg);
+            painter.rect_stroke(
+                screen,
+                0.0,
+                egui::Stroke::new(
+                    1.0_f32,
+                    ctx.style().visuals.weak_text_color().gamma_multiply(0.45),
+                ),
+                egui::StrokeKind::Inside,
+            );
+            let corner = egui::Rect::from_min_max(screen.max - egui::vec2(14.0, 14.0), screen.max);
+            for k in [4.0, 8.0, 12.0] {
+                painter.line_segment(
+                    [
+                        egui::pos2(screen.max.x - k, screen.max.y - 2.0),
+                        egui::pos2(screen.max.x - 2.0, screen.max.y - k),
+                    ],
+                    egui::Stroke::new(1.0_f32, line.color.gamma_multiply(2.0)),
+                );
+            }
+            let grip = egui::Area::new(egui::Id::new("popup-grip"))
+                .order(egui::Order::Foreground)
+                .fixed_pos(corner.min)
+                .show(ctx, |ui| {
+                    ui.allocate_response(corner.size(), egui::Sense::drag())
+                        .on_hover_cursor(egui::CursorIcon::ResizeSouthEast)
+                })
+                .inner;
+            if grip.drag_started() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(
+                    egui::ResizeDirection::SouthEast,
+                ));
+            }
+            if let Some(i) = go {
+                if let Some(w) = self.popup.history.get(i).cloned() {
+                    self.popup.hist_pos = i;
+                    self.popup.going = true;
+                    lookup = Some(w);
+                }
+            }
             // auto-hide after the pointer has been inside and left
             let inside = ctx.input(|i| i.pointer.has_pointer());
             if inside {
@@ -828,6 +1101,22 @@ impl DictzApp {
                 }
             }
         });
+        if toggle_bar {
+            self.set_pref("scan.dictionary_bar", Value::from(!show_bar));
+        }
+        if play_first {
+            let first = match &self.popup.content {
+                Content::Articles(groups) => groups.iter().find_map(|g| {
+                    g.articles.iter().find_map(|a| {
+                        render::first_audio(&a.lines).map(|s| (g.dict.clone(), s.to_string()))
+                    })
+                }),
+                _ => None,
+            };
+            if let Some((d, s)) = first {
+                self.play_audio(&d, &s);
+            }
+        }
         for (d, c) in clicks {
             match c {
                 Click::Link(href) => {
@@ -3932,7 +4221,23 @@ impl DictzApp {
                     (self.prefs.float("article.zoom") * 100.0).round() as i32
                 ));
                 if audio::has_last() {
-                    // the last sound: stop / play again
+                    // the last sound: volume, stop / play again
+                    let mut vol = self.prefs.int("audio.volume");
+                    ui.spacing_mut().slider_width = 90.0;
+                    let r = ui
+                        .add(
+                            egui::Slider::new(&mut vol, 0..=crate::audioplay::MAX_VOLUME)
+                                .show_value(false)
+                                .step_by(5.0),
+                        )
+                        .on_hover_text(tr_args("Ses düzeyi: %{n}", &[("n", &vol)]));
+                    if r.changed() {
+                        let _ = self.prefs.set("audio.volume", Value::from(vol));
+                        audio::set_volume(vol);
+                    }
+                    if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                        self.save_prefs();
+                    }
                     if super::uiicons::button(ui, "stop", &tr("Durdur"), false, true).clicked() {
                         audio::stop();
                     }
@@ -4056,24 +4361,67 @@ impl DictzApp {
         }
 
         if self.show_cli {
+            // a resizable window that scrolls: the list is taller than a screen
             let mut open = true;
-            simple(ctx, &tr("Komut satırı"), &mut open, &mut |ui| {
-                ui.label(tr("dictz komut satırından da tam olarak kullanılabilir (Python sürümünde aynı komutlar):"));
-                ui.add_space(4.0);
-                #[cfg(feature = "cli")]
-                egui::Grid::new("cli-help")
-                    .striped(true)
-                    .spacing([24.0, 4.0])
-                    .show(ui, |ui| {
-                        for (c, d) in crate::cli::COMMANDS {
-                            ui.monospace(format!("dictz {}", c));
-                            ui.label(*d);
-                            ui.end_row();
-                        }
-                    });
-                ui.add_space(4.0);
-                ui.label(tr("Ayrıntı: dictz help, dictz <komut> --help"));
-            });
+            let max_h = (ctx.screen_rect().height() * 0.8).max(240.0);
+            let filter = &mut self.cli_filter;
+            let mut copied: Option<String> = None;
+            egui::Window::new(tr("Komut satırı"))
+                .open(&mut open)
+                .collapsible(false)
+                .resizable(true)
+                .default_size([640.0, (max_h * 0.75).min(560.0)])
+                .max_height(max_h)
+                .show(ctx, |ui| {
+                    ui.label(tr("dictz komut satırından da tam olarak kullanılabilir (Python sürümünde aynı komutlar):"));
+                    ui.add_space(4.0);
+                    ui.add(
+                        egui::TextEdit::singleline(filter)
+                            .hint_text(tr("Komut ara…"))
+                            .desired_width(f32::INFINITY),
+                    );
+                    ui.add_space(4.0);
+                    let q = filter.trim().to_lowercase();
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false, false])
+                        .max_height(ui.available_height() - 24.0)
+                        .show(ui, |ui| {
+                            #[cfg(feature = "cli")]
+                            egui::Grid::new("cli-help")
+                                .striped(true)
+                                .spacing([24.0, 4.0])
+                                .show(ui, |ui| {
+                                    for (c, d) in crate::cli::COMMANDS {
+                                        if !q.is_empty()
+                                            && !c.to_lowercase().contains(&q)
+                                            && !d.to_lowercase().contains(&q)
+                                        {
+                                            continue;
+                                        }
+                                        let cmd = format!("dictz {}", c);
+                                        if ui
+                                            .add(
+                                                egui::Label::new(RichText::new(&cmd).monospace())
+                                                    .sense(egui::Sense::click()),
+                                            )
+                                            .on_hover_text(tr("Tıkla: kopyala"))
+                                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                            .clicked()
+                                        {
+                                            copied = Some(cmd);
+                                        }
+                                        ui.label(*d);
+                                        ui.end_row();
+                                    }
+                                });
+                        });
+                    ui.add_space(4.0);
+                    ui.weak(tr("Ayrıntı: dictz help, dictz <komut> --help"));
+                });
+            if let Some(c) = copied {
+                ctx.copy_text(c.clone());
+                self.set_status(tr_args("Kopyalandı: {word}", &[("word", &c)]), 3);
+            }
             self.show_cli = open;
         }
 

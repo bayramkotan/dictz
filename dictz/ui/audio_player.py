@@ -5,6 +5,8 @@ syllable: the player stops the audio device when the data ends, before the
 device's buffer has been heard. So the built-in player is given a WAV that
 ends with silence (``core.audio.pad_wav``); an MP3 / Ogg / … is first
 decoded with ``QAudioDecoder`` into such a WAV (kept in the media cache).
+A slowed-down sound keeps its pitch (``setPitchCompensation``, Qt ≥ 6.10);
+above 100 % the samples themselves are amplified (``core.audio.gain_wav``).
 External players (mpv, FFplay, VLC, MPlayer, a command of your own) and the
 system's player are started as separate programs. The status bar says when
 the chosen player is not installed, and when an external player stops at
@@ -71,6 +73,15 @@ class AudioPlayer(QObject):
         if self.last is not None:
             f, p, v, s, c, _ = self.last
             self.play(f, p, v, s, c)
+
+    def set_volume(self, volume: int) -> None:
+        """The status-bar slider moved: the next sound (and a replay) uses
+        ``volume``; a sound playing in the built-in player follows at once."""
+        if self.last is not None:
+            f, p, _v, s, c, x = self.last
+            self.last = (f, p, volume, s, c, x)
+        if self._out is not None:
+            self._out.setVolume(max(0, min(100, volume)) / 100.0)
 
     def stop(self) -> None:
         if self._decoder is not None:
@@ -148,8 +159,15 @@ class AudioPlayer(QObject):
         return self._start_qt(padded, volume, speed)
 
     def _start_qt(self, file: Path, volume: int, speed: float) -> bool:
+        if volume > 100 and file.suffix.lower() == ".wav":
+            loud = file.with_name(f"{file.stem}.v{int(volume)}.wav")
+            if not loud.exists():
+                loud.write_bytes(audio.gain_wav(file.read_bytes(), volume))
+            file = loud
         self._out.setVolume(max(0, min(100, volume)) / 100.0)
         self._player.setSource(QUrl.fromLocalFile(str(file)))
+        if hasattr(self._player, "setPitchCompensation"):
+            self._player.setPitchCompensation(True)  # slower, not deeper
         self._player.setPlaybackRate(max(0.5, min(1.5, speed)))
         self._player.play()
         return True

@@ -19,7 +19,7 @@
 //! Library-only use (no GUI dependencies):
 //!
 //! ```toml
-//! dictz = { version = "0.2.3", default-features = false }
+//! dictz = { version = "0.2.4", default-features = false }
 //! ```
 //!
 //! ```no_run
@@ -38,6 +38,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 pub mod articles;
+pub mod audiodsp;
 pub mod audioplay;
 pub mod autostart;
 pub mod babylon;

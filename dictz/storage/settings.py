@@ -156,8 +156,9 @@ SCHEMA: list[Setting] = [
     Setting("scan.auto_hide", "bool", True, "Fare çıkınca gizle",
             "Sabitlenmemiş pencere, fare üzerinden ayrılınca kapanır."),
     Setting("scan.hide_delay_ms", "int", 800, "Gizleme gecikmesi", "milisaniye", min=0, max=10000),
-    Setting("scan.width", "int", 520, "Tarama penceresi genişliği", "piksel", min=280, max=1600),
-    Setting("scan.height", "int", 420, "Tarama penceresi yüksekliği", "piksel", min=200, max=1200),
+    Setting("scan.dictionary_bar", "bool", True, "Tarama penceresinde sözlük çubuğu"),
+    Setting("scan.width", "int", 460, "Tarama penceresi genişliği", "piksel", min=280, max=1600),
+    Setting("scan.height", "int", 360, "Tarama penceresi yüksekliği", "piksel", min=200, max=1200),
     Setting("scan.record_history", "bool", True, "Taramaları geçmişe kaydet"),
     # ------------------------------------------------------------- hotkeys
     Setting("hotkeys.enabled", "bool", True, "Genel kısayolları kullan",
@@ -200,12 +201,13 @@ SCHEMA: list[Setting] = [
     Setting("center.timeout", "int", 30, "Bağlantı zaman aşımı (saniye)", min=5, max=300),
     # --------------------------------------------------------------- audio
     Setting("audio.auto_play", "bool", False, "Aramada ilk sesi otomatik çal"),
-    Setting("audio.volume", "int", 80, "Ses düzeyi", "%", min=0, max=100),
+    Setting("audio.volume", "int", 80, "Ses düzeyi",
+            "%100'ün üstü sessiz ses paketlerini yükseltir (en çok %200). Durum çubuğundaki kaydırıcı da bunu değiştirir.",
+            min=0, max=200),
     Setting("audio.player", "choice", "auto", "Ses oynatıcısı",
-            "Otomatik: önce özel oynatıcı komutu (yazılmışsa); Linux'ta kurulu ilk dış oynatıcı (mpv, FFplay, "
-            "VLC, MPlayer), yoksa dahili oynatıcı; Windows ve macOS'ta dahili oynatıcı, yoksa ilk dış oynatıcı; "
-            "o da yoksa sistemin oynatıcısı. Kurulu olmayan bir oynatıcı seçilirse sistemin oynatıcısı açılır "
-            "ve durum çubuğu bunu söyler.",
+            "Otomatik en iyi sesi veren oynatıcıyı seçer: önce özel oynatıcı komutu (yazılmışsa), sonra kuruluysa "
+            "mpv ya da FFplay, Linux'ta VLC ya da MPlayer, sonra dahili oynatıcı, o da olmazsa sistemin oynatıcısı. "
+            "Kurulu olmayan bir oynatıcı seçilirse sistemin oynatıcısı açılır ve durum çubuğu bunu söyler.",
             choices=_player_choices()),
     Setting("audio.speed", "float", 1.0, "Çalma hızı",
             "1 = normal. Son heceleri daha iyi duymak için yavaşlatın (0.5–1.5).", min=0.5, max=1.5),

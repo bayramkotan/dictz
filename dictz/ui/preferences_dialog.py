@@ -156,6 +156,8 @@ class _SettingsEditing:
             if s.kind == "bool":
                 label = QLabel("")
             form.addRow(label, row)
+            if s.key == "audio.player":
+                form.addRow("", self._player_install(editor))
             if s.help and s.kind != "list":
                 hint = QLabel(t(s.help))
                 hint.setObjectName("hint")
@@ -164,6 +166,24 @@ class _SettingsEditing:
             self.editors[s.key] = (editor, row)
             keys.append(s.key)
         return form, keys
+
+    def _player_install(self, combo: QComboBox) -> QWidget:
+        """Install buttons for the players that are not installed; after an
+        install the "(kurulu değil)" marks are read again."""
+        from ..core import audio
+        from .audio_player import internal_available
+        from .player_install import PlayerInstall
+
+        w = PlayerInstall(internal_available(), str(self.draft["audio.command"]))
+
+        def relabel() -> None:
+            missing = {p for p, ok in audio.available().items() if not ok}
+            for i in range(combo.count()):
+                val = combo.itemData(i)
+                combo.setItemText(i, t(audio.label(val)) + (f"  ({t('kurulu değil')})" if val in missing else ""))
+
+        w.installed.connect(relabel)
+        return w
 
     def _fmt_default(self, s: Setting) -> str:
         if s.kind == "bool":

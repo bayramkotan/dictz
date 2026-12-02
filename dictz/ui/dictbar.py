@@ -94,7 +94,8 @@ class DictionaryStrip(QWidget):
         return [self._lay.itemAt(i).widget() for i in range(self._lay.count())
                 if isinstance(self._lay.itemAt(i).widget(), _DictButton)]
 
-    def set_dictionaries(self, items: list[tuple[str, bool]], empty_text: str = "") -> None:
+    def set_dictionaries(self, items: list[tuple[str, bool]], empty_text: str = "", compact: bool = False) -> None:
+        """``compact``: the scan popup's bar — click = go to the article, nothing else."""
         while self._lay.count():
             w = self._lay.takeAt(0).widget()
             if w is not None:
@@ -110,8 +111,11 @@ class DictionaryStrip(QWidget):
         for name, enabled in items:
             b = _DictButton(name, enabled, self)
             off = "" if enabled else "\n" + t("(kapalı)")
-            b.setToolTip(dicticons.look(name).tooltip() + off + "\n\n" + tip)
+            b.setToolTip(dicticons.look(name).tooltip() + off + ("" if compact else "\n\n" + tip))
             self._lay.addWidget(b)
+        if compact:
+            self._lay.addStretch(1)
+            return
         all_b = QToolButton(self)
         all_b.setObjectName("dict_toggle")
         all_b.setAutoRaise(True)

@@ -5,7 +5,10 @@
 //! Vorbis and FLAC in-process. It used to cut the last syllable: the output
 //! stream was dropped as soon as the data was used up, before the device's
 //! buffer had been heard. Now [`crate::audioplay::TAIL_MS`] of silence is
-//! played after the sound and the stream is kept a moment longer.
+//! played after the sound and the stream is kept a moment longer. Since
+//! v0.2.4 the sound is prepared by [`crate::audiodsp::render`] (sinc
+//! resampling to the device's rate, slowing down without lowering the pitch,
+//! volume up to 200 %) — rodio's own conversion made words sound muffled.
 //! External players run as their own process; one sound at a time. The
 //! status bar is told ([`take_note`]) when the chosen player is not installed
 //! or an external player gives up at once (bad codec, wrong option).
@@ -24,7 +27,7 @@ pub struct Request {
     pub bytes: Vec<u8>,
     pub name: String,
     pub cache_dir: PathBuf,
-    /// 0–100.
+    /// 0–200.
     pub volume: i64,
     /// 0.5–1.5.
     pub speed: f64,
@@ -67,6 +70,15 @@ pub fn replay() {
     let last = LAST.lock().ok().and_then(|l| l.clone());
     if let Some(r) = last {
         play(r);
+    }
+}
+
+/// The status-bar slider moved: a replay uses `volume`.
+pub fn set_volume(volume: i64) {
+    if let Ok(mut l) = LAST.lock() {
+        if let Some(r) = l.as_mut() {
+            r.volume = volume;
+        }
     }
 }
 
@@ -188,21 +200,34 @@ fn watch(pid: u32, name: &str) {
 
 #[cfg(feature = "audio")]
 fn play_inline(req: &Request, gen: u64) -> Result<(), String> {
-    use rodio::Source;
+    use rodio::cpal::traits::HostTrait;
+    use rodio::{DeviceTrait, Source};
     use std::time::Duration;
-    let (_stream, handle) = rodio::OutputStream::try_default().map_err(|e| e.to_string())?;
-    let sink = rodio::Sink::try_new(&handle).map_err(|e| e.to_string())?;
     let source =
         rodio::Decoder::new(std::io::Cursor::new(req.bytes.clone())).map_err(|e| e.to_string())?;
     let (channels, rate) = (source.channels(), source.sample_rate());
-    sink.set_volume(req.volume.clamp(0, 100) as f32 / 100.0);
-    sink.set_speed(req.speed.clamp(0.5, 1.5) as f32);
-    sink.append(source);
-    // silence after the sound: what the device still buffers is heard
-    sink.append(
-        rodio::source::Zero::<i16>::new(channels, rate)
-            .take_duration(Duration::from_millis(audioplay::TAIL_MS as u64)),
+    let samples: Vec<f32> = source.convert_samples::<f32>().collect();
+    // the device's own rate (what OutputStream::try_default opens), so rodio
+    // does not convert again with its linear interpolation
+    let out_rate = rodio::cpal::default_host()
+        .default_output_device()
+        .and_then(|d| d.default_output_config().ok())
+        .map(|c| c.sample_rate().0)
+        .unwrap_or(rate);
+    let pcm = crate::audiodsp::render(
+        &samples,
+        channels as usize,
+        rate,
+        out_rate,
+        req.speed,
+        req.volume,
     );
+    if GENERATION.load(Ordering::SeqCst) != gen {
+        return Ok(()); // another sound came while this one was prepared
+    }
+    let (_stream, handle) = rodio::OutputStream::try_default().map_err(|e| e.to_string())?;
+    let sink = rodio::Sink::try_new(&handle).map_err(|e| e.to_string())?;
+    sink.append(rodio::buffer::SamplesBuffer::new(channels, out_rate, pcm));
     while !sink.empty() {
         if GENERATION.load(Ordering::SeqCst) != gen {
             sink.stop();

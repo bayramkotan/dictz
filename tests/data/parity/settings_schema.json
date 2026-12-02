@@ -681,9 +681,16 @@
   "max": 10000
  },
  {
+  "key": "scan.dictionary_bar",
+  "kind": "bool",
+  "default": true,
+  "label": "Tarama penceresinde sözlük çubuğu",
+  "help": ""
+ },
+ {
   "key": "scan.width",
   "kind": "int",
-  "default": 520,
+  "default": 460,
   "label": "Tarama penceresi genişliği",
   "help": "piksel",
   "min": 280,
@@ -692,7 +699,7 @@
  {
   "key": "scan.height",
   "kind": "int",
-  "default": 420,
+  "default": 360,
   "label": "Tarama penceresi yüksekliği",
   "help": "piksel",
   "min": 200,
@@ -865,16 +872,16 @@
   "kind": "int",
   "default": 80,
   "label": "Ses düzeyi",
-  "help": "%",
+  "help": "%100'ün üstü sessiz ses paketlerini yükseltir (en çok %200). Durum çubuğundaki kaydırıcı da bunu değiştirir.",
   "min": 0,
-  "max": 100
+  "max": 200
  },
  {
   "key": "audio.player",
   "kind": "choice",
   "default": "auto",
   "label": "Ses oynatıcısı",
-  "help": "Otomatik: önce özel oynatıcı komutu (yazılmışsa); Linux'ta kurulu ilk dış oynatıcı (mpv, FFplay, VLC, MPlayer), yoksa dahili oynatıcı; Windows ve macOS'ta dahili oynatıcı, yoksa ilk dış oynatıcı; o da yoksa sistemin oynatıcısı. Kurulu olmayan bir oynatıcı seçilirse sistemin oynatıcısı açılır ve durum çubuğu bunu söyler.",
+  "help": "Otomatik en iyi sesi veren oynatıcıyı seçer: önce özel oynatıcı komutu (yazılmışsa), sonra kuruluysa mpv ya da FFplay, Linux'ta VLC ya da MPlayer, sonra dahili oynatıcı, o da olmazsa sistemin oynatıcısı. Kurulu olmayan bir oynatıcı seçilirse sistemin oynatıcısı açılır ve durum çubuğu bunu söyler.",
   "choices": [
    [
     "auto",

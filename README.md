@@ -57,7 +57,7 @@ Both install two commands: **`dictz`** and its short name **`dct`**. They are th
 </tr>
 <tr>
 <td><img src="https://raw.githubusercontent.com/bayramkotan/dictz/main/docs/screenshots/scan-popup.png" alt="Scan popup"><br><sub><b>Scan popup</b> — copy a word anywhere (Ctrl+C+C)</sub></td>
-<td><img src="https://raw.githubusercontent.com/bayramkotan/dictz/main/docs/screenshots/preferences.png" alt="Preferences window, Sound page"><br><sub><b>Preferences → Sound</b> — pick the player (built-in, mpv, FFplay, VLC, MPlayer, system, own command) and the speed</sub></td>
+<td><img src="https://raw.githubusercontent.com/bayramkotan/dictz/main/docs/screenshots/preferences.png" alt="Preferences window, Sound page"><br><sub><b>Preferences → Sound</b> — pick the player (built-in, mpv, FFplay, VLC, MPlayer, system, own command), install a missing one, the speed</sub></td>
 </tr>
 <tr>
 <td><img src="https://raw.githubusercontent.com/bayramkotan/dictz/main/docs/screenshots/dictionaries.png" alt="Dictionaries window"><br><sub><b>Dictionaries</b> — your list in search order, folders, catalog, sources, downloads</sub></td>
@@ -73,7 +73,7 @@ Both install two commands: **`dictz`** and its short name **`dct`**. They are th
 - **Multi-dictionary:** one query hits every dictionary, in your order.
 - **Fast:** SQLite FTS5 index with Unicode, diacritic-insensitive search and as-you-type suggestions.
 - **Fuzzy search:** "did you mean" suggestions when nothing matches, closest first. Suggestions are worked out on their own thread, so typing never freezes, even with dozens of dictionaries and millions of headwords.
-- **Pictures and sounds:** DSL `[s]` media (sounds `.wav` — ADPCM too — `.mp3`, `.ogg`, `.spx`, `.opus`, `.flac`, `.m4a`, `.aac`, `.wma`; pictures `.png`, `.jpg`, `.gif`, `.bmp`, `.tif`, `.webp`; extensions in any letter case) and StarDict `res/`, found under every name GoldenDict uses — `X.dsl.dz.files.zip`, `X.dsl.files.zip`, `X.files.zip` or the same as folders, in any letter case. Sounds play to the very end (a short silence is added so the last syllable is never cut), at the speed you choose (0.5–1.5×), with the player you pick in **Tercihler → Ses**: built-in, mpv, FFplay, VLC, MPlayer, the system's, or a command of your own — as in GoldenDict, just typing a program (e.g. `mplayer`) into *Özel oynatıcı komutu* is enough. On Linux *Otomatik* uses an installed mpv / FFplay / VLC / MPlayer first (they play through PipeWire / PulseAudio). Players that are not installed are marked in the list, and the status bar says when a player is missing or cannot play a file; replay / stop sit in the status bar.
+- **Pictures and sounds:** DSL `[s]` media (sounds `.wav` — ADPCM too — `.mp3`, `.ogg`, `.spx`, `.opus`, `.flac`, `.m4a`, `.aac`, `.wma`; pictures `.png`, `.jpg`, `.gif`, `.bmp`, `.tif`, `.webp`; extensions in any letter case) and StarDict `res/`, found under every name GoldenDict uses — `X.dsl.dz.files.zip`, `X.dsl.files.zip`, `X.files.zip` or the same as folders, in any letter case. Sounds play to the very end (a short silence is added so the last syllable is never cut), at the speed you choose (0.5–1.5×), with the player you pick in **Tercihler → Ses**: built-in, mpv, FFplay, VLC, MPlayer, the system's, or a command of your own — as in GoldenDict, just typing a program (e.g. `mplayer`) into *Özel oynatıcı komutu* is enough. *Otomatik* picks the player that sounds best: mpv or FFplay when installed (on every system), on Linux then VLC / MPlayer, then the built-in player, which resamples with a high-quality filter and slows down without lowering the pitch. A player that is not installed can be installed from **Tercihler → Ses** with one button (pacman / apt / dnf / zypper, winget, Homebrew). Volume goes up to 200 % for quiet sound packs; replay / stop and a volume slider sit in the status bar.
 - **Compact, GoldenDict-like window:** search box (always on top of the left pane, with an Enter button ⏎) and word list in the left pane (with Dictionaries, Favourites and History as icon tabs), one toolbar row with the dictionary bar as small toggles, thin article headers, no tab row while there is one tab, dictz's own line icons, and an **interface scale** setting (50–250 %) for high-resolution screens.
 - **Dictionary icons:** each dictionary has its own icon (or a monogram badge in its own colour), its language pair (`EN → TR`) and format, in the articles, the dictionary bar and the lists. To give a dictionary your own icon, put `Name.png` / `.ico` / `.bmp` next to `Name.ifo` / `Name.dsl` / `Name.bgl`.
 - **Scan popup:** copy a word in any program and its articles pop up next to the mouse. Also a tray icon, global hotkeys and a single running instance.
@@ -373,10 +373,12 @@ Turn on **Tarama** in the toolbar (or run `dct watch on`, or press Ctrl+F12). Th
 - with "Her kopyalamada ara" on, copy it once;
 - on Linux X11 with "Seçilen metni ara" on, just select it with the mouse.
 
-A small window with the articles opens next to the mouse:
+A small frameless window with the articles opens next to the mouse, made like GoldenDict's: one thin strip on top, the dictionaries that answered below it, then the articles.
 
-- 📌 keeps it open.
-- ⤢ opens the word in the main window.
+- ‹ › go back and forward among the words shown (Alt+← / Alt+→); the word itself can be edited (Enter looks it up).
+- The speaker plays the first sound; the book icon shows or hides the dictionary bar (click a dictionary to jump to its article).
+- The arrow-out-of-a-box icon opens the word in the main window; the pin keeps the popup open.
+- Drag the strip to move the popup, the bottom-right corner to resize it.
 - Esc, or moving the mouse away, closes it.
 
 dictz keeps running in the **tray** when "Kapatınca tepsiye gizle" is on.
@@ -425,10 +427,10 @@ Every dictionary has a face: its own icon if it has one, otherwise a monogram ba
 | Görünüm | theme, accent color, UI font and size, **interface scale (50–250 %)**, toolbar / dictionary bar / found-in / sidebar / status bar, sidebar side, tab title length |
 | Makale | font, size, line spacing, headword size, zoom, max width, dictionary headers, open collapsed, pictures, picture height, find highlight color |
 | Arama | live search, delay, minimum letters, suggestion count, prefix fallback, fuzzy on/off / threshold / count, max articles, Enter → new tab, ignore case |
-| Tarama penceresi | scanning on/off, Ctrl+C+C, every copy, selection (Linux), Ctrl+C+C interval, max text length, open near the mouse, always on top, hide when the mouse leaves + delay, size, record in history |
+| Tarama penceresi | scanning on/off, Ctrl+C+C, every copy, selection (Linux), Ctrl+C+C interval, max text length, open near the mouse, always on top, hide when the mouse leaves + delay, dictionary bar, size, record in history |
 | Genel kısayollar | on/off, show/hide main window, scanning on/off, look up the clipboard |
 | Sözlükler (now in **Sözlükler → Klasörler / Ayarlar**) | dictionary folders scanned on every start — several folders, each with its own **Subfolders** box (like GoldenDict's Sources → Files) — reindex changed files, **dictionaries prepared at once** (0 = automatic) |
-| Ses | auto-play, volume, **player** (Otomatik, Dahili, mpv, FFplay, VLC, MPlayer, Sistemin oynatıcısı, Özel komut), playback speed, custom command (a program name such as `mplayer` is enough; `{file}`, `{volume}`, `{speed}`; used by Otomatik too) |
+| Ses | auto-play, volume (up to 200 %), **player** (Otomatik, Dahili, mpv, FFplay, VLC, MPlayer, Sistemin oynatıcısı, Özel komut), playback speed, custom command (a program name such as `mplayer` is enough; `{file}`, `{volume}`, `{speed}`; used by Otomatik too) |
 | Geçmiş ve Favoriler | history on/off, sidebar counts, database limit, clear on exit |
 | Sözlük Merkezi (now in **Sözlükler → Ayarlar**) | use internet sources, refresh catalogs every N days, downloads at once, folder for downloaded dictionaries, check checksums, keep archives, add after install, show unknown licences, proxy, timeout |
 
@@ -557,7 +559,7 @@ Pencerede de aynı işlem var: **Dosya → Masaüstü kısayolu oluştur**.
 - **27 tema:** Görünüm → Tema ya da araç çubuğundaki tema düğmesi (Otomatik, Açık, Koyu, Sepya, Solarized, Gruvbox, Nord, Dracula, Tokyo Night, Gece siyahı, yüksek kontrast…).
 - **Hızlı:** SQLite FTS5 ve diakritik duyarsız arama; öneriler ayrı bir iş parçacığında hazırlanır, yazarken pencere hiç takılmaz. Arama kutusu sol bölmenin üstünde sabittir (yanında Enter ⏎ düğmesi), Favoriler ya da Geçmiş açıkken de görünür.
 - **Bulanık arama:** sonuç yoksa "Bunu mu demek istediniz?" önerileri.
-- **Resim ve ses:** DSL `[s]` dosyaları (sesler `.wav` — ADPCM dahil — `.mp3`, `.ogg`, `.spx`, `.opus`, `.flac`, `.m4a`, `.aac`, `.wma`; resimler `.png`, `.jpg`, `.gif`, `.bmp`, `.tif`, `.webp`; uzantının büyük/küçük harfi fark etmez). Sesler sonuna kadar çalar (son hece kesilmesin diye sona kısa bir sessizlik eklenir); hız 0.5–1.5×, oynatıcı **Tercihler → Ses** açılır listesinden seçilir: yerleşik, mpv, FFplay, VLC, MPlayer, sistemin oynatıcısı ya da kendi komutunuz. GoldenDict'teki gibi **Özel oynatıcı komutu** alanına sadece bir program adı (ör. `mplayer`) yazmak yeterli. Linux'ta *Otomatik*, kuruluysa önce mpv / FFplay / VLC / MPlayer'ı kullanır (PipeWire / PulseAudio üzerinden çalarlar). Kurulu olmayan oynatıcılar listede işaretlidir; bir oynatıcı yoksa ya da dosyayı çalamazsa durum çubuğu söyler. Son sesi yeniden çal / durdur düğmeleri durum çubuğunda.
+- **Resim ve ses:** DSL `[s]` dosyaları (sesler `.wav` — ADPCM dahil — `.mp3`, `.ogg`, `.spx`, `.opus`, `.flac`, `.m4a`, `.aac`, `.wma`; resimler `.png`, `.jpg`, `.gif`, `.bmp`, `.tif`, `.webp`; uzantının büyük/küçük harfi fark etmez). Sesler sonuna kadar çalar (son hece kesilmesin diye sona kısa bir sessizlik eklenir); hız 0.5–1.5×, oynatıcı **Tercihler → Ses** açılır listesinden seçilir: yerleşik, mpv, FFplay, VLC, MPlayer, sistemin oynatıcısı ya da kendi komutunuz. GoldenDict'teki gibi **Özel oynatıcı komutu** alanına sadece bir program adı (ör. `mplayer`) yazmak yeterli. *Otomatik* en iyi sesi veren oynatıcıyı seçer: kuruluysa mpv ya da FFplay (her sistemde), Linux'ta sonra VLC / MPlayer, sonra yerleşik oynatıcı (yüksek kaliteli yeniden örnekleme yapar, yavaşlatırken sesi kalınlaştırmaz). Kurulu olmayan bir oynatıcı **Tercihler → Ses** sayfasından tek düğmeyle kurulur (pacman / apt / dnf / zypper, winget, Homebrew). Ses düzeyi sessiz ses paketleri için %200'e kadar çıkar; son sesi yeniden çal / durdur düğmeleri ve ses düzeyi kaydırıcısı durum çubuğunda.
 - **StarDict eş anlamlıları (`.syn`):** *went* araması *go* maddesini bulur.
 - **Çevrimdışı:** telemetri yok.
 - **Tarama penceresi:** herhangi bir programda Ctrl+C+C, her kopyalama ya da Linux'ta yalnızca seçmek, makaleyi imlecin yanında açar. Ayrıca tepsi simgesi, genel kısayollar ve tek kopya çalışma.

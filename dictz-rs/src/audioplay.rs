@@ -1,13 +1,13 @@
 //! Sound playback choices, shared with the Python edition (`dictz/core/audio.py`).
 //!
-//! `audio.player`: `auto` (`audio.command` when one is typed, like
-//! GoldenDict's "external program"; on Linux the first external player
-//! installed — they talk to PipeWire / PulseAudio themselves, the built-in
-//! rodio player went through ALSA and sounded bad there — else the built-in
-//! player; on Windows / macOS the built-in player, else the first external
-//! one; else the system's), `internal` (rodio), `mpv`, `ffplay`,
-//! `vlc`, `mplayer`, `system`, `command` (`audio.command`, `{file}` is the
-//! sound file). `audio.speed` 0.5–1.5 slows a sound down.
+//! `audio.player`: `auto` (the player that sounds best: `audio.command`
+//! when one is typed, like GoldenDict's "external program"; else mpv or
+//! FFplay when installed, on every system; on Linux then VLC / MPlayer; then
+//! the built-in player; then any external one; else the system's),
+//! `internal` (rodio + [`crate::audiodsp`]), `mpv`, `ffplay`, `vlc`,
+//! `mplayer`, `system`, `command` (`audio.command`, `{file}` is the sound
+//! file). `audio.speed` 0.5–1.5 slows a sound down without lowering its
+//! pitch; `audio.volume` goes up to [`MAX_VOLUME`] %.
 //!
 //! The end of a word used to be cut off: the device was closed when the data
 //! ended, before its buffer had been heard. The built-in player now adds
@@ -19,6 +19,10 @@ use std::path::{Path, PathBuf};
 pub const TAIL_MS: u32 = 350;
 /// The external players dictz knows, in the order `auto` tries them.
 pub const EXTERNAL: [&str; 4] = ["mpv", "ffplay", "vlc", "mplayer"];
+/// The players `auto` takes before the built-in one on every system.
+pub const BEST: [&str; 2] = ["mpv", "ffplay"];
+/// Highest `audio.volume` (%).
+pub const MAX_VOLUME: i64 = 200;
 
 fn known_paths(name: &str) -> &'static [&'static str] {
     match name {
@@ -52,6 +56,17 @@ pub fn which(name: &str) -> Option<PathBuf> {
     None
 }
 
+/// Where winget puts portable programs (mpv, FFmpeg); on `PATH` only for
+/// programs started after the install.
+fn winget_links() -> Option<PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(|b| {
+        PathBuf::from(b)
+            .join("Microsoft")
+            .join("WinGet")
+            .join("Links")
+    })
+}
+
 /// The path of an external player, or `None` when it is not installed.
 pub fn find_program(name: &str) -> Option<PathBuf> {
     if name == "vlc" && cfg!(target_os = "linux") {
@@ -59,12 +74,132 @@ pub fn find_program(name: &str) -> Option<PathBuf> {
             return Some(p);
         }
     }
-    which(name).or_else(|| {
-        known_paths(name)
-            .iter()
-            .map(PathBuf::from)
-            .find(|p| p.is_file())
+    which(name)
+        .or_else(|| {
+            known_paths(name)
+                .iter()
+                .map(PathBuf::from)
+                .find(|p| p.is_file())
+        })
+        .or_else(|| {
+            if !cfg!(windows) {
+                return None;
+            }
+            winget_links()
+                .map(|d| d.join(format!("{name}.exe")))
+                .filter(|p| p.is_file())
+        })
+}
+
+/// The Linux package managers dictz knows, in the order they are tried.
+pub const LINUX_MANAGERS: [&str; 4] = ["pacman", "apt-get", "dnf", "zypper"];
+
+/// The package of `player` for `manager` (FFplay comes with FFmpeg).
+fn package(manager: &str, player: &str) -> Option<&'static str> {
+    Some(match (manager, player) {
+        ("winget", "mpv") => "shinchiro.mpv",
+        ("winget", "ffplay") => "Gyan.FFmpeg",
+        ("winget", "vlc") => "VideoLAN.VLC",
+        ("winget", _) => return None,
+        ("brew", "vlc") => "--cask vlc",
+        ("zypper", "mplayer") => "MPlayer",
+        (_, "mpv") => "mpv",
+        (_, "ffplay") => "ffmpeg",
+        (_, "vlc") => "vlc",
+        (_, "mplayer") => "mplayer",
+        _ => return None,
     })
+}
+
+/// The command that installs `player` on `system` (`linux`, `windows`,
+/// `macos`) with the `tools` found there (pkexec, sudo, pacman, apt-get,
+/// dnf, zypper, winget, brew); empty when there is none. Same as
+/// `install_command` in Python.
+pub fn install_command(player: &str, system: &str, tools: &[&str]) -> Vec<String> {
+    let has = |t: &str| tools.contains(&t);
+    let own = |a: &[&str]| a.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    match system {
+        "windows" => match package("winget", player) {
+            Some(pkg) if has("winget") => own(&[
+                "winget",
+                "install",
+                "--id",
+                pkg,
+                "--exact",
+                "--silent",
+                "--accept-package-agreements",
+                "--accept-source-agreements",
+                "--disable-interactivity",
+            ]),
+            _ => Vec::new(),
+        },
+        "macos" => match package("brew", player) {
+            Some(pkg) if has("brew") => {
+                let mut c = own(&["brew", "install"]);
+                c.extend(pkg.split_whitespace().map(String::from));
+                c
+            }
+            _ => Vec::new(),
+        },
+        _ => {
+            let Some(mgr) = LINUX_MANAGERS.iter().copied().find(|m| has(m)) else {
+                return Vec::new();
+            };
+            let Some(root) = ["pkexec", "sudo"].into_iter().find(|r| has(r)) else {
+                return Vec::new();
+            };
+            let Some(pkg) = package(mgr, player) else {
+                return Vec::new();
+            };
+            let args: &[&str] = match mgr {
+                "pacman" => &["-S", "--needed", "--noconfirm"],
+                "apt-get" | "dnf" => &["install", "-y"],
+                _ => &["--non-interactive", "install"],
+            };
+            let mut c = own(&[root, mgr]);
+            c.extend(own(args));
+            c.push(pkg.to_string());
+            c
+        }
+    }
+}
+
+/// `std::env::consts::OS` in dictz's words: `linux`, `windows`, `macos`.
+pub fn system_name() -> &'static str {
+    match std::env::consts::OS {
+        "windows" => "windows",
+        "macos" => "macos",
+        _ => "linux",
+    }
+}
+
+const BREW_PATHS: [&str; 2] = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"];
+
+/// [`install_command`] for this computer (brew by its full path when it is
+/// not on `PATH`, as for programs started from the Dock).
+pub fn install_for(player: &str) -> Vec<String> {
+    let sys = system_name();
+    let names: &[&str] = match sys {
+        "windows" => &["winget"],
+        "macos" => &["brew"],
+        _ => &["pkexec", "sudo", "pacman", "apt-get", "dnf", "zypper"],
+    };
+    let mut tools: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|n| which(n).is_some())
+        .collect();
+    let brew_path = BREW_PATHS.iter().find(|p| Path::new(p).is_file());
+    if sys == "macos" && tools.is_empty() && brew_path.is_some() {
+        tools.push("brew");
+    }
+    let mut cmd = install_command(player, sys, &tools);
+    if cmd.first().is_some_and(|c| c == "brew") && which("brew").is_none() {
+        if let Some(p) = brew_path {
+            cmd[0] = p.to_string();
+        }
+    }
+    cmd
 }
 
 /// Python's `f"{x:g}"` for the speeds dictz uses (at most 6 significant digits).
@@ -109,7 +244,8 @@ pub fn split_command(s: &str) -> Vec<String> {
 }
 
 /// The command line that plays `file` with `player` (found at `program`) at
-/// `volume` (0–100) and `speed` (0.5–1.5). Same as `player_command` in Python.
+/// `volume` (0–[`MAX_VOLUME`]) and `speed` (0.5–1.5), keeping the pitch.
+/// Same as `player_command` in Python.
 pub fn player_command(
     player: &str,
     program: &str,
@@ -118,30 +254,44 @@ pub fn player_command(
     speed: f64,
     custom: &str,
 ) -> Vec<String> {
-    let v = volume.clamp(0, 100);
+    let v = volume.clamp(0, MAX_VOLUME);
     let s = fmt_g(speed.clamp(0.5, 1.5));
     let own = |a: &[&str]| a.iter().map(|x| x.to_string()).collect::<Vec<_>>();
     match player {
-        "mpv" => own(&[
-            program,
-            "--no-video",
-            "--really-quiet",
-            &format!("--volume={v}"),
-            &format!("--speed={s}"),
-            file,
-        ]),
-        "ffplay" => own(&[
-            program,
-            "-nodisp",
-            "-autoexit",
-            "-loglevel",
-            "quiet",
-            "-volume",
-            &v.to_string(),
-            "-af",
-            &format!("atempo={s},apad=pad_dur={}", fmt_g(TAIL_MS as f64 / 1000.0)),
-            file,
-        ]),
+        "mpv" => {
+            let mut c = own(&[program, "--no-video", "--really-quiet"]);
+            if v > 100 {
+                c.push(format!("--volume-max={MAX_VOLUME}"));
+            }
+            c.extend([
+                format!("--volume={v}"),
+                format!("--speed={s}"),
+                file.to_string(),
+            ]);
+            c
+        }
+        "ffplay" => {
+            let boost = if v > 100 {
+                format!("volume={},", fmt_g(v as f64 / 100.0))
+            } else {
+                String::new()
+            };
+            own(&[
+                program,
+                "-nodisp",
+                "-autoexit",
+                "-loglevel",
+                "quiet",
+                "-volume",
+                &v.min(100).to_string(),
+                "-af",
+                &format!(
+                    "{boost}atempo={s},apad=pad_dur={}",
+                    fmt_g(TAIL_MS as f64 / 1000.0)
+                ),
+                file,
+            ])
+        }
         "vlc" => own(&[
             program,
             "-I",
@@ -152,18 +302,17 @@ pub fn player_command(
             &format!("--gain={:.2}", v as f64 / 100.0),
             file,
         ]),
-        "mplayer" => own(&[
-            program,
-            "-really-quiet",
-            "-novideo",
-            "-volume",
-            &v.to_string(),
-            "-af",
-            "scaletempo",
-            "-speed",
-            &s,
-            file,
-        ]),
+        "mplayer" => {
+            let mut c = own(&[program, "-really-quiet", "-novideo"]);
+            if v > 100 {
+                c.extend(own(&["-softvol", "-softvol-max", &MAX_VOLUME.to_string()]));
+                c.extend(["-volume".to_string(), (v / 2).to_string()]);
+            } else {
+                c.extend(["-volume".to_string(), v.to_string()]);
+            }
+            c.extend(own(&["-af", "scaletempo", "-speed", &s, file]));
+            c
+        }
         "command" => {
             let mut parts = split_command(custom);
             if parts.is_empty() {
@@ -185,36 +334,42 @@ pub fn player_command(
     }
 }
 
-/// On Linux `auto` takes an installed external player before the built-in one.
+/// On Linux `auto` takes VLC / MPlayer too before the built-in player.
 pub fn prefers_external() -> bool {
     cfg!(target_os = "linux")
 }
 
-/// The player that really plays: `auto` → the typed command, else (when
-/// `prefer_external`) an external player before the built-in one, else the
-/// system's; an external player that is not installed → `system`; `command`
-/// without a command → `auto`. Same as `resolve` in Python.
+/// The player that really plays: `auto` → the typed command, else mpv /
+/// FFplay, else (when `prefer_external`) VLC / MPlayer, else the built-in
+/// player, else any external one, else the system's; an external player that
+/// is not installed → `system`; `command` without a command → `auto`. Same
+/// as `resolve` in Python.
 pub fn resolve(player: &str, internal_ok: bool, command: &str, prefer_external: bool) -> String {
-    let ext = || {
-        EXTERNAL
-            .iter()
-            .find(|p| find_program(p).is_some())
-            .map(|p| p.to_string())
-    };
     match player {
         "auto" => {
             if !command.trim().is_empty() {
                 return "command".into();
             }
+            let installed: Vec<&str> = EXTERNAL
+                .iter()
+                .copied()
+                .filter(|p| find_program(p).is_some())
+                .collect();
+            if let Some(best) = installed.iter().find(|p| BEST.contains(p)) {
+                return best.to_string();
+            }
             if prefer_external {
-                if let Some(e) = ext() {
-                    return e;
+                if let Some(e) = installed.first() {
+                    return e.to_string();
                 }
             }
             if internal_ok {
                 "internal".into()
             } else {
-                ext().unwrap_or_else(|| "system".into())
+                installed
+                    .first()
+                    .map(|p| p.to_string())
+                    .unwrap_or_else(|| "system".into())
             }
         }
         "internal" if !internal_ok => resolve("auto", false, "", prefer_external),
@@ -337,9 +492,15 @@ mod tests {
             resolve("auto", true, "mplayer -really-quiet", true),
             "command"
         );
-        assert_eq!(resolve("auto", true, "", false), "internal");
+        // mpv / FFplay installed (a CI image may have them) win over the built-in player
+        let best = BEST
+            .iter()
+            .find(|p| find_program(p).is_some())
+            .map(|p| p.to_string());
+        let want = best.unwrap_or_else(|| "internal".into());
+        assert_eq!(resolve("auto", true, "", false), want);
         // "Özel komut" with no command: as Otomatik
-        assert_eq!(resolve("command", true, "  ", false), "internal");
+        assert_eq!(resolve("command", true, "  ", false), want);
         assert_eq!(resolve("command", true, "mpv", false), "command");
         assert_eq!(label("mplayer"), "MPlayer");
     }

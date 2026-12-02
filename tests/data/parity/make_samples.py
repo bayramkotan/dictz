@@ -271,6 +271,16 @@ AUDIO_CASES = [
 ]
 
 
+INSTALL_CASES = [
+    (pl, sy, tools)
+    for pl in ("mpv", "ffplay", "vlc", "mplayer")
+    for sy, tools in (("linux", ("pkexec", "sudo", "pacman")), ("linux", ("sudo", "apt-get")),
+                      ("linux", ("pkexec", "dnf")), ("linux", ("pkexec", "zypper")), ("linux", ("pacman",)),
+                      ("linux", ("pkexec",)), ("windows", ("winget",)), ("windows", ()),
+                      ("macos", ("brew",)), ("macos", ()))
+]
+
+
 def write_audio_golden() -> None:
     """audio_golden.json: external player command lines and padded WAVs (Rust: audioplay.rs)."""
     import io
@@ -295,6 +305,7 @@ def write_audio_golden() -> None:
         "not_wav": [b"ID3\x03junk".hex(), b"RIFF\x10\x00\x00\x00WAVEfmt ".hex()],
         "pcm": [b"\x01\x02\x03\x04".hex(), audio.pcm_to_wav(b"\x01\x02\x03\x04", 16000, 1, 2).hex()],
         "tail_ms": audio.TAIL_MS,
+        "installs": [[pl, sy, list(tools), audio.install_command(pl, sy, tools)] for pl, sy, tools in INSTALL_CASES],
     }
     _ = struct
     (HERE / "audio_golden.json").write_text(json.dumps(g, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

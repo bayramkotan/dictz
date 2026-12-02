@@ -718,6 +718,10 @@ class MainWindow(QMainWindow):
         self.sidebar.setVisible(p["appearance.show_sidebar"])
         self.found_dock.setVisible(p["appearance.show_found_in"])
         self.statusBar().setVisible(p["appearance.show_statusbar"])
+        if getattr(self, "_volume", None) is not None and self._volume.value() != int(p["audio.volume"]):
+            self._volume.blockSignals(True)
+            self._volume.setValue(int(p["audio.volume"]))
+            self._volume.blockSignals(False)
         area = Qt.DockWidgetArea.RightDockWidgetArea if p["appearance.sidebar_side"] == "right" \
             else Qt.DockWidgetArea.LeftDockWidgetArea
         if self.dockWidgetArea(self.sidebar) != area:
@@ -1507,10 +1511,40 @@ class MainWindow(QMainWindow):
                 b.setToolTip(tip)
                 b.clicked.connect(fn)
                 lay.addWidget(b)
+            lay.addWidget(self._volume_slider(bar))
             bar.hide()
             self.statusBar().addPermanentWidget(bar)
             self._sound_bar = bar
         return self._player
+
+    def _volume_slider(self, parent: QWidget) -> QWidget:
+        """Volume 0–200 % next to replay / stop; it is ``audio.volume``."""
+        from PySide6.QtWidgets import QSlider
+
+        from ..core.audio import MAX_VOLUME
+
+        s = QSlider(Qt.Orientation.Horizontal, parent)
+        s.setRange(0, MAX_VOLUME)
+        s.setSingleStep(5)
+        s.setPageStep(20)
+        s.setFixedWidth(96)
+        s.setValue(int(self.prefs["audio.volume"]))
+
+        def tip(v: int) -> None:
+            s.setToolTip(t("Ses düzeyi: %{n}", n=v))
+
+        def moved(v: int) -> None:
+            tip(v)
+            self.prefs.set("audio.volume", v)
+            if getattr(self, "_player", None) is not None:
+                self._player.set_volume(v)
+
+        tip(s.value())
+        s.valueChanged.connect(moved)
+        s.sliderReleased.connect(self.prefs.save)
+        s.wheelEvent = lambda e: (QSlider.wheelEvent(s, e), self.prefs.save())  # type: ignore[method-assign]
+        self._volume = s
+        return s
 
     # ================================================================ help
     def _show_shortcuts(self) -> None:
@@ -1520,14 +1554,57 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, t("Kısayollar"), f"<table cellpadding=3>{rows}</table>")
 
     def _show_cli_help(self) -> None:
+        """A resizable window that scrolls (the list is taller than a screen),
+        with a filter box; click a command to copy it."""
+        from html import escape
+
+        from PySide6.QtWidgets import (
+            QDialog,
+            QDialogButtonBox,
+            QLineEdit,
+            QTextBrowser,
+            QVBoxLayout,
+        )
+
         from ..cli import COMMANDS
 
-        rows = "".join(f"<tr><td><code>dictz {c}</code></td><td>{d}</td></tr>" for c, d in COMMANDS)
-        QMessageBox.information(
-            self, t("Komut satırı"),
-            "<p>" + t("dictz komut satırından da tam olarak kullanılabilir (Rust sürümünde aynı komutlar):") + "</p>"
-            + f"<table cellpadding=2>{rows}</table>"
-            + "<p>" + t("Ayrıntı:") + " <code>dictz help</code>, <code>dictz &lt;komut&gt; --help</code></p>")
+        dlg = QDialog(self)
+        dlg.setWindowTitle(t("Komut satırı"))
+        lay = QVBoxLayout(dlg)
+        intro = QLabel(t("dictz komut satırından da tam olarak kullanılabilir (Rust sürümünde aynı komutlar):"))
+        intro.setWordWrap(True)
+        box = QLineEdit(dlg)
+        box.setPlaceholderText(t("Komut ara…"))
+        box.setClearButtonEnabled(True)
+        view = QTextBrowser(dlg)
+        view.setOpenLinks(False)
+        view.document().setDefaultStyleSheet("a { text-decoration: none; }")
+
+        def fill(q: str = "") -> None:
+            q = q.strip().lower()
+            rows = "".join(
+                f'<tr><td><a href="copy:{escape(c)}"><code>dictz {escape(c)}</code></a></td>'
+                f"<td>{escape(d)}</td></tr>"
+                for c, d in COMMANDS if not q or q in c.lower() or q in d.lower())
+            view.setHtml(f"<table cellpadding=3>{rows}</table>")
+
+        def copy(url) -> None:
+            cmd = "dictz " + url.toString().removeprefix("copy:")
+            QApplication.clipboard().setText(cmd)
+            self.statusBar().showMessage(t("Kopyalandı: {word}", word=cmd), 3000)
+
+        view.anchorClicked.connect(copy)
+        box.textChanged.connect(fill)
+        fill()
+        more = QLabel(t("Ayrıntı: dictz help, dictz <komut> --help"))
+        more.setObjectName("hint")
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, dlg)
+        buttons.rejected.connect(dlg.reject)
+        for w in (intro, box, view, more, buttons):
+            lay.addWidget(w)
+        screen = (self.screen() or QApplication.primaryScreen()).availableGeometry()
+        dlg.resize(min(720, int(screen.width() * 0.9)), min(560, int(screen.height() * 0.8)))
+        dlg.exec()
 
     def _open_data_dir(self) -> None:
         from ..app import user_data_dir
@@ -1725,12 +1802,20 @@ class MainWindow(QMainWindow):
             if tries < 30:
                 self._tray_tries = tries + 1
                 QTimer.singleShot(2000, self._apply_scan_prefs)
+            elif tries == 30:
+                self._tray_tries = tries + 1
+                self.statusBar().showMessage(
+                    t("Sistem tepsisi bulunamadı.") + " " + t("GNOME'da tepsi için AppIndicator uzantısı gerekir."),
+                    15000)
         elif self.tray is not None:
             self.tray.hide()
         if self.tray is not None:
             self._tray_scan.blockSignals(True)
             self._tray_scan.setChecked(self._scan_on)
             self._tray_scan.blockSignals(False)
+            self._tray_autostart.blockSignals(True)
+            self._tray_autostart.setChecked(bool(p["general.autostart"]))
+            self._tray_autostart.blockSignals(False)
         app = QApplication.instance()
         if app is not None:
             app.setQuitOnLastWindowClosed(not (self.tray is not None and self.tray.isVisible()))
@@ -1765,10 +1850,20 @@ class MainWindow(QMainWindow):
         self._tray_scan.toggled.connect(self.set_scan)
         menu.addAction(t("Panodaki kelimeyi ara"), lambda: self.popup_lookup(""))
         menu.addSeparator()
+        self._tray_autostart = menu.addAction(t("Sistem açılınca başlat"))
+        self._tray_autostart.setCheckable(True)
+        self._tray_autostart.setChecked(bool(self.prefs["general.autostart"]))
+        self._tray_autostart.toggled.connect(self._set_autostart_from_tray)
         menu.addAction(t("Tercihler…"), lambda: (self.show_main(), self._open_preferences()))
         menu.addAction(t("Çıkış"), self.quit_app)
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(self._on_tray_activated)
+
+    def _set_autostart_from_tray(self, on: bool) -> None:
+        if bool(self.prefs["general.autostart"]) != bool(on):
+            self.prefs.set("general.autostart", bool(on), save=True)
+            self._sync_autostart()
+            self._apply_scan_prefs()
 
     def _on_tray_activated(self, reason) -> None:
         if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
@@ -1805,6 +1900,7 @@ class MainWindow(QMainWindow):
             self.scan_popup.lookup_requested.connect(self.popup_lookup)
             self.scan_popup.open_in_main.connect(self._open_in_main)
             self.scan_popup.link_activated.connect(self._on_popup_link)
+            self.scan_popup.play_requested.connect(lambda: self._auto_play(self.scan_popup.view.entries))
         return self.scan_popup
 
     def popup_lookup(self, word: str | None = "") -> None:

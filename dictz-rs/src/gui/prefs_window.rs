@@ -1,7 +1,7 @@
 //! Preferences window — built from the shared settings schema, the same
 //! pages and settings as the Python edition's dialog.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_args};
 use eframe::egui::{self, Color32, RichText};
 use serde_json::Value;
 
@@ -372,6 +372,12 @@ impl PrefsWindow {
                         }
                     }
                     ui.end_row();
+                    if s.key == "audio.player" {
+                        ui.label("");
+                        ui.vertical(|ui| player_install(ui, &self.draft.str("audio.command")));
+                        ui.label("");
+                        ui.end_row();
+                    }
                 }
             });
     }
@@ -624,6 +630,133 @@ impl PrefsWindow {
         if changed {
             crate::query::set_folder_sources(&mut self.draft, &items);
         }
+    }
+}
+
+/// An install that runs or ran: player → (running, last message).
+static INSTALLS: std::sync::Mutex<Vec<(String, bool, String)>> = std::sync::Mutex::new(Vec::new());
+
+fn install_state(player: &str) -> Option<(bool, String)> {
+    INSTALLS
+        .lock()
+        .ok()?
+        .iter()
+        .find(|i| i.0 == player)
+        .map(|i| (i.1, i.2.clone()))
+}
+
+fn set_install_state(player: &str, running: bool, msg: String) {
+    if let Ok(mut v) = INSTALLS.lock() {
+        v.retain(|i| i.0 != player);
+        v.push((player.to_string(), running, msg));
+    }
+}
+
+/// Run `cmd` (the system's installer) without blocking the window.
+fn start_install(player: &str, cmd: Vec<String>, ctx: egui::Context) {
+    let player = player.to_string();
+    set_install_state(&player, true, String::new());
+    std::thread::spawn(move || {
+        let mut c = std::process::Command::new(&cmd[0]);
+        c.args(&cmd[1..]).stdin(std::process::Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let label = tr(crate::audioplay::label(&player));
+        let msg = match c.output() {
+            Ok(o) if o.status.success() && crate::audioplay::find_program(&player).is_some() => {
+                tr_args("{player} kuruldu", &[("player", &label)])
+            }
+            Ok(o) => {
+                let text = String::from_utf8_lossy(if o.stderr.is_empty() {
+                    &o.stdout
+                } else {
+                    &o.stderr
+                })
+                .lines()
+                .last()
+                .unwrap_or("")
+                .to_string();
+                format!(
+                    "{} ({text}) — {}",
+                    tr_args("{player} kurulamadı", &[("player", &label)]),
+                    cmd.join(" ")
+                )
+            }
+            Err(e) => format!(
+                "{} ({e}) — {}",
+                tr_args("{player} kurulamadı", &[("player", &label)]),
+                cmd.join(" ")
+            ),
+        };
+        set_install_state(&player, false, msg);
+        ctx.request_repaint();
+    });
+}
+
+/// Tercihler → Ses: which player Otomatik uses now, and an install button
+/// for every player that is not installed (pkexec + the distribution's
+/// package manager, winget, brew). Same row as the Python edition.
+fn player_install(ui: &mut egui::Ui, command: &str) {
+    use crate::audioplay;
+    let now = audioplay::resolve(
+        "auto",
+        cfg!(feature = "audio"),
+        command,
+        audioplay::prefers_external(),
+    );
+    ui.weak(tr_args(
+        "Otomatik şu an: {player}",
+        &[("player", &tr(audioplay::label(&now)))],
+    ));
+    let mut notes = Vec::new();
+    ui.horizontal_wrapped(|ui| {
+        for p in audioplay::EXTERNAL {
+            let state = install_state(p);
+            if let Some((false, msg)) = &state {
+                if !msg.is_empty() {
+                    notes.push(msg.clone());
+                }
+            }
+            if audioplay::find_program(p).is_some() {
+                continue;
+            }
+            let cmd = audioplay::install_for(p);
+            if cmd.is_empty() {
+                continue;
+            }
+            let label = tr(audioplay::label(p));
+            if matches!(state, Some((true, _))) {
+                ui.add_enabled(
+                    false,
+                    egui::Button::new(tr_args("{player} kuruluyor…", &[("player", &label)])),
+                );
+                ui.spinner();
+                continue;
+            }
+            let text = cmd.join(" ");
+            let b = ui.button(tr_args("{player} kur", &[("player", &label)]));
+            if cmd[0] == "sudo" {
+                // the password needs a terminal: copy the command
+                if b.on_hover_text(format!("{} {text}", tr("Terminalde çalıştırın:")))
+                    .clicked()
+                {
+                    ui.ctx().copy_text(text.clone());
+                    set_install_state(
+                        p,
+                        false,
+                        format!("{} {text}", tr("Komut kopyalandı; terminalde çalıştırın:")),
+                    );
+                }
+            } else if b.on_hover_text(&text).clicked() {
+                start_install(p, cmd, ui.ctx().clone());
+            }
+        }
+    });
+    for n in notes {
+        ui.add(egui::Label::new(egui::RichText::new(n).weak()).wrap());
     }
 }
 

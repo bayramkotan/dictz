@@ -69,7 +69,7 @@ The Windows binary is a GUI program, but it attaches to the console when you sta
   - 27 themes (the same table as the Python edition: auto, light, dark, Sepya, Solarized, Gruvbox, GitHub, Catppuccin, Rosé Pine, Nord, One, Dracula, Monokai, Tokyo Night, Everforest, high contrast…), accent color, fonts by name or file, zoom, full screen, always on top
   - drag and drop dictionary files onto the window
   - **Dosya → Masaüstü kısayolu oluştur**: desktop and menu shortcut with the dictz icon
-  - scan popup: Ctrl+C+C / every copy / selection (Linux) in any program shows the articles next to the mouse; tray icon, global hotkeys (Ctrl+F11, Ctrl+F12, Ctrl+Shift+F11), single instance
+  - scan popup like GoldenDict's (frameless, back / forward, dictionary bar, pin, drag to move): Ctrl+C+C / every copy / selection (Linux) in any program shows the articles next to the mouse; tray icon (with "start with the system"), global hotkeys (Ctrl+F11, Ctrl+F12, Ctrl+Shift+F11), single instance
   - the same shortcuts as the Python edition (F1 lists them)
 
 ## Command line

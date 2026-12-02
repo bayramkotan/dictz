@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] — 2026-12-02
+
+**Clear sound, louder quiet packs, players installed from the preferences, a scan popup like GoldenDict's, the tray on every system, and a command-line help that fits the screen** — in both editions.
+
+### Fixed
+- **Most sounds were muffled** (both editions). Two causes, both fixed. (1) The Rust built-in player let rodio convert a sound to the device's rate by *linear interpolation*: a 22 050 Hz pack word on a 48 000 Hz device lost about 5 dB at 9 kHz — the consonants — and got mirror tones. Sounds are now resampled with a windowed-sinc filter (Kaiser window, `dictz-rs/src/audiodsp.rs`) and handed to rodio at the device's own rate, so rodio no longer converts them. (2) A slowed-down sound (**Çalma hızı** below 1) was played slower *and deeper*: rodio's `set_speed` and, before Qt 6.10, Qt's playback rate lower the pitch. The Rust player now slows down with WSOLA (pieces moved to where they fit best, the pitch stays); the Python player turns on Qt's pitch compensation; mpv, FFplay, VLC and MPlayer already kept the pitch.
+- **The scan popup did not look like GoldenDict's** (both editions). It is now a frameless window with one thin strip — back / forward (also Alt+← / Alt+→), the word (edit it and press Enter), play the sound, show / hide the dictionary bar, open in the main window, pin, close — the dictionary bar of the dictionaries that answered (click one to jump to its article; `scan.dictionary_bar`), then the articles edge to edge with the same per-dictionary strips as the main window. Drag the strip to move it, the corner to resize it. New icons `pin` and `main-window`; default size 460 × 360.
+- **The tray icon did not always appear** (both editions). The Rust edition now tries again every 2 s for a minute when the panel's tray is not there yet (at log-in it often comes up after dictz), as the Python edition already did; when there is still none, the status bar says so and that GNOME needs the AppIndicator extension. On Windows and macOS the tray menu items have fixed ids, so a tray made again after a failed try still answers.
+- **Yardım → Komut satırı (CLI) was taller than the screen** (both editions). It is now a resizable window that scrolls, with a filter box; click a command to copy it.
+
+### Added
+- **Volume up to 200 %** for quiet sound packs (`audio.volume`, both editions): mpv gets `--volume-max=200`, FFplay a `volume=` filter, MPlayer `-softvol`, VLC `--gain`; the Python built-in player amplifies the samples (`core.audio.gain_wav`), the Rust one too, with a soft limit instead of hard clipping. A **volume slider** sits next to replay / stop in the status bar.
+- **Install a missing player from the preferences** (Tercihler → Ses, both editions): a button per player marked "(kurulu değil)" runs the system's installer — `pkexec pacman -S --needed --noconfirm mpv` (or `apt-get`, `dnf`, `zypper`; the password is asked in a window), `winget install --id shinchiro.mpv` / `Gyan.FFmpeg` / `VideoLAN.VLC` on Windows, `brew install mpv` / `ffmpeg` / `--cask vlc` / `mplayer` on macOS — and the list is read again afterwards. Without `pkexec` the `sudo` command is copied to be run in a terminal. Players installed by winget are found in `%LOCALAPPDATA%\Microsoft\WinGet\Links` without a restart. The same commands in both editions (`install_command`, parity golden).
+- **"Otomatik şu an: …"** under the player choice says which player *Otomatik* uses now.
+- **Sistem açılınca başlat** as a check item in the tray menu (both editions).
+
+### Changed
+- ***Otomatik* picks the player that sounds best on every system**: the typed command; else mpv or FFplay when installed (also on Windows and macOS); on Linux then VLC / MPlayer; then the built-in player; then any external one; else the system's. Help text updated in all 25 languages.
+
 ## [0.2.3] — 2026-11-25
 
 **Articles look right again when QtWebEngine is missing**, and dictionary colours stay readable on dark themes (Python edition; the Rust edition already drew both right). Also: the private working notes (TODO, handoff) are no longer part of the repository.

@@ -25,6 +25,8 @@ pub enum TrayAction {
     ToggleScan,
     /// Look the clipboard text up in the popup.
     LookupClipboard,
+    /// Start with the system on / off (`general.autostart`).
+    Autostart(bool),
     /// Open the preferences.
     Preferences,
     /// Quit dictz.
@@ -62,6 +64,10 @@ pub struct Services {
     hotkeys: Option<hotkeys::Hotkeys>,
     #[cfg(feature = "scan")]
     tray: Option<tray::Tray>,
+    /// The tray could not be made yet (at log-in the panel often comes up
+    /// after dictz): when to try again, and how many tries are left.
+    #[cfg(feature = "scan")]
+    tray_retry: Option<(std::time::Instant, u32)>,
     /// Errors to show in the status bar.
     pub messages: Vec<String>,
 }
@@ -83,6 +89,8 @@ impl Services {
             hotkeys: None,
             #[cfg(feature = "scan")]
             tray: None,
+            #[cfg(feature = "scan")]
+            tray_retry: None,
             messages: Vec::new(),
         }
     }
@@ -194,23 +202,59 @@ impl Services {
                 }
             }
             // the tray is always there when dictz starts with the system
-            if prefs.bool("general.tray_icon") || prefs.bool("general.autostart") {
+            let autostart = prefs.bool("general.autostart");
+            if prefs.bool("general.tray_icon") || autostart {
                 if self.tray.is_none() {
-                    match tray::Tray::new(self.sender(), scan) {
-                        Ok(t) => self.tray = Some(t),
-                        Err(e) => self.messages.push(format!(
-                            "{} {}",
-                            crate::i18n::tr("Tepsi simgesi gösterilemedi:"),
-                            e
-                        )),
+                    match tray::Tray::new(self.sender(), scan, autostart) {
+                        Ok(t) => {
+                            self.tray = Some(t);
+                            self.tray_retry = None;
+                        }
+                        Err(e) => {
+                            // try again every 2 s for a minute
+                            let left = self.tray_retry.map(|r| r.1).unwrap_or(30);
+                            if left > 0 {
+                                self.tray_retry = Some((
+                                    std::time::Instant::now() + std::time::Duration::from_secs(2),
+                                    left - 1,
+                                ));
+                                self.ctx
+                                    .request_repaint_after(std::time::Duration::from_secs(2));
+                            } else {
+                                self.tray_retry = None;
+                                self.messages.push(format!(
+                                    "{} {} {}",
+                                    crate::i18n::tr("Tepsi simgesi gösterilemedi:"),
+                                    e,
+                                    crate::i18n::tr(
+                                        "GNOME'da tepsi için AppIndicator uzantısı gerekir."
+                                    )
+                                ));
+                            }
+                        }
                     }
                 }
                 if let Some(t) = &self.tray {
                     t.set_scan(scan);
+                    t.set_autostart(autostart);
                 }
             } else {
                 self.tray = None;
+                self.tray_retry = None;
             }
+        }
+    }
+
+    /// `true` when the tray should be tried again now ([`Self::configure`]).
+    pub fn tray_retry_due(&self) -> bool {
+        #[cfg(feature = "scan")]
+        {
+            self.tray_retry
+                .is_some_and(|(at, _)| std::time::Instant::now() >= at)
+        }
+        #[cfg(not(feature = "scan"))]
+        {
+            false
         }
     }
 
@@ -646,6 +690,7 @@ mod tray {
     struct DictzTray {
         send: Arc<dyn Fn(Event) + Send + Sync>,
         scan: bool,
+        autostart: bool,
     }
 
     impl ksni::Tray for DictzTray {
@@ -698,6 +743,16 @@ mod tray {
                 }
                 .into(),
                 ksni::MenuItem::Separator,
+                CheckmarkItem {
+                    label: crate::i18n::tr("Sistem açılınca başlat"),
+                    checked: self.autostart,
+                    activate: Box::new(|t: &mut Self| {
+                        t.autostart = !t.autostart;
+                        (t.send)(Event::Tray(TrayAction::Autostart(t.autostart)))
+                    }),
+                    ..Default::default()
+                }
+                .into(),
                 StandardItem {
                     label: crate::i18n::tr("Tercihler…"),
                     activate: Box::new(|t: &mut Self| {
@@ -724,10 +779,12 @@ mod tray {
         pub fn new(
             send: impl Fn(Event) + Send + Sync + 'static,
             scan: bool,
+            autostart: bool,
         ) -> Result<Self, String> {
             let t = DictzTray {
                 send: Arc::new(send),
                 scan,
+                autostart,
             };
             t.spawn()
                 .map(|handle| Tray { handle })
@@ -736,6 +793,10 @@ mod tray {
 
         pub fn set_scan(&self, on: bool) {
             self.handle.update(|t| t.scan = on);
+        }
+
+        pub fn set_autostart(&self, on: bool) {
+            self.handle.update(|t| t.autostart = on);
         }
     }
 
@@ -749,51 +810,69 @@ mod tray {
 #[cfg(all(feature = "scan", not(target_os = "linux")))]
 mod tray {
     use super::{Event, TrayAction};
+    use std::sync::atomic::{AtomicBool, Ordering};
     use tray_icon::menu::{
         CheckMenuItem, IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem,
     };
     use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
+    /// "Sistem açılınca başlat" as the menu shows it; the menu handler runs
+    /// on another thread and is set only once, so the state is kept here and
+    /// the items have fixed ids (a tray made again after a failed try works).
+    static AUTOSTART: AtomicBool = AtomicBool::new(false);
+
     pub struct Tray {
         _icon: TrayIcon,
         scan_item: CheckMenuItem,
+        autostart_item: CheckMenuItem,
     }
 
     impl Tray {
         pub fn new(
             send: impl Fn(Event) + Send + Sync + Clone + 'static,
             scan: bool,
+            autostart: bool,
         ) -> Result<Self, String> {
-            let toggle = MenuItem::new(crate::i18n::tr("Göster / gizle"), true, None);
-            let scan_item = CheckMenuItem::new(crate::i18n::tr("Tarama"), true, scan, None);
-            let lookup = MenuItem::new(crate::i18n::tr("Panodaki kelimeyi ara"), true, None);
-            let prefs = MenuItem::new(crate::i18n::tr("Tercihler…"), true, None);
-            let quit = MenuItem::new(crate::i18n::tr("Çıkış"), true, None);
+            use crate::i18n::tr;
+            AUTOSTART.store(autostart, Ordering::SeqCst);
+            let toggle = MenuItem::with_id("toggle", tr("Göster / gizle"), true, None);
+            let scan_item = CheckMenuItem::with_id("scan", tr("Tarama"), true, scan, None);
+            let lookup = MenuItem::with_id("lookup", tr("Panodaki kelimeyi ara"), true, None);
+            let autostart_item = CheckMenuItem::with_id(
+                "autostart",
+                tr("Sistem açılınca başlat"),
+                true,
+                autostart,
+                None,
+            );
+            let prefs = MenuItem::with_id("prefs", tr("Tercihler…"), true, None);
+            let quit = MenuItem::with_id("quit", tr("Çıkış"), true, None);
             let sep = PredefinedMenuItem::separator();
             let menu = Menu::new();
-            let items: [&dyn IsMenuItem; 6] = [&toggle, &scan_item, &lookup, &sep, &prefs, &quit];
+            let items: [&dyn IsMenuItem; 7] = [
+                &toggle,
+                &scan_item,
+                &lookup,
+                &sep,
+                &autostart_item,
+                &prefs,
+                &quit,
+            ];
             menu.append_items(&items).map_err(|e| e.to_string())?;
-            let ids = (
-                toggle.id().clone(),
-                scan_item.id().clone(),
-                lookup.id().clone(),
-                prefs.id().clone(),
-                quit.id().clone(),
-            );
             let s = send.clone();
             MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
-                let a = if e.id == ids.0 {
-                    TrayAction::Toggle
-                } else if e.id == ids.1 {
-                    TrayAction::ToggleScan
-                } else if e.id == ids.2 {
-                    TrayAction::LookupClipboard
-                } else if e.id == ids.3 {
-                    TrayAction::Preferences
-                } else if e.id == ids.4 {
-                    TrayAction::Quit
-                } else {
-                    return;
+                let a = match e.id.0.as_str() {
+                    "toggle" => TrayAction::Toggle,
+                    "scan" => TrayAction::ToggleScan,
+                    "lookup" => TrayAction::LookupClipboard,
+                    "prefs" => TrayAction::Preferences,
+                    "quit" => TrayAction::Quit,
+                    "autostart" => {
+                        let on = !AUTOSTART.load(Ordering::SeqCst);
+                        AUTOSTART.store(on, Ordering::SeqCst);
+                        TrayAction::Autostart(on)
+                    }
+                    _ => return,
                 };
                 s(Event::Tray(a));
             }));
@@ -819,11 +898,17 @@ mod tray {
             Ok(Tray {
                 _icon: tray,
                 scan_item,
+                autostart_item,
             })
         }
 
         pub fn set_scan(&self, on: bool) {
             self.scan_item.set_checked(on);
+        }
+
+        pub fn set_autostart(&self, on: bool) {
+            AUTOSTART.store(on, Ordering::SeqCst);
+            self.autostart_item.set_checked(on);
         }
     }
 }
