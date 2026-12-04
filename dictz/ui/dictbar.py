@@ -61,6 +61,11 @@ class _DictButton(QToolButton):
         super().mouseMoveEvent(e)
 
     def mouseReleaseEvent(self, e):  # noqa: N802
+        if e.button() == Qt.MouseButton.MiddleButton and self.rect().contains(e.position().toPoint()):
+            # middle click: only this dictionary (0.2.5, like the menu's
+            # "Yalnızca bunu etkinleştir")
+            self.strip.solo_requested.emit(self.name)
+            return
         was = self._press is not None
         self._press = None
         super().mouseReleaseEvent(e)
@@ -77,6 +82,7 @@ class _DictButton(QToolButton):
 class DictionaryStrip(QWidget):
     jump_requested = Signal(str)
     toggle_requested = Signal(str)
+    solo_requested = Signal(str)
     menu_requested = Signal(str, QPoint)
     moved = Signal(str, object)  # name, the name to put it before (None = at the end)
     enable_all_requested = Signal()
@@ -107,7 +113,7 @@ class DictionaryStrip(QWidget):
             return
         from ..core.i18n import t
 
-        tip = t("Tıkla: makalesine git · Ctrl+tık: aç/kapat · Sağ tık: menü · Sürükle: sırayı değiştir")
+        tip = t("Tıkla: makalesine git · Ctrl+tık: aç/kapat · Orta tık: yalnızca bu · Sağ tık: menü · Sürükle: sırayı değiştir")  # noqa: E501
         for name, enabled in items:
             b = _DictButton(name, enabled, self)
             off = "" if enabled else "\n" + t("(kapalı)")

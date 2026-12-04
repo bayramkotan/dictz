@@ -35,7 +35,7 @@ dictz comes in **two editions with the same features**. Both are released togeth
 |---|---|---|
 | Install | `pipx install dictz` / `pip install dictz` | `cargo install dictz` |
 | Window | Qt (PySide6 + QtWebEngine) | egui: one native binary, no runtime |
-| Portable builds | AppImage, Windows zip, macOS `.app` | `dictz-rs-*` single-file archives |
+| Portable builds | AppImage, Windows zip, macOS `.app` | AppImage (Linux), `dictz-rs-*` single-file archives |
 | Source | [`dictz/`](dictz/) | [`dictz-rs/`](dictz-rs/) ([README](dictz-rs/README.md)) |
 
 Both read dictionaries identically, which CI checks against shared golden files. They also use **one data folder**, so dictionaries, history, favorites and settings added in one edition show up in the other. Either edition's command line can control either edition's window.
@@ -106,7 +106,8 @@ chmod +x dictz-linux-x86_64.AppImage
 ./dictz-linux-x86_64.AppImage                 # window
 ./dictz-linux-x86_64.AppImage shortcut        # menu + desktop icon pointing at this AppImage
 
-# Rust edition: one binary
+# Rust edition: AppImage, or the plain binary
+chmod +x dictz-rs-linux-x86_64.AppImage && ./dictz-rs-linux-x86_64.AppImage
 tar xzf dictz-rs-linux-x86_64.tar.gz
 ./dictz-rs/dct shortcut                       # menu + desktop icon
 sudo install dictz-rs/dictz /usr/local/bin/ && sudo ln -sf dictz /usr/local/bin/dct   # optional: on PATH
@@ -533,7 +534,7 @@ dictz; Windows, Linux ve macOS için çevrimdışı çalışan, çoklu format de
 
 | Platform | Portable (kurulumsuz) | Paket yöneticisi |
 |---|---|---|
-| **Linux** | `dictz-linux-x86_64.AppImage` → `chmod +x` ve çalıştır · Rust: `dictz-rs-linux-x86_64.tar.gz` | `pipx install dictz` · `cargo install dictz` |
+| **Linux** | `dictz-linux-x86_64.AppImage` → `chmod +x` ve çalıştır · Rust: `dictz-rs-linux-x86_64.AppImage` ya da `.tar.gz` | `pipx install dictz` · `cargo install dictz` |
 | **Windows 10/11** | `dictz-windows-x86_64.zip` veya `dictz-rs-windows-x86_64.zip` → aç, `dictz.exe` | `pipx install dictz` · `cargo install dictz` |
 | **macOS** | `dictz-macos-arm64.zip` → `dictz.app` (ilk açılışta sağ tık → Aç) · Rust: `dictz-rs-macos-arm64.tar.gz` | `pipx install dictz` (Intel dahil) · `cargo install dictz` |
 

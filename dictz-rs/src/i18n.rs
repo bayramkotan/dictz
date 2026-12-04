@@ -193,6 +193,24 @@ pub fn tr_in(lang: &str, text: &str) -> String {
     lookup(lang, text).unwrap_or(text).to_string()
 }
 
+/// A percentage the way the interface language writes it: "%89" in Turkish
+/// and Azerbaijani, "89 %" in German, French …, "89%" elsewhere — the same
+/// as the Python edition's `i18n.percent`.
+pub fn percent(value: f64) -> String {
+    percent_in(&current(), value)
+}
+
+/// [`percent`] for the language `lang`.
+pub fn percent_in(lang: &str, value: f64) -> String {
+    let n = format!("{:.0}", value);
+    match lang {
+        "tr" | "az" => format!("%{n}"),
+        "de" | "fr" | "es" | "it" | "pt" | "nl" | "pl" | "ru" | "uk" | "kk" | "ky" | "uz"
+        | "tk" | "fa" | "ar" | "ur" => format!("{n}\u{a0}%"),
+        _ => format!("{n}%"),
+    }
+}
+
 /// `text` (Turkish) in the interface language.
 ///
 /// With the `gui` feature, Arabic, Persian and Urdu come back shaped and in
@@ -251,6 +269,13 @@ pub fn keys(lang: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn percent_per_language() {
+        assert_eq!(percent_in("tr", 89.4), "%89");
+        assert_eq!(percent_in("en", 89.4), "89%");
+        assert_eq!(percent_in("de", 89.6), "90\u{a0}%");
+    }
 
     #[test]
     fn codes_and_fallbacks() {

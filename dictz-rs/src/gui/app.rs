@@ -1028,7 +1028,7 @@ impl DictzApp {
                                                     if ui.link(w).clicked() {
                                                         lookup = Some(w.clone());
                                                     }
-                                                    ui.weak(format!("%{:.0}", score));
+                                                    ui.weak(crate::i18n::percent(*score));
                                                 });
                                             }
                                         }
@@ -1905,8 +1905,15 @@ impl DictzApp {
         if word.is_empty() {
             return;
         }
+        // the word list follows the word: Enter pressed before the list had
+        // filled in (fast typing) left it empty (0.2.5)
+        let stale =
+            self.search.trim() != word || self.suggestions.is_empty() || self.edited_at.is_some();
         self.search = word.clone();
         self.edited_at = None;
+        if stale && !self.qm.loaded_names().is_empty() {
+            self.request_suggestions(&word);
+        }
         self.show_suggestions = false;
         self.timed(|s| {
             let (entries, fz) = s.search_with_fallback(&word, dicts.as_deref());
@@ -1919,20 +1926,15 @@ impl DictzApp {
         self.push_nav(&word);
     }
 
-    fn run_live_search(&mut self) {
-        let q = self.search.trim().to_string();
-        if q.chars().count() < self.prefs.int("search.min_chars").max(1) as usize {
-            self.suggestions.clear();
-            self.show_suggestions = false;
-            return;
-        }
+    /// Fill the word list for `q` (from the suggestion thread when there is one).
+    fn request_suggestions(&mut self, q: &str) {
         let p = self.suggest_params();
         if let Some(w) = self.suggester.as_ref() {
             // the word list fills in when the suggestion thread answers
-            w.suggest(&q, self.qm.enabled_snapshot(), p);
+            w.suggest(q, self.qm.enabled_snapshot(), p);
         } else {
             self.suggestions = self.qm.suggest_with(
-                &q,
+                q,
                 p.limit,
                 p.fuzzy_fill_below,
                 p.fuzzy_limit,
@@ -1941,6 +1943,16 @@ impl DictzApp {
             self.show_suggestions = !self.suggestions.is_empty();
             self.sugg_index = None;
         }
+    }
+
+    fn run_live_search(&mut self) {
+        let q = self.search.trim().to_string();
+        if q.chars().count() < self.prefs.int("search.min_chars").max(1) as usize {
+            self.suggestions.clear();
+            self.show_suggestions = false;
+            return;
+        }
+        self.request_suggestions(&q);
         if !self.prefs.bool("search.live") {
             return;
         }
@@ -2118,14 +2130,18 @@ impl DictzApp {
                     let langs = self
                         .qm
                         .dictionary(&r.name)
-                        .map(|d| {
+                        .and_then(|d| {
+                            // the same pair as the article header: the file's own
+                            // languages, else the one in the name (EN → TR); the
+                            // column was empty for most StarDict files before 0.2.5
                             let m = d.metadata();
-                            if m.source_language.is_empty() {
-                                String::new()
-                            } else {
-                                format!("{} → {}", m.source_language, m.target_language)
-                            }
+                            crate::dictident::language_pair(
+                                &m.source_language,
+                                &m.target_language,
+                                &r.name,
+                            )
                         })
+                        .map(|(a, b)| format!("{a} → {b}"))
                         .unwrap_or_default();
                     MineRow {
                         name: r.name.clone(),
@@ -3351,7 +3367,7 @@ impl DictzApp {
             return;
         }
         let tip = tr(
-            "Tıkla: makalesine git · Ctrl+tık: aç/kapat · Sağ tık: menü · Sürükle: sırayı değiştir",
+            "Tıkla: makalesine git · Ctrl+tık: aç/kapat · Orta tık: yalnızca bu · Sağ tık: menü · Sürükle: sırayı değiştir",
         );
         for (i, n) in names.iter().enumerate() {
             let on = self.qm.is_enabled(n);
@@ -3420,6 +3436,10 @@ impl DictzApp {
                 } else {
                     actions.push(Action::Jump(n.clone()));
                 }
+            }
+            if r.middle_clicked() {
+                // only this dictionary (0.2.5, like the menu item)
+                actions.push(Action::Solo(n.clone()));
             }
             r.context_menu(|ui| self.dictionary_menu(ui, n, actions));
         }
@@ -4627,7 +4647,19 @@ impl eframe::App for DictzApp {
             }
         }
 
-        egui::TopBottomPanel::top("menu").show(ctx, |ui| self.menu_bar(ui, &mut actions));
+        // Arabic, Persian, Urdu: the window is mirrored like the Python
+        // edition's (menus from the right, the word list on the right, the
+        // found-in panel on the left) — before 0.2.5 only the texts were
+        let rtl = crate::i18n::is_rtl(&crate::i18n::current());
+        egui::TopBottomPanel::top("menu").show(ctx, |ui| {
+            if rtl {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    self.menu_bar(ui, &mut actions)
+                });
+            } else {
+                self.menu_bar(ui, &mut actions);
+            }
+        });
         egui::TopBottomPanel::top("toolbar")
             .frame(
                 egui::Frame::side_top_panel(&ctx.style())
@@ -4637,7 +4669,7 @@ impl eframe::App for DictzApp {
         if self.prefs.bool("appearance.show_statusbar") || self.load_progress.is_some() {
             egui::TopBottomPanel::bottom("status").show(ctx, |ui| self.status_bar(ui));
         }
-        let right_sidebar = self.prefs.str("appearance.sidebar_side") == "right";
+        let right_sidebar = (self.prefs.str("appearance.sidebar_side") == "right") != rtl;
         if self.focus_search && !self.prefs.bool("appearance.show_sidebar") {
             // Ctrl+F brings the search pane back
             let _ = self.prefs.set("appearance.show_sidebar", Value::from(true));

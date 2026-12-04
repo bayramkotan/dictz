@@ -76,3 +76,11 @@ def test_language_setting() -> None:
 
     s = next(s for s in SCHEMA if s.key == "general.language")
     assert s.default == "auto" and [c for c, _ in s.choices][1:] == [c for c, *_ in i18n.LANGUAGES]
+
+
+def test_percent_per_language() -> None:
+    from dictz.core.i18n import percent
+
+    assert percent(89.4, "tr") == "%89"
+    assert percent(89.4, "en") == "89%"
+    assert percent(89.6, "de") == "90\u00a0%"

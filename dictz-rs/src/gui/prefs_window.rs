@@ -52,6 +52,9 @@ pub enum Event {
 }
 
 /// Open preferences window.
+/// The width help texts are wrapped at.
+const HELP_WIDTH: f32 = 380.0;
+
 pub struct PrefsWindow {
     /// Edited copy.
     pub draft: Preferences,
@@ -116,11 +119,19 @@ impl PrefsWindow {
     /// Draw; returns the requested events.
     pub fn show(&mut self, ctx: &egui::Context, open: &mut bool) -> Vec<Event> {
         let mut events = Vec::new();
+        // never wider than the window it opens in (0.2.5: on a 1200 px window
+        // the buttons on the right were cut off); Esc = Cancel
+        let room = (ctx.screen_rect().width() - 24.0).max(320.0);
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !ctx.wants_keyboard_input() {
+            events.push(Event::Cancel);
+        }
         egui::Window::new(tr("Tercihler"))
             .open(open)
             .collapsible(false)
-            .default_size([860.0, 560.0])
-            .min_width(640.0)
+            .default_size([860.0_f32.min(room), 560.0])
+            .min_width(640.0_f32.min(room))
+            .max_width(room)
+            .constrain(true)
             .resizable([true, false])
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
@@ -403,7 +414,11 @@ impl PrefsWindow {
                     self.set(s.key, Value::Bool(v));
                 }
                 if s.help.chars().count() > 24 {
-                    ui.weak(tr(s.help));
+                    // wrapped at a reading width: one long line made the
+                    // window wider than a small screen (OK / Apply cut off)
+                    ui.allocate_ui(egui::vec2(HELP_WIDTH, 0.0), |ui| {
+                        ui.add(egui::Label::new(RichText::new(tr(s.help)).weak()).wrap());
+                    });
                 }
             }
             Kind::Int => {

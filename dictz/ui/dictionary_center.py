@@ -64,6 +64,7 @@ from ..center.install import DownloadQueue, Installer
 from ..center.model import human_size, matches, pair_text
 from ..center.net import Http
 from ..center.sources import AUTH, TYPES, Sources, guess_type
+from ..core import dictident
 from ..core.i18n import t
 from .icons import icon
 
@@ -963,7 +964,11 @@ class DictionaryCenter(QDialog):
             up = self._updates.get(rid) if rid else None
             if row["loaded"]:
                 m = qm.dictionaries[name].metadata
-                langs_text = f"{m.source_language} → {m.target_language}" if m.source_language else ""
+                # the same pair as the article header: the file's own languages,
+                # else the one in the name (EN → TR); empty for most StarDict
+                # files before 0.2.5
+                pair = dictident.language_pair(m.source_language, m.target_language, name)
+                langs_text = f"{pair[0]} → {pair[1]}" if pair else ""
                 label = name
             else:
                 langs_text, label = "", f"⚠ {name} — {t('açılamadı')}"

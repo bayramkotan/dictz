@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.5] — 2026-12-04
+
+**Ten problems fixed and a new icon** — his words: "Önce büyük 10 problemi bitir, sonra yeni versiyonları çıkar".
+
+### Fixed
+- **The Python welcome page said "add a dictionary" with dictionaries loaded**, and its shortcut line stayed in Turkish in every language. It now says *Sözlükler yükleniyor…* while they load, *N sözlük hazır. Aramak için yazmaya başlayın.* when they are ready, and *add a dictionary* only when there is none — the same three texts as the Rust edition, all translated.
+- **Similarity was written "%89" in every language** (the "did you mean" list): Turkish and Azerbaijani keep "%89", German, French, Russian … write "89 %", English and the others "89%" (`i18n.percent` in both editions).
+- **Rust: the word list stayed empty** when Enter was pressed before it had filled in (fast typing); it follows the opened word now.
+- **The Dictionaries window's Languages column was empty** for most StarDict files although the article header showed "EN → TR": both editions use the header's pair (the file's own languages, else the one in the name).
+- **Rust: Preferences was wider than a smaller window** (1200 px): OK, Apply and Cancel were cut off. The window never gets wider than the main window and long help texts wrap.
+- **Rust: Esc did not close Preferences or the Dictionaries window** (it does in the Python edition).
+- **Rust: with a few dictionaries the Dictionaries window's buttons sat in the middle**; the list fills the window and the buttons stay at the bottom.
+- **Rust: the window was not mirrored in Arabic, Persian and Urdu** (only the texts were): the menus start on the right, the word list is on the right and the found-in panel on the left, like the Python edition.
+
+### Added
+- **Middle click on a dictionary of the dictionary bar = only this one** (both editions; the menu item "Yalnızca bunu etkinleştir" without the menu).
+- **The Rust edition's `dictz.exe` has the dictz icon** (`dictz-rs/build.rs`, `winresource`; a failure only warns).
+- **Rust AppImage** for Linux (`dictz-rs-linux-x86_64.AppImage`, `packaging/appimage/build_appimage_rs.sh`) next to the `.tar.gz`.
+
 ### Changed
 - **A new icon** (both editions and the phone app): an open book on a blue gradient with "A" on the left page and "z" on the right, an amber ribbon bookmark, page edges and a soft shadow (without the letters at 32 px and below). It is drawn as SVG in `packaging/icons/` and rendered by `make_icons.py` into one file both editions read (`icon.rgba.z`, 16–256 px). The Windows exe, the macOS app and the AppImage now carry it (before: none, or a blue square); the window gets every size, desktop shortcuts 256 px.
 

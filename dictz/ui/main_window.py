@@ -247,6 +247,10 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(central)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        from . import definition_view
+
+        definition_view.welcome_state = lambda: (not self._loading_done,
+                                                 len(self.query_manager.loaded_names()))
         self.tabs = DefinitionTabs(self.prefs)
         self.tabs.link_activated.connect(self._on_definition_link)
         self.tabs.current_word_changed.connect(self._on_current_tab_word_changed)
@@ -314,6 +318,7 @@ class MainWindow(QMainWindow):
         # article, Ctrl+click = on / off, right click = menu, drag = order)
         self.dict_strip = DictionaryStrip()
         self.dict_strip.jump_requested.connect(self._jump_to_dictionary)
+        self.dict_strip.solo_requested.connect(self._solo_dictionary)
         self.dict_strip.toggle_requested.connect(
             lambda n: self._set_dictionary_enabled(n, not self.query_manager.is_enabled(n)))
         self.dict_strip.menu_requested.connect(self._dictionary_menu)
@@ -1067,6 +1072,10 @@ class MainWindow(QMainWindow):
     # ================================================================ dictionaries
     def _refresh_dictionaries(self) -> None:
         qm = self.query_manager
+        # an empty page says "loading" / "N ready" / "add one" (0.2.5)
+        for v in self.tabs.views():
+            if not v.word and not v.suggestions and not v.entries:
+                v.show_welcome()
         # every dictionary of the list; one that could not be opened is shown with ⚠
         self.sidebar.set_dictionaries([(r["name"], r["enabled"], r["word_count"], r["error"])
                                        for r in qm.list_rows()])

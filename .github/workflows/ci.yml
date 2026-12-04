@@ -453,6 +453,14 @@ jobs:
           ln -sf dictz pkg/dictz-rs/dct   # short name
           cp LICENSE dictz-rs/README.md pkg/dictz-rs/
           tar -C pkg -czf ${{ matrix.artifact }}.tar.gz dictz-rs
+      - name: AppImage (Rust, Linux)
+        # one file with the icon and a menu entry, like the Python edition's;
+        # a failure here never blocks the release (the .tar.gz is there)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          bash packaging/appimage/build_appimage_rs.sh dictz-rs/target/release/dictz ${{ matrix.artifact }}.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 ./${{ matrix.artifact }}.AppImage --selftest
       - name: Package (zip)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -466,6 +474,7 @@ jobs:
           path: |
             ${{ matrix.artifact }}.tar.gz
             ${{ matrix.artifact }}.zip
+            ${{ matrix.artifact }}.AppImage
           if-no-files-found: error
           retention-days: 7
 
@@ -508,7 +517,7 @@ jobs:
             ## Rust edition
             - **crates.io:** `cargo install dictz` (app) · `cargo add dictz` (library)
             - **Portable (single binary):**
-              - Linux: `dictz-rs-linux-x86_64.tar.gz` → `dictz-rs/dictz`
+              - Linux: `dictz-rs-linux-x86_64.AppImage` (`chmod +x` then run) or `dictz-rs-linux-x86_64.tar.gz` → `dictz-rs/dictz`
               - Windows: `dictz-rs-windows-x86_64.zip` → `dictz-rs\dictz.exe`
               - macOS (Apple Silicon): `dictz-rs-macos-arm64.tar.gz` → `dictz-rs/dictz`
 

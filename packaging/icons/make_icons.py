@@ -7,8 +7,9 @@ changes; everything it writes is kept in the repository):
   programs use (window, tray, desktop shortcuts): RGBA images of
   16, 24, 32, 48, 64, 128 and 256 px one after the other, zlib-compressed
   (dictz/core/icon.py, dictz-rs/src/icon.rs; the same bytes in both)
-- packaging/icons/dictz.ico (Windows, 16–256), dictz.icns (macOS),
-  dictz-256.png (AppImage)
+- packaging/icons/dictz.ico (Windows, 16–256; a copy in dictz-rs/ goes into
+  the Rust edition's dictz.exe through dictz-rs/build.rs), dictz.icns
+  (macOS), dictz-256.png (AppImage)
 
 The design (2026-12-04, his words "ikon çok daha güzel olabilir, çok basit
 kalıyor"): an open book on a blue gradient rounded square, "A" on the left
@@ -48,6 +49,7 @@ def main() -> None:
         p.write_bytes(raw)
     pics[256].save(HERE / "dictz-256.png", optimize=True)
     pics[256].save(HERE / "dictz.ico", sizes=[(n, n) for n in SIZES], append_images=[pics[n] for n in SIZES])
+    (ROOT / "dictz-rs" / "dictz.ico").write_bytes((HERE / "dictz.ico").read_bytes())  # build.rs → dictz.exe
     render("dictz-icon.svg", 1024).save(HERE / "dictz.icns")
     print("ok", len(raw), "bytes")
 

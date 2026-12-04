@@ -137,3 +137,16 @@ def t(text: str, **kwargs) -> str:
     else:
         out = _catalog.get(text) or _fallback.get(text) or text
     return out.format(**kwargs) if kwargs else out
+
+
+def percent(value: float, code: str | None = None) -> str:
+    """A percentage the way the interface language writes it: "%89" in
+    Turkish and Azerbaijani, "89 %" in German, French …, "89%" elsewhere —
+    the same as the Rust edition's ``i18n::percent``."""
+    n = f"{value:.0f}"
+    lang = code or current()
+    if lang in ("tr", "az"):
+        return f"%{n}"
+    if lang in ("de", "fr", "es", "it", "pt", "nl", "pl", "ru", "uk", "kk", "ky", "uz", "tk", "fa", "ar", "ur"):
+        return f"{n}\u00a0%"
+    return f"{n}%"

@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import html
 import os
+from collections.abc import Callable
 from urllib.parse import quote
 
 from PySide6.QtCore import QUrl, Signal
 from PySide6.QtWidgets import QTextBrowser, QVBoxLayout, QWidget
 
-from ..core.i18n import t
+from ..core.i18n import percent, t
 from ..parsers.base import DictionaryEntry
 from ..storage.settings import Preferences
 from . import dicticons, icons, plainview, themes
@@ -55,6 +56,11 @@ def group_by_dictionary(entries: list[DictionaryEntry]) -> list[tuple[str, list[
     return groups
 
 
+#: (loading, number of dictionaries ready) for the welcome page; set by the
+#: main window.
+welcome_state: Callable[[], tuple[bool, int]] | None = None
+
+
 class DefinitionView(QWidget):
     link_activated = Signal(str)
     find_result = Signal(int, int)  # active match, total
@@ -99,16 +105,25 @@ class DefinitionView(QWidget):
 
     # ------------------------------------------------------------ content
     def show_welcome(self) -> None:
+        """The empty page: dictz, then what to do now — wait while the
+        dictionaries load, start typing when they are ready, or add some (the
+        same three texts as the Rust edition; before 0.2.5 it always said
+        "add a dictionary" and the shortcut line was not translated)."""
         self.word, self.entries, self.suggestions = "", [], []
-        keys = " · ".join(f"<b>{k}</b> {html.escape(t(v))}" for k, v in (
-            ("Ctrl+F", "ara"), ("Ctrl+T", "yeni sekme"), ("Ctrl+D", "favori"), ("Ctrl+R", "rastgele kelime"),
-            ("Ctrl+Shift+F", "sayfada bul"), ("Ctrl+,", "tercihler"), ("F11", "tam ekran")))
+        loading, count = welcome_state() if welcome_state is not None else (False, 0)
+        if loading and count == 0:
+            what = t("Sözlükler yükleniyor…")
+        elif count:
+            what = t("{n} sözlük hazır. Aramak için yazmaya başlayın.", n=count)
+        else:
+            what = t("Başlamak için Dosya → Sözlük Ekle (Ctrl+O) veya Klasör Ekle ile StarDict (.ifo), DSL (.dsl) ya da Babylon (.bgl) sözlüğü ekleyin; dosyaları pencereye sürükleyip bırakabilirsiniz.")  # noqa: E501
+        keys = t("Ctrl+F ara · Ctrl+T yeni sekme · Ctrl+R rastgele · Ctrl+D favori · F1 kısayollar")
         body = f"""
         <div style="text-align:center; padding: 80px 24px;">
             <h1 style="font-size: 2.2em; margin: 0;">dictz</h1>
             <p class="muted" style="margin: 6px 0 26px 0;">{html.escape(t("çok formatlı çevrimdışı sözlük"))}</p>
-            <p class="muted">{html.escape(t("Başlamak için Dosya → Sözlük Ekle (Ctrl+O) veya Klasör Ekle ile StarDict (.ifo), DSL (.dsl) ya da Babylon (.bgl) sözlüğü ekleyin; dosyaları pencereye sürükleyip bırakabilirsiniz."))}</p>
-            <p class="muted" style="font-size: .85em; margin-top: 36px;">{keys}</p>
+            <p class="muted">{html.escape(what)}</p>
+            <p class="muted" style="font-size: .85em; margin-top: 36px;">{html.escape(keys)}</p>
         </div>"""
         self.set_html(body)
 
@@ -118,7 +133,7 @@ class DefinitionView(QWidget):
         if suggestions:
             items = "".join(
                 f'<li><a href="bword://{quote(w)}">{html.escape(w)}</a>'
-                f' <span class="score">%{score:.0f}</span></li>'
+                f' <span class="score">{percent(score)}</span></li>'
                 for w, score in suggestions
             )
             did_you_mean = f'<h3>{html.escape(t("Bunu mu demek istediniz?"))}</h3><ul class="did-you-mean">{items}</ul>'

@@ -1292,6 +1292,10 @@ impl CenterWindow {
                 .min_height(420.0)
                 .resizable(true)
                 .show(ctx, |ui| self.body(ui, badge));
+            // Esc closes it, like the Python edition's window (0.2.5)
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !ctx.wants_keyboard_input() {
+                keep = false;
+            }
             if !keep {
                 if self.queue.active() > 0 {
                     self.question(
@@ -2045,6 +2049,9 @@ impl CenterWindow {
             .striped(true)
             .resizable(true)
             .sense(egui::Sense::click())
+            // the list fills the window and the buttons stay at the bottom
+            // (with a few dictionaries they sat in the middle before 0.2.5)
+            .min_scrolled_height(h)
             .max_scroll_height(h)
             .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
             .column(Column::exact(28.0))
