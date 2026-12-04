@@ -328,7 +328,7 @@ pub fn create_shortcuts(
     #[cfg(not(any(windows, target_os = "macos")))]
     {
         let icon = data_dir.join("dictz.png");
-        write(&icon, &png_bytes(64), false).map_err(e)?;
+        write(&icon, &png_bytes(256), false).map_err(e)?;
         let text = desktop_entry(&program, &icon);
         let mut made = Vec::new();
         for p in shortcut_paths(desktop, menu) {

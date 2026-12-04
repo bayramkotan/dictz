@@ -92,7 +92,7 @@ def enable(data_dir: Path | None = None) -> None:
     with contextlib.suppress(OSError):
         if not icon.is_file():
             icon.parent.mkdir(parents=True, exist_ok=True)
-            icon.write_bytes(png_bytes())
+            icon.write_bytes(png_bytes(256))
     text = desktop_entry(cmd[0], cmd[1:], icon).replace(" %F\n", "\n")
     text += "X-GNOME-Autostart-enabled=true\nX-KDE-autostart-after=panel\n"
     p.write_text(text, encoding="utf-8")

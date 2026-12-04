@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **A new icon** (both editions and the phone app): an open book on a blue gradient with "A" on the left page and "z" on the right, an amber ribbon bookmark, page edges and a soft shadow (without the letters at 32 px and below). It is drawn as SVG in `packaging/icons/` and rendered by `make_icons.py` into one file both editions read (`icon.rgba.z`, 16–256 px). The Windows exe, the macOS app and the AppImage now carry it (before: none, or a blue square); the window gets every size, desktop shortcuts 256 px.
+
 ## [0.2.4] — 2026-12-02
 
 **Clear sound, louder quiet packs, players installed from the preferences, a scan popup like GoldenDict's, the tray on every system, and a command-line help that fits the screen** — in both editions.

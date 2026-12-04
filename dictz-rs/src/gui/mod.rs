@@ -137,8 +137,8 @@ pub fn run(
 /// 64×64 window icon (the same pixels as the Python edition's).
 fn app_icon() -> eframe::egui::IconData {
     eframe::egui::IconData {
-        rgba: crate::icon::app_icon_rgba(64),
-        width: 64,
-        height: 64,
+        rgba: crate::icon::app_icon_rgba(128),
+        width: 128,
+        height: 128,
     }
 }

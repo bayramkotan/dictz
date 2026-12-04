@@ -1,41 +1,58 @@
-//! The dictz icon (an open book on a blue rounded square), drawn in code —
-//! the same pixels as the Python edition's `dictz/ui/icons.py::app_icon_rgba`.
+//! The dictz icon pixels — the same bytes as the Python edition's
+//! `dictz/core/icon.py::app_icon_rgba`.
+//!
+//! The picture (an open book with "A" and "z" on a blue gradient, an amber
+//! ribbon) is drawn in `packaging/icons/dictz-icon.svg` and rendered by
+//! `packaging/icons/make_icons.py` into `src/icon.rgba.z`: RGBA images of
+//! 16, 24, 32, 48, 64, 128 and 256 px one after the other, zlib-compressed.
 
-/// `n`×`n` RGBA pixels (designed for n = 64).
+use std::io::Read;
+use std::sync::OnceLock;
+
+/// The rendered sizes.
+pub const SIZES: [usize; 7] = [16, 24, 32, 48, 64, 128, 256];
+
+fn all() -> &'static Vec<Vec<u8>> {
+    static ALL: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
+    ALL.get_or_init(|| {
+        let mut raw = Vec::new();
+        let _ = flate2::read::ZlibDecoder::new(&include_bytes!("icon.rgba.z")[..])
+            .read_to_end(&mut raw);
+        let mut at = 0;
+        SIZES
+            .iter()
+            .map(|&n| {
+                let end = (at + n * n * 4).min(raw.len());
+                let v = raw[at.min(end)..end].to_vec();
+                at = end;
+                v
+            })
+            .collect()
+    })
+}
+
+/// `n`×`n` RGBA pixels: one of the rendered sizes, or the next bigger one
+/// scaled down (nearest pixel) — the same pixels as the Python edition.
 pub fn app_icon_rgba(n: usize) -> Vec<u8> {
-    let mut rgba = vec![0u8; n * n * 4];
-    let r = 12.0f32;
-    let inside = |x: f32, y: f32| {
-        let cx = x.clamp(r, n as f32 - r);
-        let cy = y.clamp(r, n as f32 - r);
-        (x - cx).powi(2) + (y - cy).powi(2) <= r * r
-    };
+    let pics = all();
+    if let Some(i) = SIZES.iter().position(|&s| s == n) {
+        return pics[i].clone();
+    }
+    let i = SIZES
+        .iter()
+        .position(|&s| s >= n)
+        .unwrap_or(SIZES.len() - 1);
+    let (src, pic) = (SIZES[i], &pics[i]);
+    let mut out = vec![0u8; n * n * 4];
     for y in 0..n {
+        let sy = y * src / n;
         for x in 0..n {
-            if !inside(x as f32 + 0.5, y as f32 + 0.5) {
-                continue;
-            }
-            let mut c = [0x25u8, 0x63, 0xEB, 0xFF];
-            let page = (14..=30).contains(&x) || (33..=49).contains(&x);
-            let top = 18
-                + if x < 32 {
-                    (30 - x.min(30)) / 6
-                } else {
-                    (x.max(33) - 33) / 6
-                };
-            if page && (top..=46).contains(&y) {
-                c = [0xFF, 0xFF, 0xFF, 0xFF];
-                let line_row = y > top + 4 && (y - top) % 6 == 0 && y < 44;
-                let line_col = (17..=27).contains(&x) || (36..=46).contains(&x);
-                if line_row && line_col {
-                    c = [0x93, 0xB4, 0xF5, 0xFF];
-                }
-            }
-            let i = (y * n + x) * 4;
-            rgba[i..i + 4].copy_from_slice(&c);
+            let sx = x * src / n;
+            let (a, b) = ((y * n + x) * 4, (sy * src + sx) * 4);
+            out[a..a + 4].copy_from_slice(&pic[b..b + 4]);
         }
     }
-    rgba
+    out
 }
 
 /// FNV-1a 64 of the icon pixels (parity check with the Python edition).
@@ -46,4 +63,21 @@ pub fn fnv1a64(data: &[u8]) -> u64 {
         h = h.wrapping_mul(0x100000001b3);
     }
     h
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_size_is_there() {
+        for n in SIZES {
+            let p = app_icon_rgba(n);
+            assert_eq!(p.len(), n * n * 4);
+            // the corners are clear, the middle is drawn
+            assert_eq!(p[3], 0);
+            assert_eq!(p[((n / 2) * n + n / 2) * 4 + 3], 255);
+        }
+        assert_eq!(app_icon_rgba(40).len(), 40 * 40 * 4);
+    }
 }

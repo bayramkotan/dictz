@@ -715,9 +715,9 @@ impl DictzApp {
             .with_resizable(true)
             .with_taskbar(false)
             .with_icon(Arc::new(egui::IconData {
-                rgba: crate::icon::app_icon_rgba(64),
-                width: 64,
-                height: 64,
+                rgba: crate::icon::app_icon_rgba(128),
+                width: 128,
+                height: 128,
             }));
         if let Some(p) = self.popup.pos {
             builder = builder.with_position(p);

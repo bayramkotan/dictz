@@ -20,6 +20,7 @@ include = [
     "src/gui/themes.json",
     "src/flags/*.png",
     "src/uiicons/*.png",
+    "src/icon.rgba.z",
     "src/flags/LICENSE-flag-icons.txt",
     "Cargo.toml",
     "Cargo.lock",

@@ -57,19 +57,8 @@ Terminal=false
 X-AppImage-Version=${VERSION}
 EOF
 
-# 256x256 solid-blue placeholder icon (no binary assets in the repo yet)
-python3 - "$APPDIR/dictz.png" <<'PY'
-import struct, sys, zlib
-w = h = 256
-row = b"\x00" + bytes((59, 130, 246)) * w
-def chunk(tag, data):
-    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-png = (b"\x89PNG\r\n\x1a\n"
-       + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-       + chunk(b"IDAT", zlib.compress(row * h, 9))
-       + chunk(b"IEND", b""))
-open(sys.argv[1], "wb").write(png)
-PY
+# the dictz icon (packaging/icons, rendered by make_icons.py)
+cp packaging/icons/dictz-256.png "$APPDIR/dictz.png"
 cp "$APPDIR/dictz.png" "$APPDIR/.DirIcon"
 
 mkdir -p dist

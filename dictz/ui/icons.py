@@ -67,8 +67,12 @@ def icon(name: str, color: str | None = None) -> QIcon:
 
 
 def app_icon() -> QIcon:
-    from ..core.icon import app_icon_rgba
+    """The dictz icon in every rendered size (sharp in the title bar, the
+    taskbar and the tray alike)."""
+    from ..core.icon import SIZES, app_icon_rgba
 
-    data = app_icon_rgba(64)
-    img = QImage(data, 64, 64, 64 * 4, QImage.Format.Format_RGBA8888).copy()
-    return QIcon(QPixmap.fromImage(img))
+    ic = QIcon()
+    for n in SIZES:
+        img = QImage(app_icon_rgba(n), n, n, n * 4, QImage.Format.Format_RGBA8888).copy()
+        ic.addPixmap(QPixmap.fromImage(img))
+    return ic

@@ -110,7 +110,7 @@ pub fn enable(data_dir: Option<&Path>) -> std::io::Result<()> {
         if let Some(dir) = icon.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        let _ = std::fs::write(&icon, crate::desktop::png_bytes(64));
+        let _ = std::fs::write(&icon, crate::desktop::png_bytes(256));
     }
     let text = crate::desktop::desktop_entry(&program, &icon)
         .replace(" %F\n", &format!(" {}\n", FLAG))

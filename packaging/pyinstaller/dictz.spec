@@ -123,6 +123,8 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    # the dictz icon (packaging/icons, rendered by make_icons.py)
+    icon=str(PROJECT_ROOT / "packaging" / "icons" / ("dictz.icns" if sys.platform == "darwin" else "dictz.ico")),
 )
 
 coll = COLLECT(
@@ -141,7 +143,7 @@ if sys.platform == "darwin":
     app = BUNDLE(
         coll,
         name="dictz.app",
-        icon=None,
+        icon=str(PROJECT_ROOT / "packaging" / "icons" / "dictz.icns"),
         bundle_identifier="com.bayramkotan.dictz",
         info_plist={
             "CFBundleName": "dictz",

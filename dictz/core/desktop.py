@@ -206,7 +206,7 @@ def create_shortcuts(data_dir: Path, desktop: bool = True, menu: bool = True) ->
                 made.append(p)
         return made
     icon = data_dir / "dictz.png"
-    _write(icon, png_bytes())
+    _write(icon, png_bytes(256))
     text = desktop_entry(program, args, icon)
     for p in shortcut_paths(desktop, menu):
         _write(p, text, 0o755)
