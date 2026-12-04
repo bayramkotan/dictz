@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6] — 2026-12-04
+
+**Pictures at their own size and the new icon on old shortcuts** — released with dictz-mobile v0.2.6 (his words: "ikisinin de yeni versiyonlarını çıkar").
+
 ### Fixed
 - **Pictures in articles were small** (at most 240 px high, his words: "resimler normalde büyük gelmesi lazım GoldenDict'teki gibi"). They come at their own size now, only fitted to the article's width, in both editions. The setting is new (`article.image_height`, 0 = own size; the old `article.max_image_height` is not read any more).
 - **Desktop / Start-menu shortcuts kept the old icon** after the icon changed. At start dictz gives shortcuts made by an older version the current icon. On Windows the icon file has a new name (`dictz-icon.ico`), because Explorer keeps an icon by its path. The .ico (16–256 px) and .icns now hold every size, so they stay sharp at any zoom.
