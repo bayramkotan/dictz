@@ -642,6 +642,7 @@
  "okunuyor": "读取中",
  "olmadı": "失败",
  "piksel": "像素",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "像素；0 = 图片原始大小（与 GoldenDict 相同），只按词条宽度缩小",
  "piksel; 0 = tam genişlik": "像素；0 = 全宽",
  "resim bulunamadı": "找不到图片",
  "resimler kapalı (Tercihler → Makale)": "图片已关闭（首选项 → 条目）",

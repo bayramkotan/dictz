@@ -642,6 +642,7 @@
  "okunuyor": "membaca",
  "olmadı": "gagal",
  "piksel": "piksel",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "piksel; 0 = ukuran asli gambar (seperti GoldenDict), hanya disesuaikan dengan lebar artikel",
  "piksel; 0 = tam genişlik": "piksel; 0 = lebar penuh",
  "resim bulunamadı": "gambar tidak ditemukan",
  "resimler kapalı (Tercihler → Makale)": "gambar nonaktif (Preferensi → Artikel)",

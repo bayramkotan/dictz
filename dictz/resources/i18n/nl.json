@@ -642,6 +642,7 @@
  "okunuyor": "lezen",
  "olmadı": "mislukt",
  "piksel": "pixels",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "pixels; 0 = de eigen grootte van de afbeelding (zoals GoldenDict), alleen passend gemaakt op de artikelbreedte",
  "piksel; 0 = tam genişlik": "pixels; 0 = volle breedte",
  "resim bulunamadı": "afbeelding niet gevonden",
  "resimler kapalı (Tercihler → Makale)": "afbeeldingen staan uit (Voorkeuren → Artikel)",

@@ -484,13 +484,13 @@
   "help": ""
  },
  {
-  "key": "article.max_image_height",
+  "key": "article.image_height",
   "kind": "int",
-  "default": 240,
+  "default": 0,
   "label": "Resim en fazla yüksekliği",
-  "help": "piksel",
-  "min": 32,
-  "max": 2000
+  "help": "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır",
+  "min": 0,
+  "max": 4000
  },
  {
   "key": "article.highlight_color",

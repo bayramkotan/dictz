@@ -42,6 +42,9 @@ fn attach_console() {}
 
 #[cfg(feature = "gui")]
 fn run_gui(data_dir: PathBuf, files: Vec<PathBuf>, popup: Option<String>, autostart: bool) {
+    // shortcuts made by an older dictz get the current icon (in the background)
+    let dir = data_dir.clone();
+    std::thread::spawn(move || crate::desktop::refresh_shortcut_icons(&dir));
     if let Err(e) = crate::gui::run(data_dir, files, popup, autostart) {
         eprintln!("dictz: {}", e);
         std::process::exit(1);

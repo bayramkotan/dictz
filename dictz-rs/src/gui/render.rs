@@ -255,13 +255,17 @@ pub fn lines(
                         match bytes {
                             Some(bytes) => {
                                 let uri = format!("bytes://dictz/{}/{}", dict_key, src);
-                                ui.add(
+                                // the picture's own size, only as wide as the
+                                // article (like GoldenDict); a height limit
+                                // only when one is set (0 = none, 0.2.5a)
+                                let mut img =
                                     egui::Image::from_bytes(uri, egui::load::Bytes::Shared(bytes))
                                         .fit_to_original_size(1.0)
-                                        .max_height(opts.max_image_height)
-                                        .max_width(ui.available_width().max(64.0)),
-                                )
-                                .on_hover_text(src.as_str());
+                                        .max_width(ui.available_width().max(64.0));
+                                if opts.max_image_height > 0.0 {
+                                    img = img.max_height(opts.max_image_height);
+                                }
+                                ui.add(img).on_hover_text(src.as_str());
                             }
                             None => {
                                 ui.label(

@@ -642,6 +642,7 @@
  "okunuyor": "oxunur",
  "olmadı": "alınmadı",
  "piksel": "piksel",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "piksel; 0 = şəklin öz ölçüsü (GoldenDict kimi), yalnız məqalənin eninə sığdırılır",
  "piksel; 0 = tam genişlik": "piksel; 0 = tam en",
  "resim bulunamadı": "şəkil tapılmadı",
  "resimler kapalı (Tercihler → Makale)": "şəkillər bağlıdır (Seçimlər → Məqalə)",

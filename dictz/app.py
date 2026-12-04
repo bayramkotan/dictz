@@ -160,6 +160,12 @@ def run_gui(files: list[str] | None = None, popup: str | None = None, autostart:
     if not window.starts_hidden():
         window.show()
     window.start_loading()
+    # shortcuts made by an older dictz get the current icon (in the background)
+    import threading
+
+    from .core.desktop import refresh_shortcut_icons
+
+    threading.Thread(target=refresh_shortcut_icons, args=(data_dir,), daemon=True).start()
     if popup is not None:
         window.popup_lookup(popup)
     return app.exec()

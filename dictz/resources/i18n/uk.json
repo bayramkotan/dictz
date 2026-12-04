@@ -642,6 +642,7 @@
  "okunuyor": "читання",
  "olmadı": "не вдалося",
  "piksel": "пікселів",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "пікселів; 0 = власний розмір зображення (як у GoldenDict), лише за шириною статті",
  "piksel; 0 = tam genişlik": "пікселів; 0 = вся ширина",
  "resim bulunamadı": "зображення не знайдено",
  "resimler kapalı (Tercihler → Makale)": "зображення вимкнено (Налаштування → Стаття)",

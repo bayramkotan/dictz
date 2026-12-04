@@ -453,13 +453,15 @@ pub static SCHEMA: &[Setting] = &[
         choices: &[],
     },
     Setting {
-        key: "article.max_image_height",
+        // 0.2.5a: pictures at their own size by default, like GoldenDict (the
+        // old key article.max_image_height, 240 px, made them small)
+        key: "article.image_height",
         kind: Kind::Int,
-        default: Def::Int(240),
+        default: Def::Int(0),
         label: "Resim en fazla yüksekliği",
-        help: "piksel",
-        min: Some(32.0),
-        max: Some(2000.0),
+        help: "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır",
+        min: Some(0.0),
+        max: Some(4000.0),
         choices: &[],
     },
     Setting {

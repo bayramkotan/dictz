@@ -121,7 +121,10 @@ SCHEMA: list[Setting] = [
     Setting("article.collapsed", "bool", False, "Makaleleri kapalı aç",
             "Her sözlüğün makalesi başlığına tıklanınca açılır."),
     Setting("article.show_images", "bool", True, "Resimleri göster"),
-    Setting("article.max_image_height", "int", 240, "Resim en fazla yüksekliği", "piksel", min=32, max=2000),
+    # 0.2.5a: pictures at their own size by default, like GoldenDict (the old
+    # key article.max_image_height, 240 px, made them small; it is not read)
+    Setting("article.image_height", "int", 0, "Resim en fazla yüksekliği",
+            "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır", min=0, max=4000),
     Setting("article.highlight_color", "color", "#facc15", "Sayfada bul vurgu rengi"),
     # -------------------------------------------------------------- search
     Setting("search.live", "bool", True, "Yazarken ara",

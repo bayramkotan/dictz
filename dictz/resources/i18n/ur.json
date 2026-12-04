@@ -642,6 +642,7 @@
  "okunuyor": "پڑھا جا رہا ہے",
  "olmadı": "ناکام",
  "piksel": "پکسل",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "پکسل؛ 0 = تصویر کا اپنا سائز (GoldenDict کی طرح)، صرف مضمون کی چوڑائی میں سمایا جاتا ہے",
  "piksel; 0 = tam genişlik": "پکسل؛ 0 = پوری چوڑائی",
  "resim bulunamadı": "تصویر نہیں ملی",
  "resimler kapalı (Tercihler → Makale)": "تصاویر بند ہیں (ترجیحات ← مضمون)",

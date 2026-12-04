@@ -5,7 +5,7 @@
 //! * Linux: `~/.local/share/applications/dictz.desktop` and a copy on the
 //!   desktop (`xdg-user-dir DESKTOP`), icon `dictz.png` in the data folder
 //! * Windows: `dictz.lnk` on the desktop and in the Start menu (PowerShell /
-//!   WScript.Shell), icon `dictz.ico`
+//!   WScript.Shell), icon `dictz-icon.ico`
 //! * macOS: `~/Applications/dictz.app` (launcher bundle) and a link to it on
 //!   the desktop
 //!
@@ -73,6 +73,103 @@ pub fn ico_bytes(n: usize) -> Vec<u8> {
     out.extend_from_slice(&22u32.to_le_bytes());
     out.extend(png);
     out
+}
+
+/// The icon sizes put into the shortcut icons (.ico / .icns).
+pub const SHORTCUT_SIZES: [usize; 6] = [16, 32, 48, 64, 128, 256];
+const ICNS_TYPES: [(usize, &[u8; 4]); 5] = [
+    (16, b"icp4"),
+    (32, b"icp5"),
+    (64, b"icp6"),
+    (128, b"ic07"),
+    (256, b"ic08"),
+];
+/// The Windows shortcut icon in the data folder. A new name since 0.2.5a:
+/// Explorer keeps an icon by its path, so the old `dictz.ico` kept showing
+/// the old picture after the icon changed.
+pub const WINDOWS_ICON: &str = "dictz-icon.ico";
+
+/// Windows .ico with every size of [`SHORTCUT_SIZES`] — the same bytes as
+/// the Python edition's `ico_multi`.
+pub fn ico_multi() -> Vec<u8> {
+    let pngs: Vec<Vec<u8>> = SHORTCUT_SIZES.iter().map(|&n| png_bytes(n)).collect();
+    let mut out = Vec::new();
+    out.extend_from_slice(&[0, 0, 1, 0]);
+    out.extend_from_slice(&(pngs.len() as u16).to_le_bytes());
+    let mut offset = 6 + 16 * pngs.len();
+    for (n, png) in SHORTCUT_SIZES.iter().zip(&pngs) {
+        let side = (*n & 0xFF) as u8;
+        out.extend_from_slice(&[side, side, 0, 0, 1, 0, 32, 0]);
+        out.extend_from_slice(&(png.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(offset as u32).to_le_bytes());
+        offset += png.len();
+    }
+    for png in pngs {
+        out.extend(png);
+    }
+    out
+}
+
+/// macOS .icns with the sizes it has PNG types for.
+pub fn icns_multi() -> Vec<u8> {
+    let mut body = Vec::new();
+    for (n, t) in ICNS_TYPES {
+        let png = png_bytes(n);
+        body.extend_from_slice(t);
+        body.extend_from_slice(&((png.len() + 8) as u32).to_be_bytes());
+        body.extend(png);
+    }
+    let mut out = b"icns".to_vec();
+    out.extend_from_slice(&((body.len() + 8) as u32).to_be_bytes());
+    out.extend(body);
+    out
+}
+
+/// Give shortcuts made by an older dictz the current icon (0.2.5a: the
+/// desktop shortcut kept the old book after the icon changed). Only files
+/// are compared; PowerShell runs once, for shortcuts made with the old
+/// Windows icon file.
+pub fn refresh_shortcut_icons(data_dir: &Path) -> Vec<PathBuf> {
+    let mut done = Vec::new();
+    #[cfg(windows)]
+    {
+        let old = data_dir.join("dictz.ico");
+        let new = data_dir.join(WINDOWS_ICON);
+        let stale = old.exists() || std::fs::read(&new).is_ok_and(|b| b != ico_multi());
+        if !stale {
+            return done;
+        }
+        let lnks = windows_targets(true, true); // [desktop, Start menu]
+        let desk = lnks.first().is_some_and(|p| p.exists());
+        let menu = lnks.get(1).is_some_and(|p| p.exists());
+        if desk || menu {
+            if let Ok(made) = create_shortcuts(data_dir, desk, menu) {
+                done = made;
+            }
+        } else if new.exists() {
+            let _ = write(&new, &ico_multi(), false);
+        }
+        let _ = std::fs::remove_file(&old);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let icns = home().join("Applications/dictz.app/Contents/Resources/dictz.icns");
+        if std::fs::read(&icns).is_ok_and(|b| b != icns_multi())
+            && write(&icns, &icns_multi(), false).is_ok()
+        {
+            done.push(icns);
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let png = data_dir.join("dictz.png");
+        if std::fs::read(&png).is_ok_and(|b| b != png_bytes(256))
+            && write(&png, &png_bytes(256), false).is_ok()
+        {
+            done.push(png);
+        }
+    }
+    done
 }
 
 /// macOS .icns holding one PNG image (`icp6` = 64×64).
@@ -265,8 +362,8 @@ pub fn create_shortcuts(
     let e = |x: std::io::Error| x.to_string();
     #[cfg(windows)]
     {
-        let ico = data_dir.join("dictz.ico");
-        write(&ico, &ico_bytes(64), false).map_err(e)?;
+        let ico = data_dir.join(WINDOWS_ICON);
+        write(&ico, &ico_multi(), false).map_err(e)?;
         let targets = windows_targets(desktop, menu);
         if targets.is_empty() {
             return Err("Masaüstü / Başlat menüsü klasörü bulunamadı (PowerShell)".into());
@@ -305,7 +402,7 @@ pub fn create_shortcuts(
         .map_err(e)?;
         write(
             &bundle.join("Contents/Resources/dictz.icns"),
-            &icns_bytes(64),
+            &icns_multi(),
             false,
         )
         .map_err(e)?;
@@ -395,6 +492,10 @@ mod tests {
         assert_eq!(crc32(b"IEND"), 0xAE42_6082);
         assert_eq!(&ico_bytes(64)[..4], &[0, 0, 1, 0]);
         assert_eq!(&icns_bytes(64)[..4], b"icns");
+        let ico = ico_multi();
+        assert_eq!(&ico[..6], &[0, 0, 1, 0, 6, 0]);
+        assert_eq!(ico[6 + 16 * 5], 0); // 256 px is written as 0
+        assert_eq!(&icns_multi()[..4], b"icns");
         let e = desktop_entry(Path::new("/opt/my apps/dictz"), Path::new("/x/dictz.png"));
         assert!(e.contains("Exec=\"/opt/my apps/dictz\" %F"));
     }

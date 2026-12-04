@@ -642,6 +642,7 @@
  "okunuyor": "okalýar",
  "olmadı": "başartmady",
  "piksel": "piksel",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "piksel; 0 = suratyň öz ölçegi (GoldenDict ýaly), diňe makalanyň giňligine sygdyrylýar",
  "piksel; 0 = tam genişlik": "piksel; 0 = doly giňlik",
  "resim bulunamadı": "surat tapylmady",
  "resimler kapalı (Tercihler → Makale)": "suratlar ýapyk (Sazlamalar → Makala)",

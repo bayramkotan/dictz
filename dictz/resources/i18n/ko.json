@@ -642,6 +642,7 @@
  "okunuyor": "읽는 중",
  "olmadı": "실패",
  "piksel": "픽셀",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "픽셀. 0 = 그림 원래 크기(GoldenDict처럼), 항목 너비에만 맞춤",
  "piksel; 0 = tam genişlik": "픽셀. 0 = 전체 너비",
  "resim bulunamadı": "그림을 찾을 수 없음",
  "resimler kapalı (Tercihler → Makale)": "그림이 꺼져 있음(환경설정 → 항목)",

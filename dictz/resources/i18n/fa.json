@@ -642,6 +642,7 @@
  "okunuyor": "خواندن",
  "olmadı": "نشد",
  "piksel": "پیکسل",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "پیکسل؛ 0 = اندازهٔ خود تصویر (مانند GoldenDict)، فقط به پهنای مدخل محدود می‌شود",
  "piksel; 0 = tam genişlik": "پیکسل؛ ۰ = تمام پهنا",
  "resim bulunamadı": "تصویر یافت نشد",
  "resimler kapalı (Tercihler → Makale)": "تصاویر خاموش‌اند (ترجیحات ← مقاله)",

@@ -199,7 +199,7 @@ class DefinitionView(QWidget):
         art = themes.current(p)["article"]
         width = max(200, self._view.viewport().width() - 60)  # type: ignore[attr-defined]
         max_w = min(width, int(p["article.max_width"]) or width)
-        max_h = int(p["article.max_image_height"])
+        max_h = int(p["article.image_height"])  # 0 = the picture's own size
         speaker = plainview.png_uri(icons._render("sound", art["muted"], 32) or icons.app_icon().pixmap(32))
         sep = f'<hr style="border: none; height: 1px; background-color: {art["border"]}">'
         parts: list[str] = []

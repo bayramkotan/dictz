@@ -165,7 +165,7 @@ def definition_css(prefs: Preferences) -> str:
     spacing = float(prefs["article.line_spacing"])
     head = float(prefs["article.headword_scale"])
     maxw = int(prefs["article.max_width"])
-    img_h = int(prefs["article.max_image_height"])
+    img_h = int(prefs["article.image_height"])
     hl = prefs["article.highlight_color"]
     art = th["article"]
     bg, fg, muted, card, border, strip = art["bg"], art["fg"], art["muted"], art["card"], art["border"], art["strip"]
@@ -217,7 +217,7 @@ details.dict[open] > summary .chev {{ transform: none; }}
 .article + .article {{ border-top: 1px dotted {border}; margin-top: 4px; padding-top: 6px; }}
 .headword {{ font-size: {head:.2f}em; font-weight: 700; color: {head_fg}; margin: 2px 0 2px 0; line-height: 1.25; }}
 .definition pre {{ white-space: pre-wrap; font-family: inherit; margin: 0; }}
-.definition img {{ max-width: 100%; max-height: {img_h}px; vertical-align: middle; }}
+.definition img {{ max-width: 100%; {f"max-height: {img_h}px;" if img_h > 0 else ""} vertical-align: middle; }}
 .definition p {{ margin: .25em 0; }}
 .definition ul, .definition ol {{ margin: .2em 0; padding-left: 1.4em; }}
 a.dz-audio {{ display: inline-block; padding: 0 2px; margin: 0 1px; border-radius: 3px;

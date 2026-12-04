@@ -642,6 +642,7 @@
  "okunuyor": "قراءة",
  "olmadı": "فشل",
  "piksel": "بكسل",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "بكسل؛ 0 = الحجم الأصلي للصورة (مثل GoldenDict)، تُصغَّر فقط لتناسب عرض المقالة",
  "piksel; 0 = tam genişlik": "بكسل؛ 0 = العرض الكامل",
  "resim bulunamadı": "لم يُعثر على الصورة",
  "resimler kapalı (Tercihler → Makale)": "الصور متوقفة (التفضيلات ← المقالة)",

@@ -5,7 +5,7 @@ Same behaviour as the Rust edition (``dictz-rs/src/desktop.rs``):
 * Linux: ``~/.local/share/applications/dictz.desktop`` (menu) and a copy on the
   desktop (``xdg-user-dir DESKTOP``), icon ``dictz.png`` in the data folder
 * Windows: ``dictz.lnk`` on the desktop and in the Start menu (created through
-  PowerShell / WScript.Shell), icon ``dictz.ico``
+  PowerShell / WScript.Shell), icon ``dictz-icon.ico``
 * macOS: ``~/Applications/dictz.app`` (a small launcher bundle) and a link to
   it on the desktop
 
@@ -45,6 +45,34 @@ def ico_bytes(n: int = 64) -> bytes:
     """Windows .ico holding one PNG image."""
     png = png_bytes(n)
     return struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHII", n, n, 0, 0, 1, 32, len(png), 22) + png
+
+
+#: The icon sizes put into the shortcut icons (.ico / .icns).
+SHORTCUT_SIZES = (16, 32, 48, 64, 128, 256)
+_ICNS_TYPES = {16: b"icp4", 32: b"icp5", 64: b"icp6", 128: b"ic07", 256: b"ic08"}
+#: The Windows shortcut icon in the data folder. A new name since 0.2.5a:
+#: Explorer keeps an icon by its path, so the old "dictz.ico" kept showing
+#: the old picture after the icon changed.
+WINDOWS_ICON = "dictz-icon.ico"
+
+
+def ico_multi() -> bytes:
+    """Windows .ico with every size of ``SHORTCUT_SIZES`` (sharp on the
+    desktop, in Start and in Explorer at any zoom)."""
+    pngs = [png_bytes(n) for n in SHORTCUT_SIZES]
+    head = struct.pack("<HHH", 0, 1, len(pngs))
+    offset = 6 + 16 * len(pngs)
+    entries = b""
+    for n, png in zip(SHORTCUT_SIZES, pngs, strict=True):
+        entries += struct.pack("<BBBBHHII", n & 0xFF, n & 0xFF, 0, 0, 1, 32, len(png), offset)
+        offset += len(png)
+    return head + entries + b"".join(pngs)
+
+
+def icns_multi() -> bytes:
+    """macOS .icns with the sizes it has PNG types for."""
+    body = b"".join(t + struct.pack(">I", len(png_bytes(n)) + 8) + png_bytes(n) for n, t in _ICNS_TYPES.items())
+    return b"icns" + struct.pack(">I", len(body) + 8) + body
 
 
 def icns_bytes(n: int = 64) -> bytes:
@@ -166,14 +194,48 @@ def _windows_folders(desktop: bool, menu: bool) -> list[str]:
     return [str(Path(line.strip()) / "dictz.lnk") for line in out.stdout.splitlines() if line.strip()]
 
 
+def refresh_shortcut_icons(data_dir: Path) -> list[Path]:
+    """Give shortcuts made by an older dictz the current icon (0.2.5a: the
+    desktop shortcut kept the old book after the icon changed). Cheap when
+    nothing changed: only files are compared; PowerShell runs only once,
+    for shortcuts made with the old Windows icon file."""
+    done: list[Path] = []
+    with contextlib.suppress(OSError, RuntimeError, subprocess.SubprocessError):
+        if sys.platform == "win32":
+            old = data_dir / "dictz.ico"
+            new = data_dir / WINDOWS_ICON
+            stale = old.exists() or (new.exists() and new.read_bytes() != ico_multi())
+            if not stale:
+                return done
+            lnks = [Path(t) for t in _windows_folders(True, True)]  # [desktop, Start menu]
+            desk = len(lnks) > 0 and lnks[0].exists()
+            menu = len(lnks) > 1 and lnks[1].exists()
+            if desk or menu:
+                done = create_shortcuts(data_dir, desktop=desk, menu=menu)
+            elif new.exists():
+                _write(new, ico_multi())
+            old.unlink(missing_ok=True)
+        elif sys.platform == "darwin":
+            icns = Path.home() / "Applications" / "dictz.app" / "Contents" / "Resources" / "dictz.icns"
+            if icns.exists() and icns.read_bytes() != icns_multi():
+                _write(icns, icns_multi())
+                done.append(icns)
+        else:
+            png = data_dir / "dictz.png"
+            if png.exists() and png.read_bytes() != png_bytes(256):
+                _write(png, png_bytes(256))
+                done.append(png)
+    return done
+
+
 def create_shortcuts(data_dir: Path, desktop: bool = True, menu: bool = True) -> list[Path]:
     """Create (replace) the shortcuts; returns the files written."""
     program, args = launch_command()
     data_dir.mkdir(parents=True, exist_ok=True)
     made: list[Path] = []
     if sys.platform == "win32":
-        ico = data_dir / "dictz.ico"
-        _write(ico, ico_bytes())
+        ico = data_dir / WINDOWS_ICON
+        _write(ico, ico_multi())
         targets = _windows_folders(desktop, menu)
         if not targets:
             raise RuntimeError("Masaüstü / Başlat menüsü klasörü bulunamadı (PowerShell)")
@@ -197,7 +259,7 @@ def create_shortcuts(data_dir: Path, desktop: bool = True, menu: bool = True) ->
         bundle = Path.home() / "Applications" / "dictz.app"
         cmd = " ".join(_exec_quote(a) for a in [program, *args])
         _write(bundle / "Contents" / "MacOS" / "dictz", f'#!/bin/sh\nexec {cmd} "$@"\n', 0o755)
-        _write(bundle / "Contents" / "Resources" / "dictz.icns", icns_bytes())
+        _write(bundle / "Contents" / "Resources" / "dictz.icns", icns_multi())
         _write(bundle / "Contents" / "Info.plist", _info_plist())
         made.append(bundle)
         for p in paths:

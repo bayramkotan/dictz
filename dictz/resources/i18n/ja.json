@@ -642,6 +642,7 @@
  "okunuyor": "読み込み中",
  "olmadı": "失敗",
  "piksel": "ピクセル",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "ピクセル。0 = 画像の元のサイズ（GoldenDict と同じ）、記事の幅にだけ合わせます",
  "piksel; 0 = tam genişlik": "ピクセル。0 = 全幅",
  "resim bulunamadı": "画像が見つかりません",
  "resimler kapalı (Tercihler → Makale)": "画像はオフです（設定 → 項目）",

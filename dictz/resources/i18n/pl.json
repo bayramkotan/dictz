@@ -642,6 +642,7 @@
  "okunuyor": "odczyt",
  "olmadı": "nie udało się",
  "piksel": "pikseli",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "piksele; 0 = własny rozmiar obrazu (jak w GoldenDict), dopasowany tylko do szerokości artykułu",
  "piksel; 0 = tam genişlik": "pikseli; 0 = pełna szerokość",
  "resim bulunamadı": "nie znaleziono obrazu",
  "resimler kapalı (Tercihler → Makale)": "obrazy wyłączone (Preferencje → Artykuł)",

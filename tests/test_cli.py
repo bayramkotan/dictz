@@ -164,3 +164,9 @@ def test_icon_files_are_valid() -> None:
     ico = ico_bytes(64)
     assert ico[:6] == b"\x00\x00\x01\x00\x01\x00" and ico[22:] == png
     assert icns_bytes(64)[:4] == b"icns"
+    from dictz.core.desktop import icns_multi, ico_multi
+
+    multi = ico_multi()
+    assert multi[:6] == b"\x00\x00\x01\x00\x06\x00"
+    assert multi[6 + 16 * 5] == 0  # 256 px is written as 0
+    assert icns_multi()[:4] == b"icns"

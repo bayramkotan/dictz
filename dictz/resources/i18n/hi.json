@@ -642,6 +642,7 @@
  "okunuyor": "पढ़ा जा रहा है",
  "olmadı": "नहीं हो सका",
  "piksel": "पिक्सेल",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "पिक्सेल; 0 = चित्र का अपना आकार (GoldenDict की तरह), केवल लेख की चौड़ाई में समाया जाता है",
  "piksel; 0 = tam genişlik": "पिक्सेल; 0 = पूरी चौड़ाई",
  "resim bulunamadı": "चित्र नहीं मिला",
  "resimler kapalı (Tercihler → Makale)": "चित्र बंद हैं (पसंद → लेख)",

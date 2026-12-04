@@ -642,6 +642,7 @@
  "okunuyor": "leyendo",
  "olmadı": "falló",
  "piksel": "píxeles",
+ "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır": "píxeles; 0 = tamaño original de la imagen (como GoldenDict), solo ajustada al ancho del artículo",
  "piksel; 0 = tam genişlik": "píxeles; 0 = ancho completo",
  "resim bulunamadı": "imagen no encontrada",
  "resimler kapalı (Tercihler → Makale)": "imágenes desactivadas (Preferencias → Artículo)",

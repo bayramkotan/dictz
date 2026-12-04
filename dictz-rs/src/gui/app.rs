@@ -1184,7 +1184,7 @@ impl DictzApp {
             row_gap: (size * (line_spacing - 1.0) * 0.6).max(0.0),
             family,
             show_images: p.bool("article.show_images"),
-            max_image_height: p.int("article.max_image_height") as f32,
+            max_image_height: p.int("article.image_height") as f32,
             find: if with_find && self.find_open {
                 render::lower_chars(self.find_text.trim())
             } else {
@@ -3983,7 +3983,7 @@ impl DictzApp {
             row_gap: (size * (line_spacing - 1.0) * 0.6).max(0.0),
             family,
             show_images: p.bool("article.show_images"),
-            max_image_height: p.int("article.max_image_height") as f32,
+            max_image_height: p.int("article.image_height") as f32,
             find: if self.find_open {
                 render::lower_chars(self.find_text.trim())
             } else {
