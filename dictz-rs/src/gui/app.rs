@@ -3179,11 +3179,6 @@ impl DictzApp {
                 {
                     actions.push(Action::NavForward);
                 }
-                let can_play = self.first_sound(self.current).is_some();
-                let tip = format!("{} (Alt+S)", tr("Sesi çal"));
-                if uiicons::button(ui, "sound", &tip, false, can_play).clicked() {
-                    actions.push(Action::PlayFirstSound);
-                }
                 ui.add_space(4.0);
                 ui.separator();
                 ui.add_space(2.0);
@@ -3288,6 +3283,12 @@ impl DictzApp {
                     .clicked()
                 {
                     actions.push(Action::ToggleFavorite);
+                }
+                // like GoldenDict's "Pronounce word": the first sound, only when pressed
+                let can_play = self.first_sound(self.current).is_some();
+                let tip = format!("{} (Alt+S)", tr("Sesi çal"));
+                if uiicons::button(ui, "sound", &tip, false, can_play).clicked() {
+                    actions.push(Action::PlayFirstSound);
                 }
                 if uiicons::button(ui, "random", &tr("Rastgele kelime (Ctrl+R)"), false, true)
                     .clicked()

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The sound button moved to the right-hand icons** (between Rastgele and Favori), as he asked: "ses çalma ikonunu sağdaki ikonlarla beraber yapsan daha iyi olurdu". Both editions.
+- **No sound without a click** ("ben basmadan çalmasın, ne arasam konuşuyor"): auto-play is switched off once on upgrade (settings layout version 3), so sounds play only from the button, Alt+S or a sound link. Tercihler → Ses → "Aramada ilk sesi otomatik çal" can turn it on again. Both editions.
+
 ## [0.2.8] — 2026-12-05
 
 **GoldenDict features** — his words: "yukarıya bir tane GoldenDict'teki gibi ses çalma butonu koy, ilk satırdaki (ilk gelen) ses dosyasını çalabilelim. Bunun dışında GoldenDict'teki kalan tüm özellikleri ekle" (the small ones chosen for this version; the big ones keep their own versions in the roadmap).

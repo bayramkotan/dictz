@@ -1071,7 +1071,8 @@ pub fn state_defaults() -> Vec<(&'static str, Value)> {
 /// v0.1.4: the compact layout. Settings still at the old (larger) defaults
 /// move to the new ones once; values the user chose are kept (same table as
 /// the Python edition's `OLD_DEFAULTS`).
-pub const LAYOUT_VERSION: i64 = 2;
+/// 3: auto-play switched off once (the toolbar sound button replaces it).
+pub const LAYOUT_VERSION: i64 = 3;
 const OLD_DEFAULTS: &[(&str, f64, f64)] = &[
     ("appearance.ui_font_size", 14.0, 13.0),
     ("article.font_size", 16.0, 15.0),
@@ -1306,7 +1307,12 @@ impl Preferences {
             .get("state.layout_version")
             .and_then(Value::as_i64)
             .unwrap_or(0);
-        if has_file && version < LAYOUT_VERSION {
+        if has_file && version < 3 {
+            // sounds play only when asked; Tercihler → Ses can switch it on again
+            p.values
+                .insert("audio.auto_play".into(), Value::Bool(false));
+        }
+        if has_file && version < 2 {
             for (key, old, new) in OLD_DEFAULTS {
                 let cur = p.values.get(*key).and_then(Value::as_f64);
                 if cur.map(|c| (c - old).abs() < 1e-9).unwrap_or(false) {

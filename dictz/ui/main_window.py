@@ -316,11 +316,6 @@ class MainWindow(QMainWindow):
         self.fwd_action = self._act(t("İleri"), self._nav_forward, "Alt+Right", "forward", tip=t("İleri (Alt+→)"))
         tb.addAction(self.back_action)
         tb.addAction(self.fwd_action)
-        # like GoldenDict's "Pronounce word": the first sound of the articles shown
-        self.sound_action = self._act(t("Sesi çal"), self._play_first_sound, "Alt+S", "sound",
-                                      tip=t("Sesi çal") + " (Alt+S)")
-        self.sound_action.setEnabled(False)
-        tb.addAction(self.sound_action)
         tb.addSeparator()
         # the dictionary bar: one icon per dictionary (click = go to its
         # article, Ctrl+click = on / off, right click = menu, drag = order)
@@ -338,6 +333,11 @@ class MainWindow(QMainWindow):
         tb.addWidget(spacer)
         self.random_action = self._act(t("Rastgele"), self._random_word, "Ctrl+R", "random", tip=t("Rastgele kelime (Ctrl+R)"))
         tb.addAction(self.random_action)
+        # like GoldenDict's "Pronounce word": the first sound of the articles shown, only when pressed
+        self.sound_action = self._act(t("Sesi çal"), self._play_first_sound, "Alt+S", "sound",
+                                      tip=t("Sesi çal") + " (Alt+S)")
+        self.sound_action.setEnabled(False)
+        tb.addAction(self.sound_action)
         self.favorite_action = self._act(t("Favori"), self._toggle_favorite_current, "Ctrl+D", "star", checkable=True,
                                          tip=t("Favori (Ctrl+D)"))
         tb.addAction(self.favorite_action)

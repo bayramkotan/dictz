@@ -243,7 +243,7 @@ STATE_DEFAULTS: dict[str, Any] = {
 
 # v0.1.4: the compact layout. Settings still at the old (larger) defaults move to
 # the new ones once; values the user chose are kept. Same table in the Rust edition.
-LAYOUT_VERSION = 2
+LAYOUT_VERSION = 3  # 3: auto-play switched off once (the toolbar sound button replaces it)
 OLD_DEFAULTS: dict[str, tuple[Any, Any]] = {
     "appearance.ui_font_size": (14, 13),
     "article.font_size": (16, 15),
@@ -351,10 +351,16 @@ class Preferences:
         audio = raw.get("audio")
         if isinstance(audio, dict) and audio.get("system_player") is True and "player" not in audio:
             p.values["audio.player"] = "system"
-        if raw and int(p.values.get("state.layout_version") or 0) < LAYOUT_VERSION:
-            for key, (old, new) in OLD_DEFAULTS.items():
-                if p.values.get(key) == old:
-                    p.values[key] = new
+        version = int(p.values.get("state.layout_version") or 0)
+        if raw and version < LAYOUT_VERSION:
+            if version < 2:
+                for key, (old, new) in OLD_DEFAULTS.items():
+                    if p.values.get(key) == old:
+                        p.values[key] = new
+            if version < 3:
+                # sounds play only when asked (his words: "ben basmadan çalmasın");
+                # Tercihler → Ses can switch it on again
+                p.values["audio.auto_play"] = False
             p.values["state.layout_version"] = LAYOUT_VERSION
         elif not raw:
             p.values["state.layout_version"] = LAYOUT_VERSION
