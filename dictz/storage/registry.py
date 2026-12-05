@@ -22,6 +22,8 @@ Same file and rules as the Rust edition (``dictz-rs/src/registry.rs``):
    "mtime": 0.0, "indexed": true}
 ]}
 ```
+
+``"title"`` (the name shown, set by Yeniden adlandır) is written only when set.
 """
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ from typing import Any, Iterator
 REGISTRY_FILE = "dictionaries.json"
 _THREAD_LOCK = threading.RLock()
 FIELDS = ("id", "name", "path", "format", "enabled", "word_count", "source_lang", "target_lang",
-          "description", "mtime", "indexed", "stamp", "author", "icon")
+          "description", "mtime", "indexed", "stamp", "author", "icon", "title")
 
 
 def fnv1a64(data: bytes) -> int:
@@ -125,7 +127,7 @@ class Registry:
 
     @staticmethod
     def _clean(d: dict[str, Any]) -> dict[str, Any]:
-        return {
+        out = {
             "id": str(d.get("id") or path_id(d["path"])),
             "name": str(d.get("name") or Path(d["path"]).stem),
             "path": str(d["path"]),
@@ -144,6 +146,10 @@ class Registry:
             # cached icon in DATA/icons ("" = not looked for yet, "-" = none)
             "icon": str(d.get("icon") or ""),
         }
+        # the name shown instead of the file's own (written only when set)
+        if str(d.get("title") or "").strip():
+            out["title"] = str(d["title"]).strip()
+        return out
 
     def save(self) -> None:
         if self.path is None:
@@ -256,6 +262,18 @@ class Registry:
 
     def set_enabled(self, name: str, enabled: bool) -> None:
         self._edit(name, enabled=bool(enabled))
+
+    def set_title(self, name: str, title: str) -> None:
+        """Show ``title`` instead of the dictionary's own name ("" = its own name again)."""
+        with self._locked():
+            for d in self.items:
+                if d["name"] == name:
+                    if title.strip() and title.strip() != name:
+                        d["title"] = title.strip()
+                    else:
+                        d.pop("title", None)
+                    self.save()
+                    return
 
     def set_icon(self, name: str, icon: str) -> None:
         self._edit(name, icon=str(icon))

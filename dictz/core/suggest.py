@@ -188,7 +188,16 @@ class SuggestWorker(threading.Thread):
         if not prefix:
             return []
         limit = params["limit"]
+        from . import matching
+        from .query_manager import Suggestion
+
+        if params.get("wildcards", True) and matching.has_wildcard(prefix):
+            got = self.candidates.get(dicts)
+            return [Suggestion(w) for w in matching.wildcard_matches(prefix, got[0], got[1], limit)] if got else []
         words = self._prefix_words(prefix, dicts, limit)
+        if not words and params.get("ignore_punctuation"):
+            got = self.candidates.get(dicts)
+            words = matching.loose_matches(prefix, got[0], limit) if got else []
         return merge_suggestions(
             prefix, words, lambda: self._fuzzy(prefix, dicts, params["fuzzy_limit"], params["fuzzy_cutoff"]),
             limit, params["fuzzy_fill_below"])

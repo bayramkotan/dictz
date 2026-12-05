@@ -19,11 +19,26 @@ fn home() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
+/// Portable mode (like GoldenDict): a `portable` folder next to the program
+/// (next to the AppImage file for an AppImage) holds all data — settings,
+/// dictionary list, index, history — so dictz runs from a USB stick without
+/// touching the computer.
+pub fn portable_dir() -> Option<PathBuf> {
+    let exe = std::env::var_os("APPIMAGE")
+        .map(PathBuf::from)
+        .or_else(|| std::env::current_exe().ok())?;
+    let dir = exe.parent()?.join("portable");
+    dir.is_dir().then_some(dir)
+}
+
 /// Windows: `%APPDATA%\dictz`; macOS: `~/Library/Application Support/dictz`;
 /// Linux: `$XDG_DATA_HOME/dictz` or `~/.local/share/dictz`.
 pub fn user_data_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("DICTZ_DATA_DIR") {
         return PathBuf::from(dir);
+    }
+    if let Some(dir) = portable_dir() {
+        return dir;
     }
     if cfg!(windows) {
         let base = std::env::var_os("APPDATA")

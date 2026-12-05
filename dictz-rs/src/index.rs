@@ -358,6 +358,16 @@ impl IndexStore {
             .collect())
     }
 
+    /// Show `title` instead of the dictionary's own name (`""` = its own).
+    pub fn set_title(&self, name: &str, title: &str) {
+        self.registry.borrow_mut().set_title(name, title);
+    }
+
+    /// The name given in Yeniden adlandır, if any.
+    pub fn title_of(&self, name: &str) -> Option<String> {
+        self.registry.borrow().title_of(name)
+    }
+
     /// Enable / disable a dictionary.
     pub fn set_enabled(&self, name: &str, enabled: bool) -> Result<(), DictzError> {
         self.registry.borrow_mut().set_enabled(name, enabled);

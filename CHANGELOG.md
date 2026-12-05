@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.8] — 2026-12-05
+
+**GoldenDict features** — his words: "yukarıya bir tane GoldenDict'teki gibi ses çalma butonu koy, ilk satırdaki (ilk gelen) ses dosyasını çalabilelim. Bunun dışında GoldenDict'teki kalan tüm özellikleri ekle" (the small ones chosen for this version; the big ones keep their own versions in the roadmap).
+
+### Added
+- **Sound button in the toolbar** next to back / forward, like GoldenDict's "Pronounce word": plays the first sound of the articles shown; Alt+S. Greyed out when the page has no sound. Both editions.
+- **Wildcards** in the search box: `*` = any letters, `?` = one letter (`app*`, `c?t`, `*ness`). The word list shows every matching headword, Enter opens all their articles. A lone `*` is ignored. Both editions (`core/matching.py` ↔ `matching.rs`), also in `dct suggest`.
+- **Ignore punctuation and spaces** (`search.ignore_punctuation`, on): with no exact match, "ice-cream" finds "ice cream" and "icecream", "o'clock" finds "oclock"; also in the word list. Both editions, the same punctuation set.
+- **Rename a dictionary** (right click → Yeniden adlandır…), like GoldenDict's "Edit dictionary name": only the name shown changes — article headers, found-in, the side list, tooltips (with the real name under it); the file, its id and the search order stay. Kept as `"title"` in `dictionaries.json` (written only when set, so older versions read the file as before). Empty = the dictionary's own name again.
+- **Print** (Dosya → Makaleyi yazdır…, Ctrl+P): Python prints the article as shown through the system print dialog; Rust opens it in the browser with its print dialog (egui cannot print).
+- **Portable mode** like GoldenDict: a `portable` folder next to the portable program (next to the `.AppImage`) holds all data.
+
 ## [0.2.7] — 2026-12-05
 
 **The open problems of the TODO** — his words: "ne kadar problem veya çözülmesi gereken ne varsa TODO'da hepsini çöz ve yeni versiyonu çıkar".

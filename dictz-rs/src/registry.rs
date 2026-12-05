@@ -108,6 +108,8 @@ pub struct Entry {
     pub author: String,
     /// Cached icon in `DATA/icons` (`""` = not looked for yet, `"-"` = none).
     pub icon: String,
+    /// The name shown instead of the file's own (`""` = its own; written only when set).
+    pub title: String,
 }
 
 fn s(v: &Value, k: &str) -> String {
@@ -137,6 +139,7 @@ impl Entry {
             stamp: String::new(),
             author: String::new(),
             icon: String::new(),
+            title: String::new(),
         }
     }
 
@@ -170,6 +173,7 @@ impl Entry {
             stamp: s(v, "stamp"),
             author: s(v, "author"),
             icon: s(v, "icon"),
+            title: s(v, "title").trim().to_string(),
             path,
         })
     }
@@ -191,6 +195,9 @@ impl Entry {
         m.insert("stamp".into(), json!(self.stamp));
         m.insert("author".into(), json!(self.author));
         m.insert("icon".into(), json!(self.icon));
+        if !self.title.is_empty() {
+            m.insert("title".into(), json!(self.title));
+        }
         Value::Object(m)
     }
 }
@@ -490,6 +497,23 @@ impl Registry {
     /// Enable / disable.
     pub fn set_enabled(&mut self, name: &str, enabled: bool) {
         self.edit(name, |e| e.enabled = enabled);
+    }
+
+    /// Show `title` instead of the dictionary's own name (`""` = its own again).
+    pub fn set_title(&mut self, name: &str, title: &str) {
+        let t = title.trim().to_string();
+        self.edit(name, |e| {
+            e.title = if t == e.name { String::new() } else { t }
+        });
+    }
+
+    /// The name shown for `name` (its title, else the name itself), from
+    /// the list in memory.
+    pub fn title_of(&self, name: &str) -> Option<String> {
+        self.items
+            .iter()
+            .find(|e| e.name == name && !e.title.is_empty())
+            .map(|e| e.title.clone())
     }
 
     /// Remember the cached icon (`"-"` = none).

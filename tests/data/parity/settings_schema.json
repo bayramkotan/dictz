@@ -605,6 +605,13 @@
   "help": "Tam eşleşme yoksa büyük/küçük harf farkını yok sayarak arar."
  },
  {
+  "key": "search.ignore_punctuation",
+  "kind": "bool",
+  "default": true,
+  "label": "Noktalama ve boşlukları yok say",
+  "help": "Tam eşleşme yoksa “ice-cream” “ice cream” ve “icecream”ı da bulur. Joker karakterler her zaman çalışır: * = herhangi harfler, ? = tek harf."
+ },
+ {
   "key": "scan.enabled",
   "kind": "bool",
   "default": false,

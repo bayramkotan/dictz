@@ -72,9 +72,10 @@ Both install two commands: **`dictz`** and its short name **`dct`**. They are th
 - **Multi-format:** StarDict (`.ifo`, with its `.syn` synonyms: *went* finds *go*), ABBYY Lingvo DSL (`.dsl`, `.dsl.dz`), Babylon (`.bgl`).
 - **Multi-dictionary:** one query hits every dictionary, in your order.
 - **Fast:** SQLite FTS5 index with Unicode, diacritic-insensitive search and as-you-type suggestions.
+- **Searching like GoldenDict:** wildcards in the search box (`app*`, `c?t` — `*` any letters, `?` one letter) list every matching word; with no exact match, punctuation and spaces are ignored (`ice-cream` finds `ice cream` and `icecream`, setting `search.ignore_punctuation`).
 - **Fuzzy search:** "did you mean" suggestions when nothing matches, closest first. Suggestions are worked out on their own thread, so typing never freezes, even with dozens of dictionaries and millions of headwords.
 - **Pictures and sounds:** DSL `[s]` media (sounds `.wav` — ADPCM too — `.mp3`, `.ogg`, `.spx`, `.opus`, `.flac`, `.m4a`, `.aac`, `.wma`; pictures `.png`, `.jpg`, `.gif`, `.bmp`, `.tif`, `.webp`; extensions in any letter case) and StarDict `res/`, found under every name GoldenDict uses — `X.dsl.dz.files.zip`, `X.dsl.files.zip`, `X.files.zip` or the same as folders, in any letter case. Sounds play to the very end (a short silence is added so the last syllable is never cut), at the speed you choose (0.5–1.5×), with the player you pick in **Tercihler → Ses**: built-in, mpv, FFplay, VLC, MPlayer, the system's, or a command of your own — as in GoldenDict, just typing a program (e.g. `mplayer`) into *Özel oynatıcı komutu* is enough. *Otomatik* picks the player that sounds best: mpv or FFplay when installed (on every system), on Linux then VLC / MPlayer, then the built-in player, which resamples with a high-quality filter and slows down without lowering the pitch. A player that is not installed can be installed from **Tercihler → Ses** with one button (pacman / apt / dnf / zypper, winget, Homebrew). Volume goes up to 200 % for quiet sound packs; replay / stop and a volume slider sit in the status bar.
-- **Compact, GoldenDict-like window:** search box (always on top of the left pane, with an Enter button ⏎) and word list in the left pane (with Dictionaries, Favourites and History as icon tabs), one toolbar row with the dictionary bar as small toggles, thin article headers, no tab row while there is one tab, dictz's own line icons, and an **interface scale** setting (50–250 %) for high-resolution screens.
+- **Compact, GoldenDict-like window:** a sound button next to back / forward plays the first sound of the articles shown (Alt+S); any dictionary can be renamed (right click → Yeniden adlandır…, only the name shown changes); File → Makaleyi yazdır… (Ctrl+P) prints the article; search box (always on top of the left pane, with an Enter button ⏎) and word list in the left pane (with Dictionaries, Favourites and History as icon tabs), one toolbar row with the dictionary bar as small toggles, thin article headers, no tab row while there is one tab, dictz's own line icons, and an **interface scale** setting (50–250 %) for high-resolution screens.
 - **Dictionary icons:** each dictionary has its own icon (or a monogram badge in its own colour), its language pair (`EN → TR`) and format, in the articles, the dictionary bar and the lists. To give a dictionary your own icon, put `Name.png` / `.ico` / `.bmp` next to `Name.ifo` / `Name.dsl` / `Name.bgl`.
 - **Scan popup:** copy a word in any program and its articles pop up next to the mouse. Also a tray icon, global hotkeys and a single running instance.
 - **Modern window:**
@@ -85,7 +86,7 @@ Both install two commands: **`dictz`** and its short name **`dct`**. They are th
 - **25 interface languages** with a flag picker at the top right: Türkçe, English, Azərbaycan türkcəsi, Deutsch, Français, Español, Italiano, Português, Nederlands, Polski, Русский, Українська, العربية, فارسی, اردو, Қазақша, Кыргызча, Oʻzbekcha, Türkmençe, 中文, 日本語, 한국어, Bahasa Indonesia, Bahasa Melayu, हिन्दी. Arabic, Persian and Urdu run right to left.
 - **Adding never freezes the window:** new or changed dictionaries are read in the background by several workers at once (separate processes in the Python edition, threads in the Rust edition), with a progress bar and a stop button in the status bar.
 - **One Sözlükler window** (Ctrl+M): your dictionaries (drag to reorder, on / off, remove with or without the files), folders, catalog, sources, downloads, import / export and settings in seven tabs. **Catalog** (Ctrl+Shift+M): browse, download and install free dictionaries from many servers — dictz's own server, FreeDict, Wiktionary builds, ECDICT, the StarDict archive, the Internet Archive, a Telegram channel — or from **your own server, folder or link**. Every dictionary shows its **licence** (open / free / unknown / personal use) before you download it. Add, edit, remove, reorder and switch servers; pause, resume and retry downloads; uninstall and update; export / import your whole setup.
-- **90 settings** in 10 pages with search and per-setting reset.
+- **94 settings** in 10 pages with search and per-setting reset.
 - **Full command line:** `dct lookup`, `dct add`, `dct config`, `dct doctor`, `dct update`, `dct shortcut` and more, with shell completion.
 - **Offline and private:** no telemetry. dictz goes online only for `dct update` / the update check and for the Dictionary Center's servers, and both can be switched off (`center.online`).
 - **Portable:** each release ships standalone builds of both editions, and CI self-tests every build before publishing.
@@ -422,7 +423,7 @@ Every dictionary has a face: its own icon if it has one, otherwise a monogram ba
 
 ## Settings
 
-**Düzen → Tercihler** (Ctrl+,) or `dct config`. There are 90 settings, stored in `settings.json` in the data folder and shared by both editions:
+**Düzen → Tercihler** (Ctrl+,) or `dct config`. There are 94 settings, stored in `settings.json` in the data folder and shared by both editions:
 
 | Page | Examples |
 |---|---|
@@ -454,15 +455,15 @@ The window also has:
 | Windows | `%APPDATA%\dictz` |
 | macOS | `~/Library/Application Support/dictz` |
 
-To use another folder, pass `--data-dir DIR` or set `DICTZ_DATA_DIR`. A USB stick works too.
+To use another folder, pass `--data-dir DIR` or set `DICTZ_DATA_DIR`. **Portable mode** (like GoldenDict): make a folder named `portable` next to the portable build's program (next to the `.AppImage` file for an AppImage) and dictz keeps everything in it — run it from a USB stick without touching the computer.
 
 | File | What is in it |
 |---|---|
-| `dictionaries.json` | your dictionary list: order, on/off, names (a dictionary is known by its file path; a second one with the same name is shown as `Name (2)`); `dictionaries.json.bak` is the previous copy |
+| `dictionaries.json` | your dictionary list: order, on/off, names and the names you gave (a dictionary is known by its file path; a second one with the same name is shown as `Name (2)`); `dictionaries.json.bak` is the previous copy |
 | `articles/<id>.db` | each dictionary's articles, saved once when it is added, so dictz starts at once (rebuilt by itself when the file changes) |
 | `scan_cache.json` | what the dictionary folders held at the last scan (unchanged folders are not listed again) |
 | `icons/` | dictionary icons, looked for once |
-| `settings.json` | the 90 settings |
+| `settings.json` | the 94 settings |
 | `center/sources.json` | the Dictionary Center's servers / sources (`credentials.json` beside it keeps passwords, only on this computer) |
 | `center/cache/<source>.json` | each source's catalog, read last time |
 | `center/installed.json`, `center/downloads.json` | what was installed from the catalog, and the download history |
@@ -494,11 +495,13 @@ These are the same in both editions (Yardım → Kısayollar, F1):
 | Ctrl+T / Ctrl+W | Yeni sekme / sekmeyi kapat |
 | Ctrl+Tab / Ctrl+Shift+Tab | Sonraki / önceki sekme |
 | Alt+← / Alt+→ | Geri / ileri |
+| Alt+S | Sesi çal |
 | Ctrl+R | Rastgele kelime |
 | Ctrl+D | Favorilere ekle / çıkar |
 | Ctrl+Shift+C | Kelimeyi kopyala |
 | Ctrl+Shift+A | Makaleyi metin olarak kopyala |
 | Ctrl+S | Makaleyi HTML olarak kaydet |
+| Ctrl+P | Makaleyi yazdır |
 | Ctrl+Shift+F | Sayfada bul |
 | F3 / Shift+F3 | Sonraki / önceki eşleşme |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Büyüt / küçült / sıfırla |

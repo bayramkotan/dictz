@@ -19,7 +19,7 @@
 //! Library-only use (no GUI dependencies):
 //!
 //! ```toml
-//! dictz = { version = "0.2.7", default-features = false }
+//! dictz = { version = "0.2.8", default-features = false }
 //! ```
 //!
 //! ```no_run
@@ -60,6 +60,7 @@ pub mod icon;
 pub mod index;
 pub mod instance;
 pub mod loading;
+pub mod matching;
 pub mod media;
 pub mod paths;
 pub mod query;

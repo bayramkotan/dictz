@@ -204,7 +204,7 @@ class DefinitionView(QWidget):
             parts.append(
                 f'<details class="dict{head_cls}" id="dict-{i}" style="--dc:{lk.color};--dt:{tint};--dk:{ink}"{is_open}>'
                 f'<summary title="{html.escape(lk.tooltip())}">'
-                f'{dicticons.badge_html(dict_name)}<span class="dname">{html.escape(dict_name)}</span>'
+                f'{dicticons.badge_html(dict_name)}<span class="dname">{html.escape(lk.title)}</span>'
                 f'{langs}{fmt}{count}'
                 f'<span class="actions"><a href="dictz-action:copy:{i}" title="{t("Makaleyi kopyala")}">⧉</a>'
                 f'<a href="dictz-action:only:{i}" title="{t("Yalnızca bu sözlükte ara")}">◎</a></span>'
@@ -240,7 +240,7 @@ class DefinitionView(QWidget):
             lk = dicticons.look(dict_name)
             if p["article.show_dict_headers"]:
                 parts.append(plainview.header(
-                    i, dict_name, plainview.png_uri(dicticons.pixmap(dict_name, 16, 2.0)), lk.color,
+                    i, lk.title, plainview.png_uri(dicticons.pixmap(dict_name, 16, 2.0)), lk.color,
                     themes._mix(lk.color, art["strip"], 0.86), art["fg"], art["muted"],
                     f"{lk.langs[0]} → {lk.langs[1]}" if lk.langs else "",
                     t("{n} madde", n=len(items)) if len(items) > 1 else "",
@@ -254,6 +254,18 @@ class DefinitionView(QWidget):
                 parts.append(plainview.plain_body(self._article(e, dark, plain=True), speaker, max_w, max_h))
             parts.append("</div>")
         return "\n".join(parts)
+
+    def print_to(self, printer, done: Callable[[bool], None] | None = None) -> None:
+        """Print the page as it is shown (Dosya → Makaleyi yazdır…)."""
+        if HAS_WEBENGINE and not isinstance(self._view, QTextBrowser):
+            view = self._view
+            if done is not None:
+                view.printFinished.connect(done)  # type: ignore[attr-defined]
+            view.print(printer)  # type: ignore[attr-defined]
+        else:
+            self._view.document().print_(printer)  # type: ignore[attr-defined]
+            if done is not None:
+                done(True)
 
     def set_html(self, body_html: str) -> None:
         self._body = body_html

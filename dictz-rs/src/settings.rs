@@ -605,6 +605,16 @@ pub static SCHEMA: &[Setting] = &[
         choices: &[],
     },
     Setting {
+        key: "search.ignore_punctuation",
+        kind: Kind::Bool,
+        default: Def::Bool(true),
+        label: "Noktalama ve boşlukları yok say",
+        help: "Tam eşleşme yoksa “ice-cream” “ice cream” ve “icecream”ı da bulur. Joker karakterler her zaman çalışır: * = herhangi harfler, ? = tek harf.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
         key: "scan.enabled",
         kind: Kind::Bool,
         default: Def::Bool(false),

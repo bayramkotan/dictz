@@ -76,6 +76,9 @@ pub struct Params {
     pub fuzzy_limit: usize,
     /// Minimum fuzzy score.
     pub fuzzy_cutoff: f64,
+    /// No prefix hit: headwords equal without whitespace and punctuation
+    /// (`search.ignore_punctuation`).
+    pub ignore_punctuation: bool,
 }
 
 /// What the worker sends back.
@@ -362,14 +365,28 @@ impl Thread {
         if prefix.is_empty() {
             return Vec::new();
         }
+        if crate::matching::has_wildcard(&prefix) {
+            let c = self.candidates(dicts);
+            return crate::matching::wildcard_matches(&prefix, &c.words, c.lowered(), p.limit)
+                .into_iter()
+                .map(|w| Suggestion {
+                    word: w,
+                    fuzzy: false,
+                })
+                .collect();
+        }
         let names: Vec<String> = dicts.iter().map(|(n, _)| n.clone()).collect();
-        let words: Vec<String> = self
+        let mut words: Vec<String> = self
             .con()
             .and_then(|c| search_headword_rows(c, &prefix, p.limit, Some(&names)).ok())
             .unwrap_or_default()
             .into_iter()
             .map(|(w, _)| w)
             .collect();
+        if words.is_empty() && p.ignore_punctuation {
+            let c = self.candidates(dicts);
+            words = crate::matching::loose_matches(&prefix, &c.words, p.limit);
+        }
         let unique = words.iter().collect::<HashSet<_>>().len();
         let fz = if unique < p.fuzzy_fill_below {
             self.fuzzy(&prefix, dicts, p.fuzzy_limit, p.fuzzy_cutoff)

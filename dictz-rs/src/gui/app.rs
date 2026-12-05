@@ -121,6 +121,8 @@ enum Action {
     },
     NavBack,
     NavForward,
+    /// Like GoldenDict's "Pronounce word": the first sound of the current tab.
+    PlayFirstSound,
     Random,
     ToggleFavorite,
     Zoom(f64),
@@ -158,6 +160,8 @@ enum Action {
     CopyWord,
     CopyArticle(Option<usize>),
     SaveArticle,
+    /// The article in the browser with its print dialog (egui cannot print).
+    PrintArticle,
     ExportFavorites,
     OpenFind,
     FindStep(isize),
@@ -172,6 +176,8 @@ enum Action {
     RemoveDict(String),
     Reindex(Vec<String>),
     Info(String),
+    /// Ask for the name shown for a dictionary.
+    Rename(String),
     RemoveHistory(String),
     RemoveFavorite(String),
 }
@@ -314,6 +320,8 @@ pub struct DictzApp {
     /// The filter box of the command-line help window.
     cli_filter: String,
     info: Option<String>,
+    /// Yeniden adlandır: (dictionary, the name being typed).
+    rename: Option<(String, String)>,
     update_rx: Option<Receiver<Result<String, String>>>,
     update_silent: bool,
     update_msg: Option<String>,
@@ -428,6 +436,7 @@ impl DictzApp {
             show_cli: false,
             cli_filter: String::new(),
             info: None,
+            rename: None,
             update_rx: None,
             update_silent: true,
             update_msg: None,
@@ -940,7 +949,7 @@ impl DictzApp {
                                                 super::dictbadge::badge(ui, &look, size * 1.0);
                                                 ui.add(
                                                     egui::Label::new(
-                                                        RichText::new(&g.dict)
+                                                        RichText::new(&look.title)
                                                             .size(size * 0.82)
                                                             .strong()
                                                             .color(
@@ -1646,6 +1655,21 @@ impl DictzApp {
         self.update_favorite_flag();
     }
 
+    /// The first sound of a tab's articles, as (dictionary, file).
+    fn first_sound(&self, idx: usize) -> Option<(String, String)> {
+        self.tabs.get(idx)?.groups().iter().find_map(|g| {
+            g.articles.iter().find_map(|a| {
+                render::first_audio(&a.lines).map(|s| (g.dict.clone(), s.to_string()))
+            })
+        })
+    }
+
+    fn play_first_sound(&mut self, idx: usize) {
+        if let Some((d, s)) = self.first_sound(idx) {
+            self.play_audio(&d, &s);
+        }
+    }
+
     fn current_word(&self) -> String {
         self.tabs
             .get(self.current)
@@ -1710,6 +1734,7 @@ impl DictzApp {
             },
             fuzzy_limit: self.prefs.int("search.fuzzy_limit").max(1) as usize,
             fuzzy_cutoff: self.prefs.float("search.fuzzy_cutoff"),
+            ignore_punctuation: self.prefs.bool("search.ignore_punctuation"),
         }
     }
 
@@ -1776,9 +1801,32 @@ impl DictzApp {
         q: &str,
         dicts: Option<&[String]>,
     ) -> (Vec<DictionaryEntry>, Vec<(String, f64)>) {
-        let limit = Some(self.prefs.int("search.max_articles").max(1) as usize);
+        let max = self.prefs.int("search.max_articles").max(1) as usize;
+        let limit = Some(max);
+        if crate::matching::has_wildcard(q) {
+            // "app*", "c?t": the articles of every matching headword
+            let mut entries = Vec::new();
+            for w in self.qm.wildcard_matches(q, max) {
+                let left = max - entries.len();
+                entries.extend(self.qm.search_in(&w, true, dicts, Some(left)));
+                if entries.len() >= max {
+                    break;
+                }
+            }
+            return (entries, Vec::new());
+        }
         let exact = self.qm.search_in(q, true, dicts, limit);
         let mut entries = self.case_filter(q, exact);
+        if entries.is_empty() && self.prefs.bool("search.ignore_punctuation") {
+            // "ice-cream" → "ice cream", "icecream" (GoldenDict: ignore punctuation / whitespace)
+            for w in self.qm.loose_matches(q, 20) {
+                let left = max - entries.len();
+                entries.extend(self.qm.search_in(&w, true, dicts, Some(left)));
+                if entries.len() >= max {
+                    break;
+                }
+            }
+        }
         if entries.is_empty() && self.prefs.bool("search.prefix_fallback") {
             entries = self.qm.search_in(q, false, dicts, limit);
         }
@@ -1953,7 +2001,7 @@ impl DictzApp {
             return;
         }
         self.request_suggestions(&q);
-        if !self.prefs.bool("search.live") {
+        if !self.prefs.bool("search.live") || crate::matching::has_wildcard(&q) {
             return;
         }
         let limit = Some(self.prefs.int("search.max_articles").max(1) as usize);
@@ -2363,7 +2411,10 @@ impl DictzApp {
         };
         let mut body = String::new();
         for g in tab.groups() {
-            body.push_str(&format!("<h2 class=\"dict\">{}</h2>\n", esc(&g.dict)));
+            body.push_str(&format!(
+                "<h2 class=\"dict\">{}</h2>\n",
+                esc(&self.qm.title(&g.dict))
+            ));
             for a in &g.articles {
                 body.push_str(&format!(
                     "<h3>{}</h3>\n<div class=\"def\">{}</div>\n",
@@ -2614,6 +2665,7 @@ impl DictzApp {
                 self.fullscreen = !self.fullscreen;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
             }
+            Action::PlayFirstSound => self.play_first_sound(self.current),
             Action::CopyWord => {
                 let w = self.current_word();
                 if !w.is_empty() {
@@ -2626,6 +2678,26 @@ impl DictzApp {
                 if !t.trim().is_empty() {
                     ctx.copy_text(t);
                     self.set_status(tr("Makale panoya kopyalandı"), 3);
+                }
+            }
+            Action::PrintArticle => {
+                if self
+                    .tabs
+                    .get(self.current)
+                    .map(|t| t.groups().is_empty())
+                    .unwrap_or(true)
+                {
+                    return;
+                }
+                let html = self.article_html().replace(
+                    "</body></html>",
+                    "<script>window.addEventListener('load',()=>window.print())</script></body></html>",
+                );
+                let path = std::env::temp_dir().join("dictz-print.html");
+                let res = std::fs::write(&path, html)
+                    .and_then(|_| super::system::open_external(&path.to_string_lossy()));
+                if let Err(e) = res {
+                    self.set_status(format!("{}: {}", tr("Yazdırılamadı"), e), 5);
                 }
             }
             Action::SaveArticle => {
@@ -2730,6 +2802,11 @@ impl DictzApp {
             // read again in the background (progress in the status bar)
             Action::Reindex(names) => self.rebuild_dictionaries(ctx, names),
             Action::Info(name) => self.info = Some(name),
+            Action::Rename(name) => {
+                let shown = self.qm.title(&name);
+                self.rename = Some((name, shown));
+            }
+
             Action::RemoveHistory(w) => {
                 if let Some(h) = &self.history {
                     let _ = h.remove_history(&w);
@@ -2843,6 +2920,7 @@ impl DictzApp {
         sc(cmd, Key::D, Action::ToggleFavorite);
         sc(cmd, Key::R, Action::Random);
         sc(cmd, Key::S, Action::SaveArticle);
+        sc(cmd, Key::P, Action::PrintArticle);
         sc(cmd, Key::B, Action::TogglePref("appearance.show_sidebar"));
         sc(cmd, Key::Equals, Action::Zoom(0.1));
         sc(cmd, Key::Plus, Action::Zoom(0.1));
@@ -2852,6 +2930,7 @@ impl DictzApp {
         sc(cmd, Key::O, Action::AddDictionaryDialog);
         sc(cmd, Key::M, Action::OpenManager);
         sc(cmd, Key::Q, Action::Quit);
+        sc(Modifiers::ALT, Key::S, Action::PlayFirstSound);
         sc(Modifiers::ALT, Key::ArrowLeft, Action::NavBack);
         sc(Modifiers::ALT, Key::ArrowRight, Action::NavForward);
         if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(cmd, Key::W))) {
@@ -2898,6 +2977,9 @@ impl DictzApp {
             ui.menu_button(tr("Dosya"), |ui| {
                 if item(ui, &tr("Makaleyi HTML olarak kaydet…"), "Ctrl+S") {
                     actions.push(Action::SaveArticle);
+                }
+                if item(ui, &tr("Makaleyi yazdır…"), "Ctrl+P") {
+                    actions.push(Action::PrintArticle);
                 }
                 if item(ui, &tr("Favorileri dışa aktar…"), "") {
                     actions.push(Action::ExportFavorites);
@@ -3096,6 +3178,11 @@ impl DictzApp {
                 if uiicons::button(ui, "forward", &tr("İleri (Alt+→)"), false, can_fwd).clicked()
                 {
                     actions.push(Action::NavForward);
+                }
+                let can_play = self.first_sound(self.current).is_some();
+                let tip = format!("{} (Alt+S)", tr("Sesi çal"));
+                if uiicons::button(ui, "sound", &tip, false, can_play).clicked() {
+                    actions.push(Action::PlayFirstSound);
                 }
                 ui.add_space(4.0);
                 ui.separator();
@@ -3471,6 +3558,11 @@ impl DictzApp {
         );
         b(ui, tr("Tümünü etkinleştir"), Action::EnableAll(true));
         ui.separator();
+        b(
+            ui,
+            tr("Yeniden adlandır…"),
+            Action::Rename(name.to_string()),
+        );
         b(ui, tr("Bilgi"), Action::Info(name.to_string()));
         b(
             ui,
@@ -3606,7 +3698,7 @@ impl DictzApp {
                             }
                             super::dictbadge::badge(ui, &look, 18.0);
                             let r = ui
-                                .add(egui::Label::new(&name).sense(egui::Sense::click_and_drag()).truncate())
+                                .add(egui::Label::new(&look.title).sense(egui::Sense::click_and_drag()).truncate())
                                 .on_hover_text(format!(
                                     "{}\n\n{}",
                                     look.tooltip(),
@@ -3812,9 +3904,9 @@ impl DictzApp {
             .show(ui, |ui| {
                 for (i, g) in groups.iter().enumerate() {
                     let label = if g.articles.len() > 1 {
-                        format!("{}  ({})", g.dict, g.articles.len())
+                        format!("{}  ({})", looks[i].title, g.articles.len())
                     } else {
-                        g.dict.clone()
+                        looks[i].title.clone()
                     };
                     let row = ui.horizontal(|ui| {
                         super::dictbadge::badge(ui, &looks[i], 18.0);
@@ -4105,7 +4197,7 @@ impl DictzApp {
                                                     ui.spacing_mut().item_spacing.x = 6.0;
                                                     super::dictbadge::badge(ui, &look, size * 1.05);
                                                     let name = ui
-                                                        .add(egui::Label::new(RichText::new(&g.dict).size(size * 0.82).strong().color(ui.visuals().strong_text_color())).sense(egui::Sense::click()).truncate())
+                                                        .add(egui::Label::new(RichText::new(&look.title).size(size * 0.82).strong().color(ui.visuals().strong_text_color())).sense(egui::Sense::click()).truncate())
                                                         .on_hover_text(look.tooltip())
                                                         .on_hover_cursor(egui::CursorIcon::PointingHand);
                                                     if name.clicked() {
@@ -4443,6 +4535,43 @@ impl DictzApp {
                 self.set_status(tr_args("Kopyalandı: {word}", &[("word", &c)]), 3);
             }
             self.show_cli = open;
+        }
+
+        if let Some((name, mut text)) = self.rename.clone() {
+            // GoldenDict's "Edit dictionary name": only the name shown changes
+            let mut done: Option<bool> = None;
+            egui::Window::new(tr("Yeniden adlandır…"))
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                .show(ctx, |ui| {
+                    ui.label(tr("Gösterilecek ad (boş = sözlüğün kendi adı):"));
+                    let r = ui.add(egui::TextEdit::singleline(&mut text).desired_width(320.0));
+                    r.request_focus();
+                    if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        done = Some(true);
+                    }
+                    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                        done = Some(false);
+                    }
+                    ui.horizontal(|ui| {
+                        if ui.button(tr("Tamam")).clicked() {
+                            done = Some(true);
+                        }
+                        if ui.button(tr("İptal")).clicked() {
+                            done = Some(false);
+                        }
+                    });
+                });
+            match done {
+                Some(true) => {
+                    self.rename = None;
+                    self.qm.set_title(&name, &text);
+                    self.dict_looks.clear();
+                }
+                Some(false) => self.rename = None,
+                None => self.rename = Some((name, text)),
+            }
         }
 
         if let Some(name) = self.info.clone() {

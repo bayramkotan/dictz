@@ -28,6 +28,10 @@
   "Geri / ileri"
  ],
  [
+  "Alt+S",
+  "Sesi çal"
+ ],
+ [
   "Ctrl+R",
   "Rastgele kelime"
  ],
@@ -46,6 +50,10 @@
  [
   "Ctrl+S",
   "Makaleyi HTML olarak kaydet"
+ ],
+ [
+  "Ctrl+P",
+  "Makaleyi yazdır"
  ],
  [
   "Ctrl+Shift+F",

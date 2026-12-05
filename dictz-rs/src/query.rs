@@ -626,6 +626,22 @@ impl QueryManager {
             .collect()
     }
 
+    /// The name shown for dictionary `name`: the one given in Yeniden
+    /// adlandır, else its own.
+    pub fn title(&self, name: &str) -> String {
+        self.index
+            .as_ref()
+            .and_then(|i| i.title_of(name))
+            .unwrap_or_else(|| name.to_string())
+    }
+
+    /// Show `title` instead of the dictionary's own name (`""` = its own).
+    pub fn set_title(&self, name: &str, title: &str) {
+        if let Some(i) = self.index.as_ref() {
+            i.set_title(name, title);
+        }
+    }
+
     /// A loaded dictionary by name.
     pub fn dictionary(&self, name: &str) -> Option<&dyn Dictionary> {
         self.position(name).map(|i| self.dicts[i].dict.as_ref())
@@ -772,6 +788,18 @@ impl QueryManager {
         fuzzy::extract_prepared(&word, &p, limit, cutoff)
     }
 
+    /// Headwords of the enabled dictionaries matching `*` / `?`.
+    pub fn wildcard_matches(&mut self, pattern: &str, limit: usize) -> Vec<String> {
+        let p = self.prepared();
+        crate::matching::wildcard_matches(pattern, &p.words, p.lowered(), limit)
+    }
+
+    /// Headwords equal to `word` without case, whitespace and punctuation.
+    pub fn loose_matches(&mut self, word: &str, limit: usize) -> Vec<String> {
+        let p = self.prepared();
+        crate::matching::loose_matches(word, &p.words, limit)
+    }
+
     /// Suggestions for the search box: prefix hits ranked closest-first,
     /// filled up with fuzzy matches when there are fewer than
     /// [`FUZZY_FILL_BELOW`].
@@ -797,6 +825,16 @@ impl QueryManager {
         let prefix = prefix.trim().to_string();
         if prefix.is_empty() {
             return Vec::new();
+        }
+        if crate::matching::has_wildcard(&prefix) {
+            return self
+                .wildcard_matches(&prefix, limit)
+                .into_iter()
+                .map(|w| Suggestion {
+                    word: w,
+                    fuzzy: false,
+                })
+                .collect();
         }
         let enabled = self.enabled_names();
         let mut words: Vec<String> = Vec::new();
@@ -880,6 +918,7 @@ mod tests {
             fuzzy_fill_below: 10,
             fuzzy_limit: 10,
             fuzzy_cutoff: 60.0,
+            ignore_punctuation: true,
         };
         w.suggest("ap", snap.clone(), p);
         w.fuzzy("aplpe", snap.clone(), Params { limit: 5, ..p });

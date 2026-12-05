@@ -439,6 +439,21 @@ class QueryManager:
         """Names in list order."""
         return list(self._order)
 
+    def title(self, name: str) -> str:
+        """The name shown for dictionary ``name``: the one given in Yeniden
+        adlandır, else its own."""
+        reg = getattr(self.index_store, "registry", None)
+        if reg is not None:
+            for d in reg.items:
+                if d["name"] == name:
+                    return d.get("title") or name
+        return name
+
+    def set_title(self, name: str, title: str) -> None:
+        reg = getattr(self.index_store, "registry", None)
+        if reg is not None:
+            reg.set_title(name, title)
+
     def media(self, name: str) -> MediaResolver | None:
         return self._media.get(name)
 
@@ -510,6 +525,20 @@ class QueryManager:
             return None
         return _fuzzy.extract_prepared(word, got[0], got[1], limit=limit, cutoff=cutoff)
 
+    def wildcard_matches(self, pattern: str, limit: int = 100) -> list[str]:
+        """Headwords of the enabled dictionaries matching ``*`` / ``?``."""
+        from . import matching
+
+        got = self.candidates.get(self.enabled_snapshot())
+        return matching.wildcard_matches(pattern, got[0], got[1], limit) if got else []
+
+    def loose_matches(self, word: str, limit: int = 20) -> list[str]:
+        """Headwords equal to ``word`` without case, whitespace and punctuation."""
+        from . import matching
+
+        got = self.candidates.get(self.enabled_snapshot())
+        return matching.loose_matches(word, got[0], limit) if got else []
+
     def suggest(self, prefix: str, limit: int = 30, fuzzy_fill_below: int = FUZZY_FILL_BELOW,
                 fuzzy_limit: int = _fuzzy.DEFAULT_LIMIT,
                 fuzzy_cutoff: float = _fuzzy.DEFAULT_CUTOFF) -> list[Suggestion]:
@@ -518,6 +547,10 @@ class QueryManager:
         prefix = prefix.strip()
         if not prefix:
             return []
+        from . import matching
+
+        if matching.has_wildcard(prefix):
+            return [Suggestion(w) for w in self.wildcard_matches(prefix, limit)]
         enabled = [n for n in self._order if n in self.enabled_names]
         words: list[str] = []
         if self.index_store is not None:

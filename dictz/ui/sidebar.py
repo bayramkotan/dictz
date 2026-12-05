@@ -226,7 +226,7 @@ class Sidebar(QDockWidget):
                 it.setForeground(QBrush(QColor("#dc2626")))
                 it.setToolTip(t("açılamadı") + f": {error}")
             else:
-                it = QListWidgetItem(dicticons.qicon(name), name)
+                it = QListWidgetItem(dicticons.qicon(name), dicticons.title(name))
                 it.setToolTip(dicticons.look(name).tooltip() + "\n\n"
                               + t("Çift tık: bilgiler · Sürükle: sırayı değiştir · Sağ tık: menü"))
             it.setData(Qt.ItemDataRole.UserRole, name)

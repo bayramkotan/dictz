@@ -27,6 +27,11 @@ def set_query_manager(qm) -> None:
     _qm = qm
 
 
+def title(name: str) -> str:
+    """The name shown for a dictionary (Yeniden adlandır), else its own."""
+    return _qm.title(name) if _qm is not None and hasattr(_qm, "title") else name
+
+
 @dataclass
 class DictLook:
     name: str
@@ -37,8 +42,13 @@ class DictLook:
     words: int
     image: QImage | None  # the dictionary's real icon
 
+    @property
+    def title(self) -> str:
+        return title(self.name)
+
     def tooltip(self) -> str:
-        parts = [self.name]
+        shown = self.title
+        parts = [shown if shown == self.name else f"{shown}\n({self.name})"]
         if self.langs:
             parts.append(f"{self.langs[0]} → {self.langs[1]}")
         parts.append(f"{self.fmt} · " + t("{n} kelime", n=f"{self.words:,}".replace(",", ".")))

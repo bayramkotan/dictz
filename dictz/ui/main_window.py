@@ -316,6 +316,11 @@ class MainWindow(QMainWindow):
         self.fwd_action = self._act(t("İleri"), self._nav_forward, "Alt+Right", "forward", tip=t("İleri (Alt+→)"))
         tb.addAction(self.back_action)
         tb.addAction(self.fwd_action)
+        # like GoldenDict's "Pronounce word": the first sound of the articles shown
+        self.sound_action = self._act(t("Sesi çal"), self._play_first_sound, "Alt+S", "sound",
+                                      tip=t("Sesi çal") + " (Alt+S)")
+        self.sound_action.setEnabled(False)
+        tb.addAction(self.sound_action)
         tb.addSeparator()
         # the dictionary bar: one icon per dictionary (click = go to its
         # article, Ctrl+click = on / off, right click = menu, drag = order)
@@ -444,6 +449,7 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
         m = mb.addMenu(t("&Dosya"))
         m.addAction(self._act(t("Makaleyi HTML olarak &kaydet…"), self._save_article, "Ctrl+S", "save"))
+        m.addAction(self._act(t("Makaleyi yazdır…"), self._print_article, "Ctrl+P"))
         m.addAction(self._act(t("Favorileri dışa aktar…"), self._export_favorites))
         m.addSeparator()
         m.addAction(self._act(t("Masaüstü kısayolu oluştur"), self._create_shortcuts))
@@ -798,10 +804,27 @@ class MainWindow(QMainWindow):
         self._search_timer.start(int(self.prefs["search.debounce_ms"]))
 
     def _search_with_fallback(self, query: str, dictionaries: list[str] | None = None):
+        from ..core import matching
+
         p = self.prefs
         limit = int(p["search.max_articles"])
+        qm = self.query_manager
+        if matching.has_wildcard(query):
+            # "app*", "c?t": the articles of every matching headword (the word list shows them too)
+            entries = []
+            for w in qm.wildcard_matches(query, limit):
+                entries += qm.search(w, exact=True, dictionaries=dictionaries, max_articles=limit - len(entries))
+                if len(entries) >= limit:
+                    break
+            return entries, []
         entries = self._case_filter(
-            query, self.query_manager.search(query, exact=True, dictionaries=dictionaries, max_articles=limit))
+            query, qm.search(query, exact=True, dictionaries=dictionaries, max_articles=limit))
+        if not entries and p["search.ignore_punctuation"]:
+            # "ice-cream" → "ice cream", "icecream" (GoldenDict: ignore punctuation / whitespace)
+            for w in qm.loose_matches(query):
+                entries += qm.search(w, exact=True, dictionaries=dictionaries, max_articles=limit - len(entries))
+                if len(entries) >= limit:
+                    break
         if not entries and p["search.prefix_fallback"]:
             entries = self.query_manager.search(query, exact=False, dictionaries=dictionaries, max_articles=limit)
         fuzzy = self._fuzzy(query) if not entries else []
@@ -850,8 +873,8 @@ class MainWindow(QMainWindow):
         self._suggester.submit(
             "suggest", query, self.query_manager.enabled_snapshot(), limit=int(p["search.suggestion_limit"]),
             fuzzy_fill_below=fill, fuzzy_limit=int(p["search.fuzzy_limit"]),
-            fuzzy_cutoff=float(p["search.fuzzy_cutoff"]))
-        if not p["search.live"]:
+            fuzzy_cutoff=float(p["search.fuzzy_cutoff"]), ignore_punctuation=bool(p["search.ignore_punctuation"]))
+        if not p["search.live"] or "*" in query or "?" in query:
             return
         started = time.perf_counter()
         entries = self._case_filter(
@@ -925,6 +948,7 @@ class MainWindow(QMainWindow):
 
     def _after_display(self, word: str, entries: list[DictionaryEntry], started: float | None) -> None:
         self._update_favorite_button(word)
+        self._update_sound_button()
         self._refresh_found_in(entries)
         if started is not None:
             ms = (time.perf_counter() - started) * 1000
@@ -936,6 +960,17 @@ class MainWindow(QMainWindow):
                 self._refresh_history_pane()
             if self.prefs["audio.auto_play"]:
                 self._auto_play(entries)
+
+    def _update_sound_button(self) -> None:
+        from .scan_popup import has_sound
+
+        v = self.tabs.current_view()
+        self.sound_action.setEnabled(bool(v and any(has_sound(e.definition) for e in v.entries)))
+
+    def _play_first_sound(self) -> None:
+        v = self.tabs.current_view()
+        if v and v.entries:
+            self._auto_play(v.entries)
 
     def _auto_play(self, entries: list[DictionaryEntry]) -> None:
         import re
@@ -975,7 +1010,8 @@ class MainWindow(QMainWindow):
         self.found_list.clear()
         self._found_names = []
         for i, (name, items) in enumerate(group_by_dictionary(entries)):
-            it = QListWidgetItem(dicticons.qicon(name), f"{name}  ({len(items)})" if len(items) > 1 else name)
+            shown = dicticons.title(name)
+            it = QListWidgetItem(dicticons.qicon(name), f"{shown}  ({len(items)})" if len(items) > 1 else shown)
             it.setData(Qt.ItemDataRole.UserRole, i)
             it.setData(Qt.ItemDataRole.UserRole + 1, name)
             it.setToolTip(dicticons.look(name).tooltip() + "\n\n"
@@ -1031,6 +1067,7 @@ class MainWindow(QMainWindow):
 
     def _on_current_tab_word_changed(self, word: str) -> None:
         self._update_favorite_button(word)
+        self._update_sound_button()
         v = self.tabs.current_view()
         self._refresh_found_in(v.entries if v else [])
 
@@ -1195,6 +1232,7 @@ class MainWindow(QMainWindow):
         menu.addAction(t("Yalnızca bunu etkinleştir"), lambda: self._solo_dictionary(name))
         menu.addAction(t("Tümünü etkinleştir"), lambda: self._enable_all(True))
         menu.addSeparator()
+        menu.addAction(t("Yeniden adlandır…"), lambda: self._rename_dictionary(name))
         menu.addAction(icon("help"), t("Bilgi"), lambda: self._show_dictionary_info(name))
         menu.addAction(icon("refresh"), t("Yeniden indeksle"), lambda: self.rebuild_dictionaries([name]))
         menu.addSeparator()
@@ -1210,6 +1248,24 @@ class MainWindow(QMainWindow):
         menu.addAction(icon("dict"), t("Sözlüklerimde göster"), _show)
         menu.addAction(icon("remove"), t("Kaldır…"), lambda: _show(True))
         menu.exec(global_pos)
+
+    def _rename_dictionary(self, name: str) -> None:
+        """GoldenDict's "Edit dictionary name": only the name shown changes
+        (the file and its id stay); empty = the dictionary's own name."""
+        from PySide6.QtWidgets import QInputDialog
+
+        text, ok = QInputDialog.getText(
+            self, t("Yeniden adlandır…"), t("Gösterilecek ad (boş = sözlüğün kendi adı):"),
+            text=self.query_manager.title(name))
+        if not ok:
+            return
+        self.query_manager.set_title(name, text)
+        self._refresh_dictionaries()
+        for v in self.tabs.views():  # article headers show the new name
+            if v.entries:
+                v.show_entries(v.word, v.entries)
+        cur = self.tabs.current_view()
+        self._refresh_found_in(cur.entries if cur else [])
 
     def _show_dictionary_info(self, name: str) -> None:
         if name in self.query_manager.dictionaries:
@@ -1444,6 +1500,23 @@ class MainWindow(QMainWindow):
         if v and v.entries:
             QApplication.clipboard().setText(v.article_text(group if isinstance(group, int) else None))
             self.statusBar().showMessage(t("Makale kopyalandı"), 2000)
+
+    def _print_article(self) -> None:
+        """GoldenDict's File → Print: the current article as it is shown."""
+        v = self.tabs.current_view()
+        if not v or not v.entries:
+            return
+        from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        printer.setDocName(v.word)
+        dlg = QPrintDialog(printer, self)
+        dlg.setWindowTitle(t("Makaleyi yazdır…"))
+        if dlg.exec() != QPrintDialog.DialogCode.Accepted:
+            return
+        self._printer = printer  # kept alive until the web view has printed
+        v.print_to(printer, lambda ok: self.statusBar().showMessage(
+            t("Yazdırıldı") if ok else t("Yazdırılamadı"), 3000))
 
     def _save_article(self) -> None:
         v = self.tabs.current_view()

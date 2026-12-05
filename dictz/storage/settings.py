@@ -143,6 +143,9 @@ SCHEMA: list[Setting] = [
     Setting("search.select_all_on_focus", "bool", True, "Arama kutusuna gelince metni seç"),
     Setting("search.ignore_case", "bool", True, "Büyük/küçük harf duyarsız eşleşme",
             "Tam eşleşme yoksa büyük/küçük harf farkını yok sayarak arar."),
+    Setting("search.ignore_punctuation", "bool", True, "Noktalama ve boşlukları yok say",
+            "Tam eşleşme yoksa “ice-cream” “ice cream” ve “icecream”ı da bulur. "
+            "Joker karakterler her zaman çalışır: * = herhangi harfler, ? = tek harf."),
     # ---------------------------------------------------------------- scan
     Setting("scan.enabled", "bool", False, "Taramayı aç",
             "Başka bir uygulamada kopyalanan / seçilen kelime açılır pencerede çevrilir."),

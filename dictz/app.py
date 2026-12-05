@@ -16,11 +16,28 @@ from . import __version__  # single source of truth: dictz/__init__.py
 APP_NAME = "dictz"
 
 
+PORTABLE_DIR = "portable"
+
+
+def portable_dir() -> Path | None:
+    """Portable mode (like GoldenDict): a ``portable`` folder next to the
+    program holds all data — settings, dictionary list, index, history — so
+    dictz runs from a USB stick without touching the computer. Only for the
+    portable build (a pip install has no folder of its own)."""
+    if not getattr(sys, "frozen", False):
+        return None
+    d = Path(sys.executable).resolve().parent / PORTABLE_DIR
+    return d if d.is_dir() else None
+
+
 def user_data_dir() -> Path:
     """Shared with the Rust edition (``dictz-rs/src/paths.rs``)."""
     override = os.environ.get("DICTZ_DATA_DIR")
     if override:
         return Path(override)
+    portable = portable_dir()
+    if portable is not None:
+        return portable
     if sys.platform == "win32":
         base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
         return base / APP_NAME

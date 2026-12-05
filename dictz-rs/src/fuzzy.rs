@@ -94,6 +94,11 @@ pub struct Prepared {
 }
 
 impl Prepared {
+    /// The headwords lower-cased, in the same order.
+    pub fn lowered(&self) -> &[String] {
+        &self.lowered
+    }
+
     /// Prepare `words` (kept in this order).
     pub fn new(words: Vec<String>) -> Self {
         let lowered: Vec<String> = words.iter().map(|w| w.to_lowercase()).collect();

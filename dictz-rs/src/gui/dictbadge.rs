@@ -19,6 +19,8 @@ use super::fonts;
 pub struct DictLook {
     /// Dictionary name.
     pub name: String,
+    /// The name shown (Yeniden adlandır), else `name`.
+    pub title: String,
     /// The dictionary's own colour.
     pub color: Color32,
     /// One or two letters for the generated badge.
@@ -36,7 +38,11 @@ pub struct DictLook {
 impl DictLook {
     /// Name, languages, format and size, one per line.
     pub fn tooltip(&self) -> String {
-        let mut s = self.name.clone();
+        let mut s = if self.title == self.name {
+            self.name.clone()
+        } else {
+            format!("{}\n({})", self.title, self.name)
+        };
         if let Some((a, b)) = &self.langs {
             s.push_str(&format!("\n{} → {}", a, b));
         }
@@ -85,6 +91,11 @@ pub struct DictLooks {
 }
 
 impl DictLooks {
+    /// Forget every look (after a dictionary got a new name shown).
+    pub fn clear(&mut self) {
+        self.map.clear();
+    }
+
     /// How `name` is drawn (loads its icon the first time).
     pub fn get(&mut self, ctx: &egui::Context, qm: &QueryManager, name: &str) -> Rc<DictLook> {
         let meta = qm.dictionary(name).map(|d| d.metadata().clone());
@@ -119,6 +130,7 @@ impl DictLooks {
         };
         let look = Rc::new(DictLook {
             name: name.to_string(),
+            title: qm.title(name),
             color: Color32::from_rgb(r, g, b),
             monogram: dictident::monogram(name),
             langs: dictident::language_pair(src, dst, name),
