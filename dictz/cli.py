@@ -370,17 +370,57 @@ def _expand_paths(paths: list[str], recursive: bool) -> list[Path]:
     return out
 
 
+def _prepare_all(ctx: Ctx, paths: list[str], rebuild: bool, jobs: int) -> dict[str, str]:
+    """Read several dictionaries at once in worker processes, like the
+    window does (``dictionaries.build_workers``; ``-j`` overrides it).
+    Returns ``{path: error}`` for the files that could not be read; the
+    others then open from their fresh article stores in a moment."""
+    from .core.loading import Preparer, worker_count
+
+    if len(paths) < 2:
+        return {}
+    setting = jobs if jobs > 0 else int(ctx.prefs["dictionaries.build_workers"])
+    pool = Preparer(worker_count(setting, len(paths)))
+    errors: dict[str, str] = {}
+    try:
+        futures = {pool.submit(p, str(ctx.data_dir), rebuild): p for p in paths}
+        total = len(futures)
+        for i, (fut, p) in enumerate(futures.items(), 1):
+            try:
+                fut.result()
+            except Exception as exc:  # noqa: BLE001
+                errors[p] = str(exc) or exc.__class__.__name__
+            if sys.stderr.isatty():
+                print(f"\r{i}/{total} read", end="", file=sys.stderr, flush=True)
+        if sys.stderr.isatty():
+            print(file=sys.stderr)
+    finally:
+        pool.kill()
+    return errors
+
+
 def cmd_add(ctx: Ctx, args) -> int:
     qm = ctx.qm(load=False)
     files = _expand_paths(args.paths, args.recursive)
     if not files:
         print("No dictionary files found.", file=sys.stderr)
         return 1
+    failed = _prepare_all(ctx, [str(f) for f in files], args.reindex, getattr(args, "jobs", 0))
     # dictionaries.json keeps the order: a new file goes to the end, a known one keeps its place
     rc = 0
     for f in files:
+        if str(f) in failed:
+            print(f"error: {f}: {failed[str(f)]}", file=sys.stderr)
+            rc = 1
+            continue
         try:
-            d = qm.add_dictionary(f, reindex=args.reindex)
+            if len(files) > 1:
+                # the store was (re)built just now by a worker: only the search index is left
+                d = qm.add_dictionary(f)
+                if args.reindex:
+                    ctx.index.index_dictionary(d)
+            else:
+                d = qm.add_dictionary(f, reindex=args.reindex)
         except Exception as exc:  # noqa: BLE001
             print(f"error: {f}: {exc}", file=sys.stderr)
             rc = 1
@@ -475,11 +515,18 @@ def cmd_reindex(ctx: Ctx, args) -> int:
     names = ctx.resolve_names(args.names) if args.names else [r["name"] for r in ctx.rows()]
     from .core.query_manager import QueryManager
 
+    rows = {n: ctx.index.get_dictionary(n) for n in names}
+    failed = _prepare_all(ctx, [r["path"] for r in rows.values()], True, args.jobs)
     rc = 0
     for n in names:
-        row = ctx.index.get_dictionary(n)
+        row = rows[n]
+        if row["path"] in failed:
+            print(f"error: {n}: {failed[row['path']]}", file=sys.stderr)
+            rc = 1
+            continue
         try:
-            d, _built = QueryManager.open_cached(row["path"], ctx.index.db_path.parent, rebuild=True)
+            d, _built = QueryManager.open_cached(row["path"], ctx.index.db_path.parent,
+                                                 rebuild=len(rows) < 2)
             d.metadata.name = n
             count = ctx.index.index_dictionary(d)
             print(f"reindexed: {n} ({_group(count)} headwords)")
@@ -500,7 +547,8 @@ def cmd_scan(ctx: Ctx, args) -> int:
     if args.add:
         new = [f for f in files if norm_path(f) not in known]
         if new:
-            ns = argparse.Namespace(paths=[str(f) for f in new], recursive=False, reindex=False, disabled=False)
+            ns = argparse.Namespace(paths=[str(f) for f in new], recursive=False, reindex=False, disabled=False,
+                                    jobs=0)
             return cmd_add(ctx, ns)
     return 0
 
@@ -1052,6 +1100,8 @@ def build_parser() -> argparse.ArgumentParser:
     ad.add_argument("-r", "--recursive", action="store_true", help="search folders recursively")
     ad.add_argument("--reindex", action="store_true", help="rebuild the index even if known")
     ad.add_argument("--disabled", action="store_true", help="add but keep disabled")
+    ad.add_argument("-j", "--jobs", type=int, default=0, metavar="N",
+                    help="dictionaries read at once (default: the build_workers setting)")
 
     rm = add("remove", ["rm"])
     rm.add_argument("names", nargs="+", metavar="NAME")
@@ -1071,6 +1121,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     ri = add("reindex")
     ri.add_argument("names", nargs="*", metavar="NAME", help="default: all")
+    ri.add_argument("-j", "--jobs", type=int, default=0, metavar="N",
+                    help="dictionaries read at once (default: the build_workers setting)")
 
     sc = add("scan")
     sc.add_argument("folders", nargs="+", metavar="FOLDER")

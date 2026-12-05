@@ -4082,7 +4082,7 @@ impl DictzApp {
                                         for a in &g.articles {
                                             let hw_size = size * head_scale;
                                             let hw_family = FontFamily::Name(fonts::BOLD.into());
-                                            render::highlighted(ui, &a.headword, |rt| rt.font(egui::FontId::new(hw_size, hw_family.clone())).strong(), &opts, find, None);
+                                            render::highlighted(ui, &a.headword, &|rt| rt.font(egui::FontId::new(hw_size, hw_family.clone())).strong(), &opts, find, None, if a.headword.chars().any(render::is_rtl_char) { render::Dir::Rtl } else { render::Dir::Ltr });
                                             ui.add_space(2.0);
                                             let mut local = Vec::new();
                                             let mut media = MediaCache { qm: &self.qm, dict: &g.dict, cache: &mut self.media_cache };

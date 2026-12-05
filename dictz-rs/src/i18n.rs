@@ -229,12 +229,25 @@ pub fn tr(text: &str) -> String {
 /// left-to-right renderer, line by line.
 #[cfg(feature = "gui")]
 pub fn visual(text: &str) -> String {
+    visual_base(text, true)
+}
+
+/// [`visual`] for text inside a left-to-right paragraph (an Arabic word in
+/// an English line stays where it is, only its letters are shaped and turned).
+#[cfg(feature = "gui")]
+pub fn visual_ltr(text: &str) -> String {
+    visual_base(text, false)
+}
+
+#[cfg(feature = "gui")]
+fn visual_base(text: &str, rtl: bool) -> String {
     use unicode_bidi::{BidiInfo, Level};
     let shaped = ar_reshaper::reshape_line(text);
+    let base = if rtl { Level::rtl() } else { Level::ltr() };
     shaped
         .split('\n')
         .map(|line| {
-            let info = BidiInfo::new(line, Some(Level::rtl()));
+            let info = BidiInfo::new(line, Some(base));
             match info.paragraphs.first() {
                 Some(para) => info.reorder_line(para, para.range.clone()).into_owned(),
                 None => String::new(),

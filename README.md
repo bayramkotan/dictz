@@ -165,6 +165,8 @@ dct shortcut                             # Desktop + Start menu
 
 If `dictz` / `dct` is "not recognized" after a plain `pip install dictz`, the Python *Scripts* folder is not on PATH. Use `py -m dictz …` (it works everywhere) or run `py -m pipx ensurepath`.
 
+If articles look plain and the log says `QtWebEngine unavailable`, that Python has PySide6 6.12+ without its web viewer wheel. Yardım → Hakkında shows the exact command; it is `py -m pip install "PySide6-WebEngine==<your PySide6 version>.*"`, run in the same Python — as administrator when PySide6 is installed for all users (a `--user` install next to it breaks PySide6). dictz 0.2.7+ asks for this wheel itself.
+
 **From crates.io** (needs [Rust](https://rustup.rs) with the MSVC build tools):
 
 ```powershell
@@ -229,7 +231,7 @@ Both editions have the same commands, options and output. Without a command the 
 | `dct update` | updates **this** copy where it is installed (`--check` only looks, `--yes` skips the question) |
 | `dct shortcut` | desktop + menu shortcut (`--desktop-only`, `--menu-only`, `--remove`) |
 | `dct lookup WORD` | articles as text (`-d DICT`, `-p` prefix, `-f` fuzzy, `-n N`, `--json`, `--html`) |
-| `dct add PATH… -r` | add dictionary files or whole folders |
+| `dct add PATH… -r` | add dictionary files or whole folders, several read at once (`-j N`) |
 | `dct doctor` | install kind, paths, index, history and a self-test |
 
 `dct update` knows how it was installed: pip / pipx / venv / `--user` / system / editable / AppImage / portable (Python), and `cargo install` / portable binary (Rust).
@@ -245,12 +247,12 @@ dct random                    # a random article
 dct shell                     # interactive prompt (:fuzzy, :suggest, :dicts, :random, :q)
 
 # dictionaries
-dct add ~/sozlukler -r        # --disabled, --reindex
+dct add ~/sozlukler -r        # --disabled, --reindex, -j N (dictionaries read at once)
 dct dicts                     # position, on/off, name, format, words, path (--json, --names)   alias: ls
 dct enable | disable | remove NAME     # names may be partial                                  alias: rm
 dct move NAME top             # up / down / top / bottom / position
 dct info NAME|FILE            # metadata
-dct reindex [NAME…]           # rebuild the search index
+dct reindex [NAME…]           # rebuild the search index (-j N: several at once)
 dct scan FOLDER --add         # find dictionary files, add the new ones
 dct dump NAME -F txt -o out.txt        # tsv / json / txt
 dct dicts --export list.csv   # the list with licences (csv / json / txt)

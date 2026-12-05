@@ -248,6 +248,9 @@ enum Cmd {
         /// add but keep disabled
         #[arg(long)]
         disabled: bool,
+        /// dictionaries read at once (default: the build_workers setting)
+        #[arg(short = 'j', long, default_value_t = 0, value_name = "N")]
+        jobs: i64,
     },
     /// remove dictionaries from dictz (files are kept)
     #[command(alias = "rm")]
@@ -284,6 +287,9 @@ enum Cmd {
         /// default: all
         #[arg(value_name = "NAME")]
         names: Vec<String>,
+        /// dictionaries read at once (default: the build_workers setting)
+        #[arg(short = 'j', long, default_value_t = 0, value_name = "N")]
+        jobs: i64,
     },
     /// find dictionary files in folders
     Scan {
@@ -1171,22 +1177,92 @@ fn renumber(ctx: &mut Ctx, order: &[String]) {
     let _ = ctx.index().set_order(order);
 }
 
+/// Read several dictionaries at once in worker threads, like the window
+/// (`dictionaries.build_workers`; `-j` overrides it). Returns the files that
+/// could not be read with their error; the others then open from their fresh
+/// article stores in a moment.
+fn prepare_all(
+    ctx: &mut Ctx,
+    paths: &[PathBuf],
+    rebuild: bool,
+    jobs: i64,
+) -> std::collections::HashMap<PathBuf, String> {
+    use std::io::IsTerminal;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+    let mut failed = std::collections::HashMap::new();
+    if paths.len() < 2 {
+        return failed;
+    }
+    let setting = if jobs > 0 {
+        jobs
+    } else {
+        ctx.prefs().int("dictionaries.build_workers")
+    };
+    let workers = crate::loading::worker_count(setting, paths.len());
+    let data_dir = ctx.data_dir.clone();
+    let next = AtomicUsize::new(0);
+    let done = AtomicUsize::new(0);
+    let errors = Mutex::new(Vec::new());
+    let tty = std::io::stderr().is_terminal();
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::SeqCst);
+                let Some(p) = paths.get(i) else { break };
+                if let Err(e) = crate::loading::prepare(p, &data_dir, rebuild, &mut |_| {}) {
+                    errors.lock().unwrap().push((p.clone(), e.to_string()));
+                }
+                let n = done.fetch_add(1, Ordering::SeqCst) + 1;
+                if tty {
+                    eprint!("\r{}/{} read", n, paths.len());
+                }
+            });
+        }
+    });
+    if tty {
+        eprintln!();
+    }
+    failed.extend(errors.into_inner().unwrap());
+    failed
+}
+
 fn cmd_add(
     ctx: &mut Ctx,
     paths: &[PathBuf],
     recursive: bool,
     reindex: bool,
     disabled: bool,
+    jobs: i64,
 ) -> i32 {
     let files = expand_paths(paths, recursive);
     if files.is_empty() {
         eprintln!("No dictionary files found.");
         return 1;
     }
+    let failed = prepare_all(ctx, &files, reindex, jobs);
+    let many = files.len() > 1;
     let mut rc = 0;
     for f in files {
+        if let Some(e) = failed.get(&f) {
+            eprintln!("error: {}: {}", f.display(), e);
+            rc = 1;
+            continue;
+        }
         let mut qm = ctx.qm(None, false);
-        let res = qm.add_dictionary(&f, reindex);
+        // a store (re)built just now by a worker: only the search index is left
+        let mut res = qm.add_dictionary(&f, reindex && !many);
+        if reindex && many {
+            let mut index = qm.index.take();
+            if let (Ok(n), Some(index)) = (&res, index.as_mut()) {
+                if let Some(d) = qm.dictionary(n) {
+                    if let Err(e) = index.index_dictionary(d) {
+                        res = Err(e);
+                    }
+                }
+            }
+            qm.index = index;
+        }
         let info = res.as_ref().ok().and_then(|n| {
             qm.dictionary(n)
                 .map(|d| (d.metadata().format.clone(), d.metadata().word_count))
@@ -1328,20 +1404,32 @@ fn cmd_info(ctx: &mut Ctx, target: Vec<String>, as_json: bool) -> i32 {
     0
 }
 
-fn cmd_reindex(ctx: &mut Ctx, names: Vec<String>) -> i32 {
-    let names = if names.is_empty() {
+fn cmd_reindex(ctx: &mut Ctx, names: Vec<String>, jobs: i64) -> i32 {
+    let names: Vec<String> = if names.is_empty() {
         ctx.rows().into_iter().map(|r| r.name).collect()
     } else {
         ctx.resolve_names(&names)
     };
+    let rows: Vec<(String, DictionaryRow)> = names
+        .into_iter()
+        .filter_map(|n| {
+            let row = ctx.index().get_dictionary(&n).ok().flatten()?;
+            Some((n, row))
+        })
+        .collect();
+    let paths: Vec<PathBuf> = rows.iter().map(|(_, r)| r.path.clone()).collect();
+    let failed = prepare_all(ctx, &paths, true, jobs);
+    let many = rows.len() > 1;
     let mut rc = 0;
-    for n in names {
-        let Some(row) = ctx.index().get_dictionary(&n).ok().flatten() else {
+    for (n, row) in rows {
+        if let Some(e) = failed.get(&row.path) {
+            eprintln!("error: {}: {}", n, e);
+            rc = 1;
             continue;
-        };
+        }
         let dir = ctx.index().data_dir();
         let opened = match dir {
-            Some(dir) => crate::articles::open_cached(&row.path, &dir, true).map(|(d, _)| d),
+            Some(dir) => crate::articles::open_cached(&row.path, &dir, !many).map(|(d, _)| d),
             None => QueryManager::open_file(&row.path),
         };
         match opened.map(|mut d| {
@@ -1383,7 +1471,7 @@ fn cmd_scan(ctx: &mut Ctx, folders: &[PathBuf], no_recursive: bool, add: bool) -
             .cloned()
             .collect();
         if !new.is_empty() {
-            return cmd_add(ctx, &new, false, false, false);
+            return cmd_add(ctx, &new, false, false, false, 0);
         }
     }
     0
@@ -1846,7 +1934,8 @@ pub fn run(args: Vec<String>) -> Outcome {
             recursive,
             reindex,
             disabled,
-        }) => cmd_add(&mut ctx, &paths, recursive, reindex, disabled),
+            jobs,
+        }) => cmd_add(&mut ctx, &paths, recursive, reindex, disabled, jobs),
         Some(Cmd::Remove { names }) => {
             for n in ctx.resolve_names(&names) {
                 let _ = ctx.index().remove_dictionary(&n);
@@ -1870,7 +1959,7 @@ pub fn run(args: Vec<String>) -> Outcome {
         }
         Some(Cmd::Move { name, r#where }) => cmd_move(&mut ctx, &name, &r#where),
         Some(Cmd::Info { target, json }) => cmd_info(&mut ctx, target, json),
-        Some(Cmd::Reindex { names }) => cmd_reindex(&mut ctx, names),
+        Some(Cmd::Reindex { names, jobs }) => cmd_reindex(&mut ctx, names, jobs),
         Some(Cmd::Scan {
             folders,
             no_recursive,

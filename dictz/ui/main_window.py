@@ -63,7 +63,7 @@ from ..storage.history import HistoryStore
 from ..storage.settings import Preferences
 from . import dicticons, icons, themes
 from .definition_tabs import DefinitionTabs
-from .definition_view import group_by_dictionary
+from .definition_view import group_by_dictionary, webengine_note
 from .dictbar import DictionaryStrip
 from .dictionary_manager import file_filter, info_html
 from .icons import app_icon, icon
@@ -239,6 +239,9 @@ class MainWindow(QMainWindow):
             self.history.purge(int(self.prefs["history.max_entries"]))
         if self.prefs["general.check_updates_on_start"]:
             QTimer.singleShot(3000, lambda: self._check_updates(silent=True))
+        if webengine_note():  # pip install without PySide6-WebEngine: say how to add it
+            self.statusBar().showMessage(
+                t("Web görünümü yok, sade görünüm kullanılıyor:") + f" {t('Yardım')} → {t('Hakkında')}", 20000)
 
     # ================================================================ build
     def _build_center(self) -> None:
@@ -759,12 +762,19 @@ class MainWindow(QMainWindow):
     def _open_preferences(self) -> None:
         dlg = PreferencesDialog(self.prefs, self)
         before = (list(self.prefs["dictionaries.folders"]), list(self.prefs["dictionaries.flat_folders"]))
+        scale_before = int(self.prefs["appearance.ui_scale"])
         dlg.preferences_changed.connect(lambda _p: self.apply_prefs())
         dlg.action_requested.connect(lambda a: self._on_prefs_action(a, dlg))
         dlg.exec()
         after = (list(self.prefs["dictionaries.folders"]), list(self.prefs["dictionaries.flat_folders"]))
         if after != before:
             self.rescan_folders()  # new folders: their dictionaries are added now
+        if int(self.prefs["appearance.ui_scale"]) != scale_before and QMessageBox.question(
+                self, t("Arayüz ölçeği"),
+                t("Yeni arayüz ölçeği dictz yeniden başlayınca uygulanır. Şimdi yeniden başlatılsın mı?"),
+        ) == QMessageBox.StandardButton.Yes:
+            self._restart_requested = True  # Qt reads the scale only at start; tabs are restored
+            self.quit_app()
 
     def _on_prefs_action(self, action: str, dlg=None) -> None:
         if action == "rescan":
@@ -1668,7 +1678,8 @@ class MainWindow(QMainWindow):
             self, t("dictz hakkında"),
             f"<h3>dictz {__version__}</h3><p>" + t("Çok formatlı çevrimdışı sözlük — Python sürümü.") + "</p>"
             + "<p>" + t("Rust sürümü aynı özelliklere sahiptir:") + " <code>cargo install dictz</code></p>"
-            "<p>© 2026 Bayram Kotan · GPL-3.0+</p>"
+            + webengine_note()
+            + "<p>© 2026 Bayram Kotan · GPL-3.0+</p>"
             '<p><a href="https://github.com/bayramkotan/dictz">github.com/bayramkotan/dictz</a></p>')
 
     # ================================================================ close
@@ -2029,9 +2040,11 @@ class MainWindow(QMainWindow):
 
 
 def _restart_detached() -> None:
-    """Start dictz again with the same arguments (after a language change)."""
+    """Start dictz again with the same arguments (after a language or scale change)."""
     from PySide6.QtCore import QProcess
 
+    if os.environ.pop("DICTZ_QT_SCALE", None):
+        os.environ.pop("QT_SCALE_FACTOR", None)  # ours: the new dictz reads the scale again
     if getattr(sys, "frozen", False):
         program, args = sys.executable, sys.argv[1:]
     else:

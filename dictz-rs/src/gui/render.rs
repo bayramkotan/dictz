@@ -107,6 +107,47 @@ pub fn count_matches(lines: &[Line], needle: &[char]) -> usize {
         .sum()
 }
 
+/// Right-to-left letters (Hebrew, Arabic, Syriac, Thaana, NKo and their
+/// presentation forms).
+pub fn is_rtl_char(c: char) -> bool {
+    matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF)
+}
+
+/// How a text run is turned into glyph order for egui, which draws left to
+/// right without shaping.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Dir {
+    /// Left-to-right line: runs with Arabic letters are shaped in place.
+    Ltr,
+    /// Right-to-left line: drawn word by word from the right.
+    Rtl,
+}
+
+/// Direction of a line: its first strong letter decides (like `dir="auto"`).
+pub fn line_dir(line: &Line) -> Dir {
+    for item in &line.items {
+        if let Inline::Text(t, _) = item {
+            for c in t.chars() {
+                if is_rtl_char(c) {
+                    return Dir::Rtl;
+                }
+                if c.is_alphabetic() {
+                    return Dir::Ltr;
+                }
+            }
+        }
+    }
+    Dir::Ltr
+}
+
+fn for_display(seg: &str, dir: Dir) -> String {
+    match dir {
+        Dir::Rtl => crate::i18n::visual(seg),
+        Dir::Ltr if seg.chars().any(is_rtl_char) => crate::i18n::visual_ltr(seg),
+        Dir::Ltr => seg.to_string(),
+    }
+}
+
 /// Split `text` into (segment, is_match) pieces.
 fn segments(text: &str, needle: &[char]) -> Vec<(String, bool)> {
     let ranges = find_ranges(text, needle);
@@ -133,14 +174,15 @@ fn segments(text: &str, needle: &[char]) -> Vec<(String, bool)> {
 pub fn highlighted(
     ui: &mut egui::Ui,
     text: &str,
-    style: impl Fn(RichText) -> RichText,
+    style: &dyn Fn(RichText) -> RichText,
     opts: &Opts,
     find: &mut Find,
     sense: Option<Sense>,
+    dir: Dir,
 ) -> Option<egui::Response> {
     let mut last: Option<egui::Response> = None;
     for (seg, hit) in segments(text, &opts.find) {
-        let mut rt = style(RichText::new(seg));
+        let mut rt = style(RichText::new(for_display(&seg, dir)));
         let mut is_current = false;
         if hit {
             is_current = find.counter == find.current;
@@ -187,8 +229,17 @@ pub fn lines(
             ui.add_space(size * 0.5);
             continue;
         }
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(0.0, opts.row_gap);
+        let dir = line_dir(line);
+        // a right-to-left line is laid out from the right, one word per label,
+        // so it wraps like Arabic / Persian / Hebrew text should
+        let layout = match dir {
+            Dir::Ltr => egui::Layout::left_to_right(Align::Min).with_main_wrap(true),
+            Dir::Rtl => egui::Layout::right_to_left(Align::Min).with_main_wrap(true),
+        };
+        let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        ui.allocate_ui_with_layout(row, layout, |ui| {
+            let gap = if dir == Dir::Rtl { size * 0.28 } else { 0.0 };
+            ui.spacing_mut().item_spacing = egui::vec2(gap, opts.row_gap);
             if line.indent > 0.0 {
                 ui.add_space(line.indent * size);
             }
@@ -228,21 +279,33 @@ pub fn lines(
                             }
                             rt
                         };
-                        match link {
-                            Some(href) => {
-                                if let Some(resp) =
-                                    highlighted(ui, text, style, opts, find, Some(Sense::click()))
-                                {
-                                    let resp = resp
-                                        .on_hover_cursor(CursorIcon::PointingHand)
-                                        .on_hover_text(href.as_str());
-                                    if resp.clicked() {
-                                        clicks.push(Click::Link(href.clone()));
+                        let pieces: Vec<&str> = match dir {
+                            Dir::Ltr => vec![text.as_str()],
+                            Dir::Rtl => text.split_whitespace().collect(),
+                        };
+                        for piece in pieces {
+                            match link {
+                                Some(href) => {
+                                    if let Some(resp) = highlighted(
+                                        ui,
+                                        piece,
+                                        &style,
+                                        opts,
+                                        find,
+                                        Some(Sense::click()),
+                                        dir,
+                                    ) {
+                                        let resp = resp
+                                            .on_hover_cursor(CursorIcon::PointingHand)
+                                            .on_hover_text(href.as_str());
+                                        if resp.clicked() {
+                                            clicks.push(Click::Link(href.clone()));
+                                        }
                                     }
                                 }
-                            }
-                            None => {
-                                highlighted(ui, text, style, opts, find, None);
+                                None => {
+                                    highlighted(ui, piece, &style, opts, find, None, dir);
+                                }
                             }
                         }
                     }
@@ -331,6 +394,19 @@ fn short(name: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn line_direction() {
+        use crate::html::{Inline, Line};
+        let mk = |t: &str| Line {
+            items: vec![Inline::Text(t.into(), Default::default())],
+            ..Default::default()
+        };
+        assert!(line_dir(&mk("1. كتاب book")) == Dir::Rtl);
+        assert!(line_dir(&mk("book كتاب")) == Dir::Ltr);
+        assert_eq!(for_display("abc", Dir::Ltr), "abc");
+        assert_ne!(for_display("كتاب", Dir::Ltr), "كتاب");
+    }
 
     #[test]
     fn ranges() {

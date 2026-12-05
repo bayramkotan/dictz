@@ -101,6 +101,7 @@ def run_gui(files: list[str] | None = None, popup: str | None = None, autostart:
     scale = int(Preferences.load(user_data_dir() / SETTINGS_FILE)["appearance.ui_scale"])
     if scale != 100 and "QT_SCALE_FACTOR" not in os.environ and QApplication.instance() is None:
         os.environ["QT_SCALE_FACTOR"] = f"{scale / 100:.2f}"
+        os.environ["DICTZ_QT_SCALE"] = "1"  # set by dictz, not by the user (see _restart_detached)
     from PySide6.QtCore import Qt as _Qt
     from PySide6.QtGui import QGuiApplication
 

@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.7] — 2026-12-05
+
+**The open problems of the TODO** — his words: "ne kadar problem veya çözülmesi gereken ne varsa TODO'da hepsini çöz ve yeni versiyonu çıkar".
+
+### Fixed
+- **`pip install dictz` gave the plain article viewer** with PySide6 6.12 ("QtWebEngine unavailable … No module named 'PySide6.QtWebEngineCore'"): since Qt 6.12 the web viewer is a wheel of its own. dictz now asks for `PySide6-WebEngine` itself; when it is still missing, the status bar says so at start and Yardım → Hakkında shows the exact command for that Python (and warns when PySide6 is installed for all users: run it as administrator, a `--user` install next to it breaks PySide6).
+- **StarDict: articles without `sametypesequence`** showed their type letter ("m…", "h<div>…") and pictures or sounds stored in the article as garbage. Each field is read by its type now (text, HTML, phonetics in brackets; pictures and sounds are left out), in both editions. A file that simply holds the text still opens as before.
+- **StarDict: `.ifo` files in an old code page** (e.g. a Turkish or German name in Latin-1) showed "�" in the dictionary name; they are read as Latin-1 when they are not UTF-8, and a UTF-8 BOM no longer makes the file "not a StarDict".
+- **Rust: Arabic, Persian and Urdu articles were drawn with unjoined letters, left to right.** Article text is shaped now; a right-to-left line starts on the right and wraps word by word, an Arabic word inside an English line keeps its place.
+- **Python: a new interface scale needed a manual restart.** After Tercihler, dictz offers to restart at once (tabs are restored); the restarted dictz reads the new scale instead of the old one.
+
+### Added
+- **`dct add FOLDER` and `dct reindex` read several dictionaries at once**, like the window (`dictionaries.build_workers`; `-j N` sets it for one run), with a "3/12 read" counter in a terminal. Both editions.
+
+### Changed
+- README screenshots `preferences.png`, `scan-popup.png` and `languages.png` retaken with today's window.
+
 ## [0.2.6] — 2026-12-04
 
 **Pictures at their own size and the new icon on old shortcuts** — released with dictz-mobile v0.2.6 (his words: "ikisinin de yeni versiyonlarını çıkar").

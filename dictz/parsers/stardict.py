@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import gzip
+import html
 import struct
 from pathlib import Path
 from typing import Iterator
@@ -30,6 +31,7 @@ class StarDictDictionary(Dictionary):
         self._idx_order: list[str] = []  # every .idx entry in file order (the .syn refers to it)
         self._synonyms: list[tuple[str, str]] = []
         self._dict_data: bytes | None = None
+        self._type_seq = ""  # sametypesequence from the .ifo ("" = each field carries its type)
         self.metadata.format = "stardict"
 
     def load(self) -> None:
@@ -45,7 +47,12 @@ class StarDictDictionary(Dictionary):
 
     def _parse_ifo(self) -> None:
         ifo_path = self._basepath.with_suffix(".ifo")
-        text = ifo_path.read_text(encoding="utf-8", errors="replace")
+        raw = ifo_path.read_bytes()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:  # old dictionaries were written in a legacy code page
+            text = raw.decode("latin-1")
+        text = text.removeprefix("\ufeff")
         lines = text.splitlines()
         if not lines or not lines[0].startswith("StarDict's dict ifo file"):
             raise StarDictError(f"Not a valid StarDict .ifo: {ifo_path}")
@@ -58,6 +65,7 @@ class StarDictDictionary(Dictionary):
         self.metadata.name = kv.get("bookname", self.path.stem)
         self.metadata.description = kv.get("description", "")
         self.metadata.author = kv.get("author", "")
+        self._type_seq = kv.get("sametypesequence", "")
         offset_bits = kv.get("idxoffsetbits", "32")
         try:
             self._idx_offset_bits = int(offset_bits)
@@ -169,10 +177,7 @@ class StarDictDictionary(Dictionary):
         offset, size = self._index[word]
         assert self._dict_data is not None
         raw = self._dict_data[offset : offset + size]
-        try:
-            definition = raw.decode("utf-8")
-        except UnicodeDecodeError:
-            definition = raw.decode("utf-8", errors="replace")
+        definition = render_fields(split_fields(raw, self._type_seq))
         return DictionaryEntry(
             headword=word,
             definition=definition,
@@ -193,3 +198,77 @@ class StarDictDictionary(Dictionary):
         self._idx_order.clear()
         self._synonyms = []
         super().close()
+
+
+# Field types whose data is text (StarDict docs: m l g t x y k w h n r).
+_TEXT_TYPES = "mlgtxykwhn"
+_HTML_TYPES = "hg"
+
+
+def split_fields(raw: bytes, seq: str) -> list[tuple[str, bytes]]:
+    """Split one ``.dict`` article into ``(type, data)`` fields.
+
+    With ``sametypesequence`` the types come from the ``.ifo`` and the last
+    field has no terminator. Without it every field starts with its type
+    letter; when the data does not follow that layout exactly (many
+    dictionaries simply store the text), the whole article is plain text."""
+    if seq:
+        fields, pos = [], 0
+        for i, t in enumerate(seq):
+            last = i == len(seq) - 1
+            if t.isupper():
+                if last:
+                    data, pos = raw[pos:], len(raw)
+                elif pos + 4 <= len(raw):
+                    (size,) = struct.unpack(">I", raw[pos:pos + 4])
+                    data, pos = raw[pos + 4:pos + 4 + size], pos + 4 + size
+                else:
+                    break
+            elif last:
+                data, pos = raw[pos:], len(raw)
+            else:
+                nul = raw.find(b"\x00", pos)
+                end = len(raw) if nul == -1 else nul
+                data, pos = raw[pos:end], end + 1
+            fields.append((t, data))
+        return fields
+    fields, pos, n = [], 0, len(raw)
+    while pos < n:
+        t = chr(raw[pos])
+        if t.isupper() and t in "WPX":
+            if pos + 5 > n:
+                break
+            (size,) = struct.unpack(">I", raw[pos + 1:pos + 5])
+            if pos + 5 + size > n:
+                break
+            fields.append((t, raw[pos + 5:pos + 5 + size]))
+            pos += 5 + size
+        elif t in _TEXT_TYPES or t == "r":
+            nul = raw.find(b"\x00", pos + 1)
+            if nul == -1:
+                break
+            fields.append((t, raw[pos + 1:nul]))
+            pos = nul + 1
+        else:
+            break
+    if pos != n or not fields:
+        return [("m", raw)]
+    return fields
+
+
+def render_fields(fields: list[tuple[str, bytes]]) -> str:
+    """Join the text fields of an article; binary fields are left out. When
+    one of them is HTML, the plain ones are escaped so the result stays HTML."""
+    parts = [(t, d.decode("utf-8", errors="replace")) for t, d in fields if t in _TEXT_TYPES]
+    if len(parts) == 1 and parts[0][0] != "t":
+        return parts[0][1]
+    if any(t in _HTML_TYPES for t, _ in parts):
+        out = []
+        for t, text in parts:
+            if t in _HTML_TYPES:
+                out.append(text)
+            else:
+                esc = html.escape(text).replace("\n", "<br>")
+                out.append(f"[{esc}]" if t == "t" else esc)
+        return "<br>".join(out)
+    return "\n".join(f"[{text}]" if t == "t" else text for t, text in parts)

@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import html
 import os
+import sys
 from collections.abc import Callable
+from pathlib import Path
 from urllib.parse import quote
 
 from PySide6.QtCore import QUrl, Signal
@@ -30,6 +32,37 @@ except ImportError as exc:
     import logging
 
     logging.getLogger("dictz").warning("QtWebEngine unavailable, plain article viewer used: %s", WEBENGINE_ERROR)
+
+
+def webengine_install_command() -> str:
+    """The pip command that adds the missing web viewer to *this* Python.
+
+    Since Qt 6.12 QtWebEngine is a wheel of its own (PySide6-WebEngine); the
+    version has to match PySide6 exactly."""
+    try:
+        import PySide6
+
+        ver = PySide6.__version__
+    except Exception:  # noqa: BLE001
+        ver = "6.12.0"
+    return f'"{sys.executable}" -m pip install "PySide6-WebEngine=={ver}.*"'
+
+
+def webengine_note() -> str:
+    """HTML paragraph for Yardım → Hakkında: empty when the web viewer works."""
+    if HAS_WEBENGINE or os.environ.get("DICTZ_NO_WEBENGINE") or getattr(sys, "frozen", False):
+        return ""
+    text = (t("Web görünümü yok, sade görünüm kullanılıyor:") + f" {html.escape(WEBENGINE_ERROR)}<br>"
+            + t("Açmak için terminalde:") + f"<br><code>{html.escape(webengine_install_command())}</code>")
+    try:
+        import PySide6
+
+        if not os.access(Path(PySide6.__file__).parent, os.W_OK):
+            text += "<br>" + t("PySide6 bütün kullanıcılar için kurulu: komutu yönetici olarak çalıştırın "
+                               "(--user ile kurulursa PySide6 bozulur).")
+    except Exception:  # noqa: BLE001
+        pass
+    return f"<p>{text}</p>"
 
 
 if HAS_WEBENGINE:
