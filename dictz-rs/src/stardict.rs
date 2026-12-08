@@ -4,6 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::dictdata::DictData;
 use crate::{read_maybe_gzip, Dictionary, DictionaryMetadata, DictzError, WordTable};
 
 /// A StarDict dictionary.
@@ -16,7 +17,8 @@ pub struct StarDictDictionary {
     /// Every `.idx` entry in file order (the `.syn` refers to it).
     idx_order: Vec<String>,
     synonyms: Vec<(String, String)>,
-    data: Vec<u8>,
+    /// The articles, read one at a time (0.2.9: no longer the whole file).
+    data: DictData,
     offset_bits: u32,
     /// `sametypesequence` from the `.ifo` ("" = each field carries its type).
     type_seq: String,
@@ -66,7 +68,7 @@ impl StarDictDictionary {
             spans: Vec::new(),
             idx_order: Vec::new(),
             synonyms: Vec::new(),
-            data: Vec::new(),
+            data: DictData::Memory(Vec::new()),
             offset_bits: 32,
             type_seq: String::new(),
             loaded: false,
@@ -202,18 +204,10 @@ impl StarDictDictionary {
     }
 
     fn load_dict(&mut self) -> Result<(), DictzError> {
-        let plain = with_ext(&self.base, ".dict");
-        let dz = with_ext(&self.base, ".dict.dz");
-        self.data = if plain.exists() {
-            std::fs::read(&plain)?
-        } else if dz.exists() {
-            read_maybe_gzip(&dz)?
-        } else {
-            return Err(DictzError::NotFound(format!(
-                "Missing .dict or .dict.dz file near {}",
-                self.base.display()
-            )));
-        };
+        self.data = DictData::open(
+            &with_ext(&self.base, ".dict"),
+            &with_ext(&self.base, ".dict.dz"),
+        )?;
         Ok(())
     }
 }
@@ -251,10 +245,8 @@ impl Dictionary for StarDictDictionary {
 
     fn definition(&self, headword: &str) -> Option<String> {
         let (offset, size) = *self.spans.get(self.words.slot(headword)?)?;
-        let end = offset.saturating_add(size).min(self.data.len());
-        let start = offset.min(end);
         Some(render_fields(&split_fields(
-            &self.data[start..end],
+            &self.data.read(offset, size),
             &self.type_seq,
         )))
     }
@@ -264,7 +256,7 @@ impl Dictionary for StarDictDictionary {
     }
 
     fn close(&mut self) {
-        self.data = Vec::new();
+        self.data = DictData::Memory(Vec::new());
         self.spans.clear();
         self.idx_order.clear();
         self.synonyms.clear();

@@ -102,6 +102,8 @@ class MediaResolver:
         return self._dirs[:-1] + self._zips + self._dirs[-1:]
 
     def read(self, name: str) -> bytes | None:
+        if name.startswith(("https://", "http://")):
+            return remote_sound(name)
         rel = _safe_relative(name)
         if rel is None:
             return None
@@ -154,6 +156,47 @@ class MediaResolver:
             if entry is not None:
                 entry[1].close()
         self._zip_index.clear()
+
+
+REMOTE_MAX = 10 << 20  # the biggest sound file remote_sound downloads
+
+
+def remote_sound(url: str) -> bytes | None:
+    """A sound a dictionary links to on the web (``sound://https://…``, as the
+    Wiktionary dictionaries of the dictz catalog do: the pronunciations of
+    Wikimedia Commons). Only ``https`` and sound files; downloaded once into
+    the temporary folder (``dictz-sounds``), then played from there.
+    Same rules as ``remote_sound`` in ``dictz-rs/src/media.rs``."""
+    import tempfile
+    import urllib.request
+
+    url = url.strip()
+    if not url.startswith("https://") or media_kind(url) != "audio":
+        return None
+    ext = PurePosixPath(url).suffix.lower().lstrip(".")
+    h = 0xCBF29CE484222325  # FNV-1a, the same file name as the Rust edition
+    for b in url.encode():
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    folder = Path(tempfile.gettempdir()) / "dictz-sounds"
+    target = folder / f"{h:016x}.{ext}"
+    with contextlib.suppress(OSError):
+        data = target.read_bytes()
+        if data:
+            return data
+    from ..center.net import USER_AGENT
+
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=20) as r:  # noqa: S310 — https only (checked above)
+            data = r.read(REMOTE_MAX + 1)
+    except (OSError, ValueError):
+        return None
+    if not data or len(data) > REMOTE_MAX:
+        return None
+    with contextlib.suppress(OSError):
+        folder.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    return data
 
 
 def _read_from_dir(directory: Path, rel: PurePosixPath) -> bytes | None:

@@ -19,7 +19,7 @@
 //! Library-only use (no GUI dependencies):
 //!
 //! ```toml
-//! dictz = { version = "0.2.8", default-features = false }
+//! dictz = { version = "0.2.9", default-features = false }
 //! ```
 //!
 //! ```no_run
@@ -47,6 +47,7 @@ pub mod center;
 #[cfg(feature = "cli")]
 pub mod cli;
 pub mod desktop;
+pub mod dictdata;
 pub mod dictident;
 pub mod dsl;
 #[cfg(feature = "cli")]

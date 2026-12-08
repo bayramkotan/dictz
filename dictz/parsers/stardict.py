@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Iterator
 
 from .base import Dictionary, DictionaryEntry, sort_synonyms, synonym_targets
+from .dictdata import DictData
 
 
 class StarDictError(Exception):
@@ -30,7 +31,7 @@ class StarDictDictionary(Dictionary):
         self._sorted_words: list[str] = []
         self._idx_order: list[str] = []  # every .idx entry in file order (the .syn refers to it)
         self._synonyms: list[tuple[str, str]] = []
-        self._dict_data: bytes | None = None
+        self._dict_data: DictData | None = None  # read article by article (0.2.9)
         self._type_seq = ""  # sametypesequence from the .ifo ("" = each field carries its type)
         self.metadata.format = "stardict"
 
@@ -142,13 +143,10 @@ class StarDictDictionary(Dictionary):
     def _load_dict_data(self) -> None:
         dict_path = self._basepath.with_suffix(".dict")
         dz_path = Path(str(self._basepath) + ".dict.dz")
-        if dict_path.exists():
-            self._dict_data = dict_path.read_bytes()
-        elif dz_path.exists():
-            with gzip.open(dz_path, "rb") as f:
-                self._dict_data = f.read()
-        else:
-            raise StarDictError(f"Missing .dict or .dict.dz file near {self._basepath}")
+        try:
+            self._dict_data = DictData(dict_path, dz_path)
+        except FileNotFoundError:
+            raise StarDictError(f"Missing .dict or .dict.dz file near {self._basepath}") from None
 
     def lookup(self, word: str, exact: bool = True) -> list[DictionaryEntry]:
         if not self._loaded:
@@ -176,7 +174,7 @@ class StarDictDictionary(Dictionary):
     def _entry_for(self, word: str) -> DictionaryEntry:
         offset, size = self._index[word]
         assert self._dict_data is not None
-        raw = self._dict_data[offset : offset + size]
+        raw = self._dict_data.read(offset, size)
         definition = render_fields(split_fields(raw, self._type_seq))
         return DictionaryEntry(
             headword=word,
@@ -192,6 +190,8 @@ class StarDictDictionary(Dictionary):
             yield self._entry_for(word)
 
     def close(self) -> None:
+        if self._dict_data is not None:
+            self._dict_data.close()
         self._dict_data = None
         self._index.clear()
         self._sorted_words.clear()

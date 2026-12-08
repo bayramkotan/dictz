@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.9] — 2026-12-08
+
+**Very many dictionaries, with IPA and sounds** — his words: "hâlâ sözlükler çok çok çok çok az! … lütfen dictz ve dictz mobile'ın sözlüklerini çok büyütelim, ses dosyaları, IPA … bunları da ekleyelim". Built in his wife Deniz's GitHub account (his Actions minutes ran out).
+
+### Added
+- **Wiktionary dictionaries for the catalog** (`scripts/wiktionary_build.py`, jobs `data-build` / `data-catalog` of `ci.yml` on a `data-*` tag): every Wiktionary edition of kaikki.org (wiktextract) — English, German, French, Spanish, Russian, Turkish, Polish, Dutch, Chinese, Greek, Italian, Portuguese, Japanese, Korean, Kurdish, Thai, Czech, Vietnamese, Malay, Indonesian, Simple English — becomes StarDict dictionaries: the edition's language itself (`en → en`, `tr → tr`, …) and every language it explains (`tr → en`, `en → tr`, `ja → en`, …). An article has the part of speech, the **IPA**, a 🔊 per **pronunciation**, the senses with an example, the forms, a short etymology and links to base forms. Licence CC BY-SA 4.0 / GFDL (Wiktionary contributors), shown in the catalog.
+- **They reach every installed dictz without an update:** `docs/dictz-data/catalog.json` (the built-in source *dictz-data*) includes the catalog the data jobs publish.
+- **Sounds from the web:** a sound link to an `https` address (`sound://https://…`, the Wikimedia Commons pronunciations) is downloaded once into the temporary folder (`dictz-sounds`) and played like a dictionary's own sound — the sound button, Alt+S, the 🔊 links. At most 10 MB, only sound files. Both editions (`remote_sound` in `core/media.py` ↔ `media.rs`).
+
 ### Changed
+- **Big dictionaries no longer sit in memory:** a StarDict `.dict` is read article by article, and a dictzip `.dict.dz` (what `dictzip` and the Wiktionary builds write) decompresses only the chunks of the article (`parsers/dictdata.py` ↔ `dictdata.rs`). Other gzip files are read whole, as before.
+- **Releases from a mirror:** without the PyPI / crates.io secrets, a repository of another owner skips the two publish jobs instead of failing; the binaries and the GitHub release are still made.
 - **The sound button moved to the right-hand icons** (between Rastgele and Favori), as he asked: "ses çalma ikonunu sağdaki ikonlarla beraber yapsan daha iyi olurdu". Both editions.
 - **No sound without a click** ("ben basmadan çalmasın, ne arasam konuşuyor"): auto-play is switched off once on upgrade (settings layout version 3), so sounds play only from the button, Alt+S or a sound link. Tercihler → Ses → "Aramada ilk sesi otomatik çal" can turn it on again. Both editions.
 

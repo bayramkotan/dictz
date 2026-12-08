@@ -166,6 +166,9 @@ impl MediaResolver {
 
     /// Read a media file, or `None` when it cannot be found.
     pub fn read(&self, name: &str) -> Option<Vec<u8>> {
+        if name.starts_with("https://") || name.starts_with("http://") {
+            return remote_sound(name);
+        }
         let rel = safe_relative(name)?;
         let rel_str = rel.to_string_lossy().replace('\\', "/");
         // 1. folders (before zips, except the dictionary folder itself)
@@ -249,6 +252,63 @@ fn read_from_dir(dir: &Path, rel: &Path) -> Option<Vec<u8>> {
             return std::fs::read(entry.path()).ok();
         }
     }
+    None
+}
+
+/// The biggest sound file [`remote_sound`] downloads.
+#[cfg(feature = "center")]
+const REMOTE_MAX: u64 = 10 << 20;
+
+/// A sound a dictionary links to on the web (`sound://https://…`, as the
+/// Wiktionary dictionaries of the dictz catalog do: the pronunciations of
+/// Wikimedia Commons). Only `https` and sound files; downloaded once into
+/// the temporary folder (`dictz-sounds`), then played from there.
+pub fn remote_sound(url: &str) -> Option<Vec<u8>> {
+    let url = url.trim();
+    if !url.starts_with("https://") || media_kind(url) != MediaKind::Audio {
+        return None;
+    }
+    let ext = Path::new(url)
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    // FNV-1a: a stable file name for the address
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in url.bytes() {
+        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
+    }
+    let dir = std::env::temp_dir().join("dictz-sounds");
+    let file = dir.join(format!("{h:016x}.{ext}"));
+    if let Ok(b) = std::fs::read(&file) {
+        if !b.is_empty() {
+            return Some(b);
+        }
+    }
+    let bytes = download(url)?;
+    if std::fs::create_dir_all(&dir).is_ok() {
+        let _ = std::fs::write(&file, &bytes);
+    }
+    Some(bytes)
+}
+
+#[cfg(feature = "center")]
+fn download(url: &str) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(20))
+        .user_agent(&crate::center::net::user_agent())
+        .build();
+    let r = agent.get(url).call().ok()?;
+    let mut out = Vec::new();
+    r.into_reader()
+        .take(REMOTE_MAX + 1)
+        .read_to_end(&mut out)
+        .ok()?;
+    (!out.is_empty() && out.len() as u64 <= REMOTE_MAX).then_some(out)
+}
+
+#[cfg(not(feature = "center"))]
+fn download(_url: &str) -> Option<Vec<u8>> {
     None
 }
 

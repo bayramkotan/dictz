@@ -167,7 +167,8 @@ def test_ci_workflow_runs_once_per_release() -> None:
     data = _load_yaml(CI_YML)
     # PyYAML parses the bare key `on` as boolean True
     triggers = data.get("on", data.get(True))
-    assert triggers["push"] == {"tags": ["v*"]}, (
+    # v* = a release; data-* = only the dictz-data jobs (0.2.9)
+    assert triggers["push"] == {"tags": ["v*", "data-*"]}, (
         f"push trigger must be tags-only, got {triggers['push']}"
     )
     assert "pull_request" in triggers
@@ -375,3 +376,17 @@ def test_interface_languages_are_packaged() -> None:
     spec = (ROOT / "packaging" / "pyinstaller" / "dictz.spec").read_text(encoding="utf-8")
     assert 'collect_data_files("dictz", includes=["resources/**/*"])' in spec
     assert "recursive-include dictz/resources *" in (ROOT / "MANIFEST.in").read_text(encoding="utf-8")
+
+
+def test_data_tag_runs_only_the_data_jobs() -> None:
+    """A data-* tag builds the Wiktionary dictionaries and nothing else."""
+    jobs = _load_yaml(CI_YML)["jobs"]
+    assert "refs/tags/data-" in jobs["lint"]["if"]
+    for name in ("data-build", "data-catalog"):
+        assert "refs/tags/data-" in jobs[name]["if"]
+    for name, job in jobs.items():
+        if name.startswith("data-") or name == "lint":
+            continue
+        needs = job.get("needs") or []
+        needs = [needs] if isinstance(needs, str) else needs
+        assert needs or "refs/tags/v" in str(job.get("if", "")), f"{name} would run for a data-* tag"

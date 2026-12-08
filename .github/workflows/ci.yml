@@ -18,6 +18,9 @@ name: CI
 #   PYPI_API_TOKEN        PyPI API token (pypi-...)
 #   CARGO_REGISTRY_TOKEN  crates.io API token
 # A tag release fails within seconds with a clear message if either is missing.
+# In a mirror of the repository (another owner, e.g. the family accounts the
+# releases are built in since 0.2.9) missing secrets only skip the two
+# publish jobs: the binaries and the GitHub release are still made.
 
 # The Actions list shows each run under the tagged commit's TITLE (its first
 # line only), so the list reads version by version: "v0.0.9: <short title>".
@@ -29,7 +32,10 @@ name: CI
 
 on:
   push:
-    tags: ['v*']
+    # data-* (0.2.9): only the dictz-data jobs at the end — the Wiktionary
+    # dictionaries of the catalog. Put on the release commit, so the run title
+    # is that version's title too.
+    tags: ['v*', 'data-*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -57,13 +63,25 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.secrets.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - name: Check secrets
+        id: secrets
         env:
           PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
+          if [ -n "$PYPI_API_TOKEN" ] && [ -n "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "publish=false" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REPOSITORY_OWNER" != "bayramkotan" ]; then
+            echo "::warning::A mirror without PyPI / crates.io secrets: binaries and the GitHub release only."
+            exit 0
+          fi
           missing=0
           if [ -z "$PYPI_API_TOKEN" ]; then
             echo "::error::PYPI_API_TOKEN secret is not set. Create a token at https://pypi.org/manage/account/token/ and add it under Settings -> Secrets and variables -> Actions."
@@ -104,6 +122,7 @@ jobs:
   # ===================================================================
   lint:
     name: Lint (ruff)
+    if: ${{ !startsWith(github.ref, 'refs/tags/data-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -256,7 +275,7 @@ jobs:
   # ===================================================================
   publish-pypi:
     name: Publish to PyPI
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && needs.preflight.outputs.publish == 'true'
     needs: [preflight, test, install-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -287,7 +306,7 @@ jobs:
   # ===================================================================
   publish-crates:
     name: Publish to crates.io
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && needs.preflight.outputs.publish == 'true'
     needs: [preflight, rust]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -485,8 +504,10 @@ jobs:
   # ===================================================================
   github-release:
     name: Publish GitHub Release
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.publish-pypi.result == 'success' }}
-    needs: [publish-pypi, publish-crates, build-binaries, build-rust-binaries]
+    if: >-
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.preflight.result == 'success'
+      && (needs.publish-pypi.result == 'success' || needs.preflight.outputs.publish == 'false') }}
+    needs: [preflight, publish-pypi, publish-crates, build-binaries, build-rust-binaries]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -525,3 +546,100 @@ jobs:
             Both editions share the dictionary list, history and favorites (same data folder).
 
             See [CHANGELOG.md](https://github.com/bayramkotan/dictz/blob/main/CHANGELOG.md).
+
+  # ===================================================================
+  # 9) dictz-data — data-* tags only (0.2.9). Every Wiktionary edition of
+  #    kaikki.org (wiktextract) becomes StarDict dictionaries with IPA and
+  #    sounds (scripts/wiktionary_build.py): one prerelease per edition
+  #    (<tag>-<edition>) holds the zips; the release "dictz-data" holds
+  #    catalog.json, which docs/dictz-data/catalog.json includes — so every
+  #    installed dictz (desktop and phone) sees them at its next catalog
+  #    refresh, without an update.
+  # ===================================================================
+  data-build:
+    name: Wiktionary · ${{ matrix.edition }}
+    if: startsWith(github.ref, 'refs/tags/data-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        edition: [en, de, fr, es, ru, tr, pl, nl, zh, el, it, pt, ja, ko, ku, th, cs, vi, ms, id, simple]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install orjson
+      - name: Work folder on the big disk
+        run: |
+          sudo mkdir -p /mnt/work && sudo chown "$USER" /mnt/work
+          df -h / /mnt
+      - name: Download the edition from kaikki.org
+        run: |
+          e="${{ matrix.edition }}"
+          if [ "$e" = en ]; then
+            url=https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz
+          else
+            url="https://kaikki.org/dictionary/downloads/$e/$e-extract.jsonl.gz"
+          fi
+          curl -fL --retry 5 --retry-delay 30 -A "dictz-data builder (+https://github.com/bayramkotan/dictz)" \
+            -o /mnt/work/in.jsonl.gz "$url"
+          ls -lh /mnt/work/in.jsonl.gz
+      - name: Build the dictionaries
+        run: |
+          e="${{ matrix.edition }}"
+          tag="${GITHUB_REF_NAME}-$e"
+          min=300; [ "$e" = en ] && min=1000
+          python scripts/wiktionary_build.py --edition "$e" --input /mnt/work/in.jsonl.gz \
+            --out /mnt/work/out --min-words "$min" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag/"
+          rm -f /mnt/work/in.jsonl.gz
+          ls /mnt/work/out/*.zip | wc -l
+      - name: Upload to the release ${{ github.ref_name }}-${{ matrix.edition }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          e="${{ matrix.edition }}"
+          tag="${GITHUB_REF_NAME}-$e"
+          ls /mnt/work/out/*.zip >/dev/null 2>&1 || { echo "no dictionaries"; exit 0; }
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Wiktionary dictionaries: $e ($GITHUB_REF_NAME)" \
+              --notes "StarDict dictionaries with IPA and sounds from the $e Wiktionary (kaikki.org / wiktextract). Licence: CC BY-SA 4.0 / GFDL, Wiktionary contributors. Installed from the dictz catalog (Sözlükler → Katalog)."
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" /mnt/work/out/*.zip --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalog-${{ matrix.edition }}
+          path: /mnt/work/out/catalog-${{ matrix.edition }}.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  data-catalog:
+    name: Wiktionary · catalog.json
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/data-') }}
+    needs: data-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: catalog-*
+          path: parts
+          merge-multiple: true
+      - name: Merge
+        run: python scripts/wiktionary_build.py merge catalog.json parts/catalog-*.json
+      - name: Upload to the release dictz-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view dictz-data -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create dictz-data -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "dictz-data: the catalog of the Wiktionary dictionaries" \
+              --notes "catalog.json, read by every dictz through docs/dictz-data/catalog.json (include)."
+          gh release upload dictz-data -R "$GITHUB_REPOSITORY" catalog.json --clobber

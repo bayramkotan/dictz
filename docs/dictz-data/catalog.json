@@ -1,11 +1,13 @@
 {
  "catalog": {
   "base_url": "https://raw.githubusercontent.com/bayramkotan/dictz-data/main/",
-  "include": [],
+  "include": [
+   "https://github.com/denizcelikkotan/dictz/releases/download/dictz-data/catalog.json"
+  ],
   "license": "",
   "name": "dictz-data",
   "schema": 1,
-  "updated": "2026-11-22T00:00:00Z"
+  "updated": "2026-12-08T00:00:00Z"
  },
  "dictionaries": []
 }
