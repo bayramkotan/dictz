@@ -10,18 +10,16 @@ This folder is the starting point of that repository; it lives in
 
 ## The Wiktionary dictionaries (0.2.9)
 
-Most of the catalog is built by the `data-build` jobs of `ci.yml` (tag
-`data-vX.Y.Z` on a release commit): every Wiktionary edition of kaikki.org
-(wiktextract) becomes StarDict dictionaries with **IPA and sounds** —
-`en → en`, `tr → en`, `en → tr`, `de → de`, … about a thousand of them —
-by `scripts/wiktionary_build.py`. The zips are in the prereleases
-`data-vX.Y.Z-<edition>`, their list in the release `dictz-data`
-(`catalog.json`), which `catalog.json` here **includes**. Sounds are links
-to Wikimedia Commons (`sound://https://…`): dictz downloads one when it is
-played. Licence: CC BY-SA 4.0 / GFDL, Wiktionary contributors.
-
-The included address names the GitHub account the data jobs ran in; when
-they run somewhere else, change `include` in `catalog.json`.
+Most of the catalog is built in **github.com/kotan-tech/dictz-data** (a `v*`
+tag there): every Wiktionary edition of kaikki.org (wiktextract) becomes
+StarDict dictionaries with **IPA and sounds** — `en → en`, `tr → en`,
+`en → tr`, `de → de`, … — by `scripts/wiktionary_build.py` of this
+repository. The zips are in its prereleases `<tag>-<edition>`, their list in
+its release `catalog` (`catalog.json`), which `catalog.json` here
+**includes**. Sounds are links to Wikimedia Commons (`sound://https://…`):
+dictz downloads one when it is played. Licence: CC BY-SA 4.0 / GFDL,
+Wiktionary contributors. (The `data-*` jobs of `ci.yml` do the same in this
+repository; kotan-tech/dictz-data is the one used.)
 
 ## Layout
 

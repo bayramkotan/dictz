@@ -67,24 +67,36 @@ def sound_url(snd: dict) -> str:
     """The address dictz plays: mp3 first (every phone plays it), else ogg."""
     for k in ("mp3_url", "ogg_url"):
         u = snd.get(k) or ""
-        if u.startswith("https://"):
+        if isinstance(u, str) and u.startswith("https://"):
             return u
     return ""
 
 
+def _strs(v) -> list[str]:
+    """A list of strings out of whatever the field holds (editions differ)."""
+    if isinstance(v, str):
+        return [v]
+    return [x for x in (v or []) if isinstance(x, str)]
+
+
 def article(e: dict) -> str:
-    """One wiktextract entry (a word as one part of speech) as HTML."""
+    """One wiktextract entry (a word as one part of speech) as HTML.
+
+    Semantic classes (``dz-pos``, ``dz-ipa``, ``dz-snd``, ``dz-ex``, ``dz-tr``,
+    ``dz-tag``, ``dz-forms``, ``dz-ety``) that dictz-mobile styles with the
+    theme's colours; plain ``<i>`` / ``<small>`` keep it readable anywhere else.
+    """
     pos = e.get("pos_title") or e.get("pos") or ""
-    head = [f'<span class="pos" style="color:#8a6d3b;font-style:italic">{esc(pos)}</span>'] if pos else []
+    head = [f'<i class="dz-pos">{esc(str(pos))}</i>'] if pos else []
     ipas, seen = [], set()
-    sounds = e.get("sounds") or []
+    sounds = [s for s in (e.get("sounds") or []) if isinstance(s, dict)]
     for s in sounds:
-        ipa = (s.get("ipa") or "").strip()
+        ipa = (s.get("ipa") or "").strip() if isinstance(s.get("ipa"), str) else ""
         if ipa and ipa not in seen and len(ipas) < MAX_IPA:
             seen.add(ipa)
-            tags = ", ".join(t for t in (s.get("tags") or s.get("raw_tags") or [])[:2])
-            label = f'<span style="color:gray;font-size:smaller">{esc(tags)}</span> ' if tags else ""
-            ipas.append(f'{label}<span class="ipa">{esc(ipa)}</span>')
+            tags = ", ".join(_strs(s.get("tags") or s.get("raw_tags"))[:2])
+            label = f'<small class="dz-tag">{esc(tags)}</small> ' if tags else ""
+            ipas.append(f'{label}<span class="dz-ipa">{esc(ipa)}</span>')
     head += ipas
     urls = []
     for s in sounds:
@@ -92,47 +104,54 @@ def article(e: dict) -> str:
         if u and u not in urls and len(urls) < MAX_SOUNDS:
             urls.append(u)
     for u in urls:
-        head.append(f'<a href="sound://{html.escape(u, quote=True)}">🔊</a>')
-    out = [f"<div>{' '.join(head)}</div>"] if head else []
+        head.append(f'<a class="dz-snd" href="sound://{html.escape(u, quote=True)}">🔊</a>')
+    out = [f'<div class="dz-head">{" ".join(head)}</div>'] if head else []
     items = []
     for sense in (e.get("senses") or [])[:MAX_SENSES]:
-        glosses = sense.get("glosses") or sense.get("raw_glosses") or []
+        if not isinstance(sense, dict):
+            continue
+        glosses = _strs(sense.get("glosses") or sense.get("raw_glosses"))
         if not glosses:
             continue
-        g = esc("; ".join(glosses[-1:]) if len(glosses) > 1 else glosses[0])
+        g = esc(glosses[-1])
         for f in sense.get("form_of") or sense.get("alt_of") or []:
-            w = (f.get("word") or "").strip()
+            w = (f.get("word") or "").strip() if isinstance(f, dict) else ""
             if w:
                 link = f'<a href="bword://{html.escape(w, quote=True)}">{esc(w)}</a>'
                 g = g.replace(esc(w), link, 1) if esc(w) in g else f"{g} → {link}"
-        tags = [t for t in (sense.get("tags") or [])[:3] if t not in ("form-of", "alt-of")]
+        tags = [t for t in _strs(sense.get("tags"))[:3] if t not in ("form-of", "alt-of")]
         if tags:
-            g = f'<span style="color:gray;font-size:smaller">({esc(", ".join(tags))})</span> {g}'
+            g = f'<small class="dz-tag">{esc(", ".join(tags))}</small> {g}'
         for ex in (sense.get("examples") or [])[:1]:
-            t = (ex.get("text") or "").strip()
+            t = (ex.get("text") or "").strip() if isinstance(ex, dict) else ""
             if t:
                 t = t if len(t) <= MAX_EXAMPLE else t[:MAX_EXAMPLE].rsplit(" ", 1)[0] + "…"
-                tr = (ex.get("english") or ex.get("translation") or "").strip()
-                g += f'<br><span style="color:#5a7a5a">{esc(t)}</span>'
+                tr = ex.get("english") or ex.get("translation") or ""
+                tr = tr.strip() if isinstance(tr, str) else ""
+                g += f'<div class="dz-ex"><i>{esc(t)}</i>'
                 if tr:
-                    g += f' <span style="color:gray">— {esc(tr[:MAX_EXAMPLE])}</span>'
+                    g += f' <span class="dz-tr">— {esc(tr[:MAX_EXAMPLE])}</span>'
+                g += "</div>"
         items.append(f"<li>{g}</li>")
     if not items:
         return ""
-    out.append(f"<ol>{''.join(items)}</ol>")
+    out.append(f'<ol class="dz-senses">{"".join(items)}</ol>')
     forms = []
     for f in e.get("forms") or []:
-        w, tags = (f.get("form") or "").strip(), f.get("tags") or []
+        if not isinstance(f, dict):
+            continue
+        w, tags = (f.get("form") or "").strip(), _strs(f.get("tags"))
         if w and w != e.get("word") and not {"table-tags", "inflection-template", "romanization"} & set(tags):
-            forms.append(f'{esc(w)} <span style="color:gray;font-size:smaller">{esc(" ".join(tags[:2]))}</span>')
+            forms.append(f'<b>{esc(w)}</b> <i>{esc(" ".join(tags[:2]))}</i>')
         if len(forms) >= 8:
             break
     if forms:
-        out.append(f"<div>{', '.join(forms)}</div>")
-    ety = (e.get("etymology_text") or "").strip()
+        out.append(f'<div class="dz-forms"><small>{", ".join(forms)}</small></div>')
+    ety = e.get("etymology_text") or ""
+    ety = ety.strip() if isinstance(ety, str) else ""
     if ety:
         ety = ety if len(ety) <= MAX_ETYMOLOGY else ety[:MAX_ETYMOLOGY].rsplit(" ", 1)[0] + "…"
-        out.append(f'<div style="color:gray;font-size:smaller">{esc(ety)}</div>')
+        out.append(f'<div class="dz-ety"><small>{esc(ety)}</small></div>')
     return "".join(out)
 
 
@@ -243,10 +262,15 @@ def main(argv: list[str] | None = None) -> int:
                 e = loads(line)
             except ValueError:
                 continue
-            code, word = (e.get("lang_code") or "").lower(), (e.get("word") or "").strip()
+            if not isinstance(e, dict):
+                continue
+            code, word = str(e.get("lang_code") or "").lower(), str(e.get("word") or "").strip()
             if not code or not word or code in SKIP_CODES or "-" in code or len(code) > 3:
                 continue
-            body = article(e)
+            try:
+                body = article(e)
+            except Exception:  # noqa: BLE001 — one odd entry must not stop a build of hours
+                continue
             if not body:
                 continue
             sp.names.setdefault(code, e.get("lang") or "")
