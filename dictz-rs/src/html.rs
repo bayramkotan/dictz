@@ -577,6 +577,37 @@ pub fn parse(html: &str) -> Vec<Line> {
             if let Some(c) = attr("color").and_then(|c| parse_color(&c)) {
                 st.color = Some(c);
             }
+            // the parts of the dictz-data dictionaries and DSL's (0.3.0), like
+            // dictz-mobile and the Python edition's CSS
+            if let Some(cls) = attr("class") {
+                for c in cls.split_whitespace() {
+                    match c {
+                        "dz-pos" | "p" if c == "dz-pos" || name == "i" => {
+                            st.italic = true;
+                            st.color = Some([0xB4, 0x6A, 0x08]);
+                        }
+                        "dz-ipa" | "dsl_t" => st.color = Some([0x0B, 0x84, 0x93]),
+                        "dz-num" | "dz-lab" => {
+                            st.bold = true;
+                            st.color = Some([0x7C, 0x4D, 0xDB]);
+                        }
+                        "dz-ex" => {
+                            st.color = Some([0x2E, 0x7D, 0x46]);
+                            indent += 1.0;
+                        }
+                        "ex" => st.color = Some([0x2E, 0x7D, 0x46]),
+                        "dz-tag" | "dz-tr" | "dz-forms" | "dz-ety" | "dz-pron" | "sec" => {
+                            st.color = Some([0x80, 0x80, 0x80])
+                        }
+                        "dz-src" => {
+                            st.bold = true;
+                            st.scale *= 0.85;
+                            st.color = Some([0x3B, 0x6C, 0xF6]);
+                        }
+                        _ => {}
+                    }
+                }
+            }
             if let Some(style) = attr("style") {
                 if let Some(c) = style_prop(&style, "color").and_then(|c| parse_color(&c)) {
                     st.color = Some(c);
@@ -626,6 +657,13 @@ pub fn parse(html: &str) -> Vec<Line> {
                 if let Some(h) = st.link.as_deref() {
                     if h.starts_with("sound://") {
                         b.push_item(Inline::Audio(h.trim_start_matches("sound://").to_string()));
+                        // a dictz-data pronunciation: the speaker is enough (no 🔊 text)
+                        if attr("class")
+                            .is_some_and(|c| c.split_whitespace().any(|x| x == "dz-snd"))
+                        {
+                            skip_depth = Some(name);
+                            continue;
+                        }
                     }
                 }
             }
@@ -871,6 +909,28 @@ mod tests {
     fn unclosed_paragraphs_and_skip() {
         let l = parse("<style>b{}</style><p>a<p>b</p><script>x</script>");
         assert_eq!(l.iter().map(Line::text).collect::<Vec<_>>(), vec!["a", "b"]);
+    }
+
+    #[test]
+    fn dictz_data_classes() {
+        let lines = parse(
+            r#"<div class="dz-src">Wiktionary</div><div class="dz-head"><i class="dz-pos">noun</i> <span class="dz-ipa">/haʊs/</span> <a class="dz-snd" href="sound://https://x/a.mp3">🔊</a></div><ol><li>A home.<div class="dz-ex"><i>a big house</i></div></li></ol>"#,
+        );
+        let all: Vec<&Inline> = lines.iter().flat_map(|l| l.items.iter()).collect();
+        let find = |t: &str| {
+            all.iter().find_map(|i| match i {
+                Inline::Text(s, st) if s.contains(t) => Some(st.clone()),
+                _ => None,
+            })
+        };
+        assert!(find("Wiktionary").unwrap().bold);
+        assert_eq!(find("noun").unwrap().color, Some([0xB4, 0x6A, 0x08]));
+        assert_eq!(find("/haʊs/").unwrap().color, Some([0x0B, 0x84, 0x93]));
+        assert_eq!(find("a big house").unwrap().color, Some([0x2E, 0x7D, 0x46]));
+        assert!(find("🔊").is_none());
+        assert!(all
+            .iter()
+            .any(|i| matches!(i, Inline::Audio(a) if a == "https://x/a.mp3")));
     }
 
     #[test]

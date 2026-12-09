@@ -358,8 +358,10 @@ def merge(parts: list[Path], out: Path) -> int:
     rows = []
     for p in parts:
         rows += json.loads(p.read_text(encoding="utf-8"))
-    rows.sort(key=lambda r: (r["source_lang"] != r["target_lang"][0], -r["headwords"]))
-    cat = {"catalog": {"schema": 1, "name": "dictz-data: Wiktionary",
+    # the merged "dictz …" dictionaries first, then monolingual, biggest first
+    rows.sort(key=lambda r: (not r["id"].startswith("dictz-"), r["source_lang"] != r["target_lang"][0],
+                             -r["headwords"]))
+    cat = {"catalog": {"schema": 1, "name": "dictz-data",
                        "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                        "license": LICENSE, "include": []},
            "dictionaries": rows}

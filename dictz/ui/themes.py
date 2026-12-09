@@ -174,6 +174,13 @@ def definition_css(prefs: Preferences) -> str:
     else:
         head_fg, link = _mix(accent, "#000000", 0.35), accent
     width = f"max-width: {maxw}px;" if maxw else ""
+    # the parts of the dictz-data dictionaries and DSL's (0.3.0): the same
+    # hues as dictz-mobile, lighter on a dark page
+    def hue(c: str) -> str:
+        return _mix(c, "#ffffff", 0.3) if dark else c
+
+    pos, teal, violet, green = hue("#b46a08"), hue("#0b8493"), hue("#7c4ddb"), hue("#2e7d46")
+    teal_bg, green_bar = _mix(bg, teal, 0.14), _mix(bg, green, 0.45)
     return f"""
 html {{ background: {bg}; }}
 body {{ background: {bg}; color: {fg}; font-family: {family}"Segoe UI", "Inter", "Noto Sans", sans-serif;
@@ -220,6 +227,18 @@ details.dict[open] > summary .chev {{ transform: none; }}
 .definition img {{ max-width: 100%; {f"max-height: {img_h}px;" if img_h > 0 else ""} vertical-align: middle; }}
 .definition p {{ margin: .25em 0; }}
 .definition ul, .definition ol {{ margin: .2em 0; padding-left: 1.4em; }}
+.dz-src {{ display: block; font-size: .78em; font-weight: 700; letter-spacing: .2px; color: {link};
+        border-bottom: 1px solid {border}; margin: .7em 0 .3em 0; padding-bottom: 1px; }}
+.dz-src:first-child {{ margin-top: .1em; }}
+.dz-pos, i.p {{ color: {pos}; font-style: italic; font-weight: 600; }}
+.dz-ipa, .dsl_t {{ color: {teal}; background: {teal_bg}; border-radius: 6px; padding: 0 5px; }}
+.dz-num, .dz-lab {{ color: {violet}; font-weight: 700; }}
+.dz-ex {{ color: {green}; border-left: 3px solid {green_bar}; padding-left: 8px; margin: 3px 0 5px 0; }}
+span.ex {{ color: {green}; }}
+.dz-tag, .dz-tr, .dz-forms, .dz-ety, .dz-pron {{ color: {muted}; }}
+.dz-tag {{ font-size: .8em; }}
+.dz-head {{ margin-bottom: 2px; }}
+a.dz-snd {{ text-decoration: none; }}
 a.dz-audio {{ display: inline-block; padding: 0 2px; margin: 0 1px; border-radius: 3px;
         vertical-align: -0.25em; line-height: 1; text-decoration: none; }}
 a.dz-audio:hover {{ background: {card}; }}

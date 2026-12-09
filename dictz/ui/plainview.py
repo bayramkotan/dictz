@@ -159,4 +159,14 @@ h1, h2, h3 {{ color: {head_fg}; }}
 .headword {{ color: {head_fg}; font-weight: bold; font-size: {round(size * 1.15)}px; }}
 pre {{ font-family: {family}"Segoe UI", "Noto Sans", sans-serif; white-space: pre-wrap; }}
 p {{ margin-top: 2px; margin-bottom: 2px; }}
+.dz-src {{ color: {link}; font-weight: bold; }}
+.dz-pos {{ color: #b46a08; font-style: italic; }}
+.dz-ipa {{ color: #0b8493; }}
+.dz-num {{ color: #7c4ddb; font-weight: bold; }}
+.dz-lab {{ color: #7c4ddb; font-weight: bold; }}
+.dz-ex {{ color: #2e7d46; }}
+.dz-tag {{ color: {muted}; }}
+.dz-tr {{ color: {muted}; }}
+.dz-forms {{ color: {muted}; }}
+.dz-ety {{ color: {muted}; }}
 """

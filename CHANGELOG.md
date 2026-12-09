@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-09
+
+His words: "Peki çok daha büyük sözlükler bulamaz mıyız? … ekle o zaman. Bunun dışında bütün problemleri hallet ve dictz ile dictz-mobile'ın yeni versiyonlarını çıkar".
+
+### Added
+- **More and bigger dictionaries in the catalog** (built in **kotan-tech/dictz-data**, included by the built-in source *dictz-data*): next to the Wiktionary dictionaries, **Open English WordNet**, **GCIDE** (Webster 1913 and later), **JMdict** (Japanese–English), **CC-CEDICT** (Chinese–English, with pinyin) and **OpenThesaurus** (German synonyms), and the merged **dictz English** (Wiktionary + WordNet), **dictz Japanese–English** (JMdict + Wiktionary) and **dictz Chinese–English** (CC-CEDICT + Wiktionary) — every source in its own block. GCIDE (GPL) and OpenThesaurus (LGPL) stay separate: their licences do not combine with CC BY-SA.
+- **The articles of these dictionaries in colour, in both editions:** parts of speech amber, IPA teal (a soft pill in the Python edition), sense numbers violet, examples green with a side bar, tags / forms / etymology muted, a header per source of a merged dictionary; DSL's `[p]`, `[ex]`, `[t]` too. Python: rules in the article CSS (`themes.py`, `plainview.py`); Rust: the classes in `html.rs` (the theme's dark adjustment applies). A pronunciation link shows only the speaker in the Rust edition.
+
+### Changed
+- `scripts/wiktionary_build.py` writes semantic classes (`dz-*`) instead of inline colours and skips an odd entry instead of stopping; `catalog.json` lists the merged dictionaries first.
+- `docs/dictz-data/catalog.json` includes `https://github.com/kotan-tech/dictz-data/releases/download/catalog/catalog.json` (was a family account's).
+- Released from his account and from **kotan-tech/dictz** (public: both build; only his account publishes to PyPI / crates.io).
+
 ## [0.2.9] — 2026-12-08
 
 **Very many dictionaries, with IPA and sounds** — his words: "hâlâ sözlükler çok çok çok çok az! … lütfen dictz ve dictz mobile'ın sözlüklerini çok büyütelim, ses dosyaları, IPA … bunları da ekleyelim". Built in his wife Deniz's GitHub account (his Actions minutes ran out).
