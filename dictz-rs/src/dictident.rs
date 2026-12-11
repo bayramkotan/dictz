@@ -232,6 +232,89 @@ pub fn language_pair(source: &str, target: &str, name: &str) -> Option<(String, 
     languages_from_name(name)
 }
 
+/// What kind of dictionary (0.3.3, Dictionary Center A); a hand-set kind wins.
+pub const KINDS: [&str; 5] = [
+    "bilingual",
+    "monolingual",
+    "thesaurus",
+    "encyclopedia",
+    "unknown",
+];
+const THESAURUS: [&str; 7] = [
+    "thesaurus",
+    "synonym",
+    "eş anlam",
+    "eşanlam",
+    "sinonim",
+    "синоним",
+    "wordnet",
+];
+const ENCYCLOPEDIA: [&str; 6] = [
+    "encyclop",
+    "ansiklop",
+    "enzyklop",
+    "wikipedia",
+    "britannica",
+    "энциклоп",
+];
+
+/// The dictionary's pair: the languages set by hand (both), else
+/// [`language_pair`]. Same as `dictident.py`.
+pub fn dict_langs(
+    source: &str,
+    target: &str,
+    name: &str,
+    fixed_from: &str,
+    fixed_to: &str,
+) -> Option<(String, String)> {
+    if !fixed_from.trim().is_empty() && !fixed_to.trim().is_empty() {
+        let code = |s: &str| match language_code(s) {
+            "" => upper3(s),
+            c => c.to_string(),
+        };
+        return Some((code(fixed_from), code(fixed_to)));
+    }
+    language_pair(source, target, name)
+}
+
+/// One of [`KINDS`]: the hand-set one, else from the name (thesaurus,
+/// encyclopedia) and the pair (same language = monolingual).
+pub fn dict_kind(name: &str, pair: Option<&(String, String)>, fixed: &str) -> &'static str {
+    if let Some(k) = KINDS.iter().find(|k| **k == fixed) {
+        return k;
+    }
+    let f = fold(name);
+    if THESAURUS.iter().any(|w| f.contains(w)) {
+        return "thesaurus";
+    }
+    if ENCYCLOPEDIA.iter().any(|w| f.contains(w)) {
+        return "encyclopedia";
+    }
+    match pair {
+        None => "unknown",
+        Some((a, b)) if a == b => "monolingual",
+        Some(_) => "bilingual",
+    }
+}
+
+/// Does a dictionary of `pair` pass the From / To filter ("" = any; `both`
+/// lets the reverse direction in too)?
+pub fn pair_matches(
+    pair: Option<&(String, String)>,
+    want_from: &str,
+    want_to: &str,
+    both: bool,
+) -> bool {
+    if want_from.is_empty() && want_to.is_empty() {
+        return true;
+    }
+    let Some((a, b)) = pair else { return false };
+    let ok = |x: &str, y: &str| {
+        (want_from.is_empty() || x == want_from) && (want_to.is_empty() || y == want_to)
+    };
+    ok(a, b) || (both && ok(b, a))
+}
+
 /// One or two letters for the generated badge.
 pub fn monogram(name: &str) -> String {
     let words: Vec<String> = tokens(name).into_iter().map(|t| t.1).collect();

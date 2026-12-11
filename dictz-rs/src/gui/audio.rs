@@ -203,10 +203,25 @@ fn play_inline(req: &Request, gen: u64) -> Result<(), String> {
     use rodio::cpal::traits::HostTrait;
     use rodio::{DeviceTrait, Source};
     use std::time::Duration;
-    let source =
-        rodio::Decoder::new(std::io::Cursor::new(req.bytes.clone())).map_err(|e| e.to_string())?;
-    let (channels, rate) = (source.channels(), source.sample_rate());
-    let samples: Vec<f32> = source.convert_samples::<f32>().collect();
+    // rodio for wav / mp3 / ogg / flac; symphonia for m4a / mp4 / aac (0.3.3)
+    let (channels, rate, samples) =
+        match rodio::Decoder::new(std::io::Cursor::new(req.bytes.clone())) {
+            Ok(source) => {
+                let (c, r) = (source.channels(), source.sample_rate());
+                (c, r, source.convert_samples::<f32>().collect::<Vec<f32>>())
+            }
+            Err(e) => {
+                let ext = req
+                    .name
+                    .rsplit('.')
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                let pcm =
+                    crate::audiodecode::decode(&req.bytes, &ext).ok_or_else(|| e.to_string())?;
+                (pcm.channels, pcm.rate, pcm.samples)
+            }
+        };
     // the device's own rate (what OutputStream::try_default opens), so rodio
     // does not convert again with its linear interpolation
     let device = rodio::cpal::default_host().default_output_device();

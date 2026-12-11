@@ -967,7 +967,8 @@ class DictionaryCenter(QDialog):
                 # the same pair as the article header: the file's own languages,
                 # else the one in the name (EN → TR); empty for most StarDict
                 # files before 0.2.5
-                pair = dictident.language_pair(m.source_language, m.target_language, name)
+                pair = qm.langs(name) if hasattr(qm, "langs") else dictident.language_pair(
+                    m.source_language, m.target_language, name)
                 langs_text = f"{pair[0]} → {pair[1]}" if pair else ""
                 label = name
             else:

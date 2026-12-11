@@ -4,7 +4,7 @@ _dictz() {
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[1]}"
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=( $(compgen -W "add catalog completion config dicts disable doctor downloads dump enable f fav favorites fuzzy gui help history info install l licenses lookup ls move paths popup random reindex remove rm s scan selftest setup shell shortcut show sources suggest uninstall update upgrade version watch --version --help" -- "$cur") )
+        COMPREPLY=( $(compgen -W "add catalog completion config dicts disable doctor downloads dump enable f fav favorites fuzzy gui help history info install l langs licenses lookup ls move pairs paths popup random reindex remove rm s scan selftest setup shell shortcut show sources suggest uninstall update upgrade version watch --version --help" -- "$cur") )
         return
     fi
     case "$prev" in

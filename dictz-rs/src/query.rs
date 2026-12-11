@@ -213,6 +213,8 @@ pub struct QueryManager {
     /// Dictionaries of the list that could not be opened: name → reason.
     /// They stay in the list (and in the dictionary manager), never dropped.
     pub failed: std::collections::HashMap<String, String>,
+    /// The From / To filter (0.3.3): (from, to, both directions); "" = any.
+    pub pair_filter: (String, String, bool),
 }
 
 /// Suggestions are filled up with fuzzy matches when fewer prefix hits exist.
@@ -226,6 +228,7 @@ impl QueryManager {
             index,
             headword_cache: None,
             failed: Default::default(),
+            pair_filter: (String::new(), String::new(), false),
         }
     }
 
@@ -642,6 +645,92 @@ impl QueryManager {
         }
     }
 
+    /// Dictionary `name`'s pair: set by hand, else its file's languages,
+    /// else the one in its name (`EN` → `TR`).
+    pub fn langs(&self, name: &str) -> Option<(String, String)> {
+        let row = self.index.as_ref().and_then(|i| i.langs_of(name));
+        let (src, dst) = match self.dictionary(name) {
+            Some(d) => (
+                d.metadata().source_language.clone(),
+                d.metadata().target_language.clone(),
+            ),
+            None => row
+                .as_ref()
+                .map(|r| (r[0].clone(), r[1].clone()))
+                .unwrap_or_default(),
+        };
+        let (ff, ft) = row
+            .as_ref()
+            .map(|r| (r[2].clone(), r[3].clone()))
+            .unwrap_or_default();
+        crate::dictident::dict_langs(&src, &dst, name, &ff, &ft)
+    }
+
+    /// One of `dictident::KINDS`.
+    pub fn kind(&self, name: &str) -> &'static str {
+        let fixed = self
+            .index
+            .as_ref()
+            .and_then(|i| i.langs_of(name))
+            .map(|r| r[4].clone())
+            .unwrap_or_default();
+        crate::dictident::dict_kind(name, self.langs(name).as_ref(), &fixed)
+    }
+
+    /// What was set by hand: (from, to, kind), "" each when not.
+    pub fn langs_fixed(&self, name: &str) -> (String, String, String) {
+        self.index
+            .as_ref()
+            .and_then(|i| i.langs_of(name))
+            .map(|r| (r[2].clone(), r[3].clone(), r[4].clone()))
+            .unwrap_or_default()
+    }
+
+    /// Set languages and kind by hand (`""` = found again).
+    pub fn set_langs(&self, name: &str, lang_from: &str, lang_to: &str, kind: &str) {
+        if let Some(i) = self.index.as_ref() {
+            i.set_langs(name, lang_from, lang_to, kind);
+        }
+    }
+
+    /// Search only the dictionaries of one pair ("" = any; `both` lets the
+    /// reverse direction in too). An empty filter searches all again.
+    pub fn set_pair_filter(&mut self, lang_from: &str, lang_to: &str, both: bool) {
+        self.pair_filter = (lang_from.to_uppercase(), lang_to.to_uppercase(), both);
+        self.headword_cache = None; // fuzzy matches come from other dictionaries now
+    }
+
+    /// Does dictionary `name` pass the From / To filter?
+    pub fn passes_filter(&self, name: &str) -> bool {
+        let (f, t, both) = &self.pair_filter;
+        if f.is_empty() && t.is_empty() {
+            return true;
+        }
+        crate::dictident::pair_matches(self.langs(name).as_ref(), f, t, *both)
+    }
+
+    fn active(&self, d: &Loaded) -> bool {
+        d.enabled && self.passes_filter(&d.dict.metadata().name)
+    }
+
+    /// How many dictionaries each pair has (`("?", "?")` = unknown).
+    pub fn pair_counts(&self, enabled_only: bool) -> Vec<((String, String), usize)> {
+        let mut out: Vec<((String, String), usize)> = Vec::new();
+        for d in &self.dicts {
+            if enabled_only && !d.enabled {
+                continue;
+            }
+            let p = self
+                .langs(&d.dict.metadata().name)
+                .unwrap_or_else(|| ("?".into(), "?".into()));
+            match out.iter_mut().find(|(q, _)| *q == p) {
+                Some((_, n)) => *n += 1,
+                None => out.push((p, 1)),
+            }
+        }
+        out
+    }
+
     /// A loaded dictionary by name.
     pub fn dictionary(&self, name: &str) -> Option<&dyn Dictionary> {
         self.position(name).map(|i| self.dicts[i].dict.as_ref())
@@ -684,7 +773,7 @@ impl QueryManager {
             return Vec::new();
         }
         let mut out = Vec::new();
-        for d in self.dicts.iter().filter(|d| d.enabled) {
+        for d in self.dicts.iter().filter(|d| self.active(d)) {
             if let Some(names) = dictionaries {
                 if !names.iter().any(|n| *n == d.dict.metadata().name) {
                     continue;
@@ -705,7 +794,7 @@ impl QueryManager {
     pub fn found_in(&self, word: &str) -> Vec<String> {
         self.dicts
             .iter()
-            .filter(|d| d.enabled && !d.dict.lookup(word, true).is_empty())
+            .filter(|d| self.active(d) && !d.dict.lookup(word, true).is_empty())
             .map(|d| d.dict.metadata().name.clone())
             .collect()
     }
@@ -717,7 +806,7 @@ impl QueryManager {
             .iter()
             .filter(|d| match dictionary {
                 Some(n) => d.dict.metadata().name == n,
-                None => d.enabled,
+                None => self.active(d),
             })
             .filter(|d| !d.dict.words().is_empty())
             .collect();
@@ -735,7 +824,7 @@ impl QueryManager {
     fn enabled_names(&self) -> Vec<String> {
         self.dicts
             .iter()
-            .filter(|d| d.enabled)
+            .filter(|d| self.active(d))
             .map(|d| d.dict.metadata().name.clone())
             .collect()
     }
@@ -746,7 +835,7 @@ impl QueryManager {
     pub fn enabled_snapshot(&self) -> crate::suggest::Snapshot {
         self.dicts
             .iter()
-            .filter(|d| d.enabled)
+            .filter(|d| self.active(d))
             .map(|d| {
                 let ptr = &*d.dict as *const dyn Dictionary as *const u8 as usize as u64;
                 let n = d.dict.metadata().word_count as u64;
@@ -759,7 +848,8 @@ impl QueryManager {
         if self.headword_cache.is_none() {
             let mut seen: HashSet<String> = HashSet::new();
             let mut out = Vec::new();
-            for d in self.dicts.iter().filter(|d| d.enabled) {
+            let active: Vec<bool> = self.dicts.iter().map(|d| self.active(d)).collect();
+            for (d, _) in self.dicts.iter().zip(active).filter(|(_, a)| *a) {
                 // headwords and synonyms, like the index
                 for w in d.dict.search_words() {
                     if seen.insert(w.clone()) {

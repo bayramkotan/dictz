@@ -159,6 +159,8 @@ class QueryManager:
     def __init__(self, index_store: IndexStore | None = None):
         self.dictionaries: dict[str, Dictionary] = {}
         self.enabled_names: set[str] = set()
+        # the From / To filter (0.3.3): (from, to, both directions); "" = any
+        self.pair_filter: tuple[str, str, bool] = ("", "", False)
         self.index_store = index_store
         self._order: list[str] = []
         self._media: dict[str, MediaResolver] = {}
@@ -454,6 +456,69 @@ class QueryManager:
         if reg is not None:
             reg.set_title(name, title)
 
+    # ------------------------------------------------------------ languages (0.3.3)
+
+    def _reg_row(self, name: str) -> dict:
+        reg = getattr(self.index_store, "registry", None)
+        if reg is not None:
+            for d in reg.items:
+                if d["name"] == name:
+                    return d
+        return {}
+
+    def langs(self, name: str) -> tuple[str, str] | None:
+        """Dictionary ``name``'s pair: set by hand, else its file's languages,
+        else the one in its name (``EN`` → ``TR``)."""
+        from . import dictident
+
+        d = self.dictionaries.get(name)
+        m = d.metadata if d is not None else None
+        row = self._reg_row(name)
+        return dictident.dict_langs(m.source_language if m else row.get("source_lang", ""),
+                                    m.target_language if m else row.get("target_lang", ""), name,
+                                    row.get("lang_from", ""), row.get("lang_to", ""))
+
+    def kind(self, name: str) -> str:
+        from . import dictident
+
+        return dictident.dict_kind(name, self.langs(name), self._reg_row(name).get("kind", ""))
+
+    def langs_fixed(self, name: str) -> tuple[str, str, str]:
+        """What was set by hand: (from, to, kind), "" each when not."""
+        row = self._reg_row(name)
+        return row.get("lang_from", ""), row.get("lang_to", ""), row.get("kind", "")
+
+    def set_langs(self, name: str, lang_from: str, lang_to: str, kind: str = "") -> None:
+        reg = getattr(self.index_store, "registry", None)
+        if reg is not None:
+            reg.set_langs(name, lang_from, lang_to, kind)
+
+    def set_pair_filter(self, lang_from: str = "", lang_to: str = "", both: bool = False) -> None:
+        """Search only the dictionaries of one pair ("" = any; ``both`` lets
+        the reverse direction in too). An empty filter searches all again."""
+        self.pair_filter = (lang_from.upper(), lang_to.upper(), bool(both))
+
+    def passes_filter(self, name: str) -> bool:
+        from . import dictident
+
+        f, t, both = self.pair_filter
+        return dictident.pair_matches(self.langs(name), f, t, both)
+
+    def _active(self, name: str) -> bool:
+        if name not in self.enabled_names:
+            return False
+        return self.pair_filter[:2] == ("", "") or self.passes_filter(name)
+
+    def pair_counts(self, enabled_only: bool = False) -> dict[tuple[str, str], int]:
+        """How many dictionaries each pair has (``("?", "?")`` = unknown)."""
+        out: dict[tuple[str, str], int] = {}
+        for name in self._order:
+            if enabled_only and name not in self.enabled_names:
+                continue
+            p = self.langs(name) or ("?", "?")
+            out[p] = out.get(p, 0) + 1
+        return out
+
     def media(self, name: str) -> MediaResolver | None:
         return self._media.get(name)
 
@@ -465,7 +530,7 @@ class QueryManager:
             return []
         results: list[DictionaryEntry] = []
         for name in self._order:
-            if name not in self.enabled_names:
+            if not self._active(name):
                 continue
             if dictionaries is not None and name not in dictionaries:
                 continue
@@ -484,14 +549,14 @@ class QueryManager:
     def found_in(self, word: str) -> list[str]:
         """Enabled dictionaries that have ``word`` (exact or case-insensitive)."""
         return [name for name in self._order
-                if name in self.enabled_names and self.dictionaries[name].lookup(word, exact=True)]
+                if self._active(name) and self.dictionaries[name].lookup(word, exact=True)]
 
     def random_entry(self, dictionary: str | None = None, rng=None) -> DictionaryEntry | None:
         """A random article from one (or any enabled) dictionary."""
         import random
 
         rng = rng or random
-        names = [dictionary] if dictionary else [n for n in self._order if n in self.enabled_names]
+        names = [dictionary] if dictionary else [n for n in self._order if self._active(n)]
         names = [n for n in names if n in self.dictionaries and self.dictionaries[n].headwords()]
         if not names:
             return None
@@ -504,7 +569,7 @@ class QueryManager:
         """``[(name, dictionary)]`` of the enabled dictionaries in list order —
         what the suggestion thread works on."""
         return [(n, self.dictionaries[n]) for n in self._order
-                if n in self.enabled_names and n in self.dictionaries]
+                if self._active(n) and n in self.dictionaries]
 
     def all_headwords(self) -> list[str]:
         """Headwords of all enabled dictionaries (list order, each dictionary

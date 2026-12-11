@@ -149,6 +149,10 @@ class Registry:
         # the name shown instead of the file's own (written only when set)
         if str(d.get("title") or "").strip():
             out["title"] = str(d["title"]).strip()
+        # languages and kind set by hand (0.3.3; written only when set)
+        for k in ("lang_from", "lang_to", "kind"):
+            if str(d.get(k) or "").strip():
+                out[k] = str(d[k]).strip()
         return out
 
     def save(self) -> None:
@@ -272,6 +276,19 @@ class Registry:
                         d["title"] = title.strip()
                     else:
                         d.pop("title", None)
+                    self.save()
+                    return
+
+    def set_langs(self, name: str, lang_from: str, lang_to: str, kind: str = "") -> None:
+        """Languages and kind set by hand ("" = found from the file and name again)."""
+        with self._locked():
+            for d in self.items:
+                if d["name"] == name:
+                    for k, v in (("lang_from", lang_from), ("lang_to", lang_to), ("kind", kind)):
+                        if v.strip():
+                            d[k] = v.strip()
+                        else:
+                            d.pop(k, None)
                     self.save()
                     return
 

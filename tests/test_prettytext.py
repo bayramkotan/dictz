@@ -43,3 +43,16 @@ def test_sounds_golden():
     samples = json.loads((DATA / "sounds_samples.json").read_text(encoding="utf-8"))
     golden = json.loads((DATA / "sounds_golden.json").read_text(encoding="utf-8"))
     assert [[list(x) for x in article_sounds(s)] for s in samples] == golden
+
+
+def test_kinds_and_pairs_golden():
+    from dictz.core.dictident import dict_kind, dict_langs, pair_matches
+
+    ks = json.loads((DATA / "kinds_samples.json").read_text(encoding="utf-8"))
+    g = json.loads((DATA / "kinds_golden.json").read_text(encoding="utf-8"))
+    got = []
+    for s in ks["samples"]:
+        p = dict_langs(*s[:5])
+        got.append([list(p) if p else None, dict_kind(s[2], p, s[5])])
+    assert got == g["dicts"]
+    assert [pair_matches(tuple(c[0]) if c[0] else None, c[1], c[2], c[3]) for c in ks["cases"]] == g["matches"]

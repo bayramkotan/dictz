@@ -238,6 +238,10 @@ STATE_DEFAULTS: dict[str, Any] = {
     "state.sidebar_width": 230,
     "state.open_tabs": [],
     "state.current_tab": 0,
+    # the From / To filter of the dictionary bar (0.3.3); "" = any language
+    "state.pair_from": "",
+    "state.pair_to": "",
+    "state.pair_both": False,
     "state.layout_version": 0,
 }
 

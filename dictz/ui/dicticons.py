@@ -90,7 +90,9 @@ def look(name: str) -> DictLook:
         name=name,
         color=dictident.color(name),
         monogram=dictident.monogram(name),
-        langs=dictident.language_pair(m.source_language if m else "", m.target_language if m else "", name),
+        # hand-set languages first (0.3.3), then the file's, then the name's
+        langs=(_qm.langs(name) if _qm is not None and hasattr(_qm, "langs")
+               else dictident.language_pair(m.source_language if m else "", m.target_language if m else "", name)),
         fmt=dictident.format_label(m.format) if m and m.format else "",
         words=m.word_count if m else 0,
         image=_load_image(Path(path), name) if path else None,

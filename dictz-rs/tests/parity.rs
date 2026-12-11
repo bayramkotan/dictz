@@ -588,3 +588,49 @@ fn sounds_listed_like_python() {
         assert_eq!(&dictz::html::article_sounds(s), g, "{s:?}");
     }
 }
+
+/// Languages, kinds and the From / To filter decide alike in both editions (0.3.3).
+#[test]
+fn kinds_and_pairs_like_python() {
+    use dictz::dictident::{dict_kind, dict_langs, pair_matches};
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/data/parity");
+    let ks: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("kinds_samples.json")).unwrap())
+            .unwrap();
+    let g: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("kinds_golden.json")).unwrap())
+            .unwrap();
+    let st = |v: &serde_json::Value| v.as_str().unwrap_or("").to_string();
+    for (s, want) in ks["samples"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(g["dicts"].as_array().unwrap())
+    {
+        let s: Vec<String> = s.as_array().unwrap().iter().map(st).collect();
+        let p = dict_langs(&s[0], &s[1], &s[2], &s[3], &s[4]);
+        let got = serde_json::json!([
+            p.as_ref().map(|(a, b)| vec![a, b]),
+            dict_kind(&s[2], p.as_ref(), &s[5])
+        ]);
+        assert_eq!(&got, want, "{s:?}");
+    }
+    for (c, want) in ks["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(g["matches"].as_array().unwrap())
+    {
+        let pair = c[0].as_array().map(|p| (st(&p[0]), st(&p[1])));
+        assert_eq!(
+            pair_matches(
+                pair.as_ref(),
+                &st(&c[1]),
+                &st(&c[2]),
+                c[3].as_bool().unwrap()
+            ),
+            want.as_bool().unwrap(),
+            "{c}"
+        );
+    }
+}

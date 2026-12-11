@@ -126,6 +126,10 @@ enum Action {
     PlayNextSound,
     /// One sound of the page, by its place in [`App::page_sounds`].
     PlaySound(usize),
+    /// The From / To filter (0.3.3): from, to, both directions.
+    SetPairFilter(String, String, bool),
+    /// Right click → Diller ve tür…
+    EditLangs(String),
     Random,
     ToggleFavorite,
     Zoom(f64),
@@ -329,6 +333,8 @@ pub struct DictzApp {
     info: Option<String>,
     /// Yeniden adlandır: (dictionary, the name being typed).
     rename: Option<(String, String)>,
+    /// The "Diller ve tür…" window: (name, from, to, kind).
+    langs_edit: Option<(String, String, String, String)>,
     update_rx: Option<Receiver<Result<String, String>>>,
     update_silent: bool,
     update_msg: Option<String>,
@@ -446,6 +452,7 @@ impl DictzApp {
             cli_filter: String::new(),
             info: None,
             rename: None,
+            langs_edit: None,
             update_rx: None,
             update_silent: true,
             update_msg: None,
@@ -466,6 +473,12 @@ impl DictzApp {
             prefs,
         };
         app.start_hidden = app.prefs.bool("general.start_in_tray");
+        let (pf, pt, pb) = (
+            app.prefs.str("state.pair_from"),
+            app.prefs.str("state.pair_to"),
+            app.prefs.bool("state.pair_both"),
+        );
+        app.qm.set_pair_filter(&pf, &pt, pb);
         app.sync_autostart();
         app.apply_prefs(&cc.egui_ctx);
         app.refresh_lists();
@@ -2229,20 +2242,12 @@ impl DictzApp {
                 .list_rows()
                 .into_iter()
                 .map(|r| {
+                    // the same pair as the article header: set by hand (0.3.3),
+                    // else the file's own languages, else the one in the name
                     let langs = self
                         .qm
                         .dictionary(&r.name)
-                        .and_then(|d| {
-                            // the same pair as the article header: the file's own
-                            // languages, else the one in the name (EN → TR); the
-                            // column was empty for most StarDict files before 0.2.5
-                            let m = d.metadata();
-                            crate::dictident::language_pair(
-                                &m.source_language,
-                                &m.target_language,
-                                &r.name,
-                            )
-                        })
+                        .and_then(|_| self.qm.langs(&r.name))
                         .map(|(a, b)| format!("{a} → {b}"))
                         .unwrap_or_default();
                     MineRow {
@@ -2872,6 +2877,32 @@ impl DictzApp {
                 let shown = self.qm.title(&name);
                 self.rename = Some((name, shown));
             }
+            Action::SetPairFilter(f, t, both) => {
+                self.qm.set_pair_filter(&f, &t, both);
+                let _ = self
+                    .prefs
+                    .set("state.pair_from", Value::from(f.to_uppercase()));
+                let _ = self
+                    .prefs
+                    .set("state.pair_to", Value::from(t.to_uppercase()));
+                let _ = self.prefs.set("state.pair_both", Value::from(both));
+                self.rerun_current();
+            }
+            Action::EditLangs(name) => {
+                let (ff, ft, fk) = self.qm.langs_fixed(&name);
+                let found = self.qm.langs(&name);
+                let f = if ff.is_empty() {
+                    found.as_ref().map(|p| p.0.clone()).unwrap_or_default()
+                } else {
+                    ff
+                };
+                let t = if ft.is_empty() {
+                    found.as_ref().map(|p| p.1.clone()).unwrap_or_default()
+                } else {
+                    ft
+                };
+                self.langs_edit = Some((name, f, t, fk));
+            }
 
             Action::RemoveHistory(w) => {
                 if let Some(h) = &self.history {
@@ -3363,9 +3394,7 @@ impl DictzApp {
                         tr("Ok: sayfadaki bütün sesler")
                     );
                 }
-                if uiicons::button(ui, "sound", &tip, false, !sounds.is_empty()).clicked() {
-                    actions.push(Action::PlayNextSound);
-                }
+                // right-to-left here: the arrow first puts it to the right of the button
                 ui.add_enabled_ui(!sounds.is_empty(), |ui| {
                     ui.spacing_mut().button_padding.x = 1.0;
                     ui.menu_button("⏷", |ui| {
@@ -3417,6 +3446,9 @@ impl DictzApp {
                     .response
                     .on_hover_text(tr("Ok: sayfadaki bütün sesler"));
                 });
+                if uiicons::button(ui, "sound", &tip, false, !sounds.is_empty()).clicked() {
+                    actions.push(Action::PlayNextSound);
+                }
                 if uiicons::button(ui, "random", &tr("Rastgele kelime (Ctrl+R)"), false, true)
                     .clicked()
                 {
@@ -3571,8 +3603,162 @@ impl DictzApp {
     /// One icon per dictionary: click = go to its article, Ctrl+click =
     /// on / off, right click = menu, drag = change the order. A switched-off
     /// dictionary is drawn faded.
+    /// The From / To filter (0.3.3): lists with counts, swap, both
+    /// directions, the pair matrix and "show all", like the Python edition.
+    fn pair_menu(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let (f, t, both) = self.qm.pair_filter.clone();
+        let on = !f.is_empty() || !t.is_empty();
+        let label = if on {
+            format!(
+                "{}{}{}",
+                if f.is_empty() { "*" } else { &f },
+                if both { " ⇄ " } else { " → " },
+                if t.is_empty() { "*" } else { &t }
+            )
+        } else {
+            tr("Tüm diller")
+        };
+        let text = if on {
+            egui::RichText::new(&label).strong()
+        } else {
+            egui::RichText::new(&label)
+        };
+        let r = ui.menu_button(text, |ui| {
+            ui.set_min_width(300.0);
+            let counts = self.qm.pair_counts(false);
+            let mut srcs: Vec<(String, usize)> = Vec::new();
+            let mut dsts: Vec<(String, usize)> = Vec::new();
+            for ((a, b), n) in &counts {
+                for (list, code) in [(&mut srcs, a), (&mut dsts, b)] {
+                    match list.iter_mut().find(|(c, _)| c == code) {
+                        Some((_, m)) => *m += n,
+                        None => list.push((code.clone(), *n)),
+                    }
+                }
+            }
+            for list in [&mut srcs, &mut dsts] {
+                list.retain(|(c, _)| c != "?");
+                list.sort_by(|x, y| y.1.cmp(&x.1).then_with(|| x.0.cmp(&y.0)));
+            }
+            let (mut nf, mut nt, mut nb) = (f.clone(), t.clone(), both);
+            let mut swap = false;
+            ui.horizontal(|ui| {
+                for (id, label, cur, list) in [
+                    ("pair_from", tr("Kimden"), &mut nf, &srcs),
+                    ("pair_to", tr("Kime"), &mut nt, &dsts),
+                ] {
+                    ui.label(label);
+                    let shown = if cur.is_empty() {
+                        tr("Tümü")
+                    } else {
+                        cur.clone()
+                    };
+                    egui::ComboBox::from_id_salt(id)
+                        .selected_text(shown)
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(cur, String::new(), tr("Tümü"));
+                            for (c, n) in list.iter() {
+                                ui.selectable_value(cur, c.clone(), format!("{c} · {n}"));
+                            }
+                        });
+                    if id == "pair_from" && ui.button("⇄").on_hover_text(tr("Yönü çevir")).clicked()
+                    {
+                        swap = true;
+                    }
+                }
+            });
+            if swap {
+                std::mem::swap(&mut nf, &mut nt);
+            }
+            ui.checkbox(&mut nb, tr("İki yön (ters yöndekiler de)"));
+            if (nf.as_str(), nt.as_str(), nb) != (f.as_str(), t.as_str(), both) {
+                actions.push(Action::SetPairFilter(nf.clone(), nt.clone(), nb));
+            }
+            let top_s: Vec<&String> = srcs.iter().take(10).map(|x| &x.0).collect();
+            let top_d: Vec<&String> = dsts.iter().take(10).map(|x| &x.0).collect();
+            if !top_s.is_empty() && !top_d.is_empty() {
+                ui.add_space(4.0);
+                ui.weak(tr("Dil çiftleri (satır: kimden, sütun: kime)"));
+                egui::Grid::new("pair_matrix")
+                    .spacing([4.0, 2.0])
+                    .show(ui, |ui| {
+                        ui.label("");
+                        for b in &top_d {
+                            ui.label(b.as_str());
+                        }
+                        ui.end_row();
+                        for a in &top_s {
+                            ui.label(a.as_str());
+                            for b in &top_d {
+                                let n = counts
+                                    .iter()
+                                    .find(|((x, y), _)| x == *a && y == *b)
+                                    .map(|(_, n)| *n)
+                                    .unwrap_or(0);
+                                if n == 0 {
+                                    ui.weak("·");
+                                } else {
+                                    let cur = **a == f && **b == t;
+                                    let tip = format!(
+                                        "{a} → {b}: {}",
+                                        tr_args("{n} sözlük", &[("n", &n.to_string())])
+                                    );
+                                    if ui
+                                        .selectable_label(cur, n.to_string())
+                                        .on_hover_text(tip)
+                                        .clicked()
+                                    {
+                                        actions.push(Action::SetPairFilter(
+                                            (*a).clone(),
+                                            (*b).clone(),
+                                            nb,
+                                        ));
+                                        ui.close_menu();
+                                    }
+                                }
+                            }
+                            ui.end_row();
+                        }
+                    });
+            }
+            let unknown = counts
+                .iter()
+                .find(|((a, _), _)| a == "?")
+                .map(|(_, n)| *n)
+                .unwrap_or(0);
+            if unknown > 0 {
+                ui.weak(tr_args(
+                    "{n} sözlüğün dili bilinmiyor — sağ tık → Diller ve tür…",
+                    &[("n", &unknown.to_string())],
+                ));
+            }
+            if ui
+                .add_enabled(on, egui::Button::new(tr("Tüm dilleri göster")))
+                .clicked()
+            {
+                actions.push(Action::SetPairFilter(String::new(), String::new(), false));
+                ui.close_menu();
+            }
+        });
+        let mut tip = tr("Dil çifti: yalnızca bu yöndeki sözlükler aranır ve gösterilir");
+        if on {
+            tip = format!("{tip}\n{}", tr_args("Şu an: {p}", &[("p", &label)]));
+        }
+        r.response.on_hover_text(tip);
+    }
+
     fn dictionary_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let names = self.qm.loaded_names();
+        self.pair_menu(ui, actions);
+        let all_names = self.qm.loaded_names();
+        let names: Vec<String> = all_names
+            .iter()
+            .filter(|n| self.qm.passes_filter(n))
+            .cloned()
+            .collect();
+        if !all_names.is_empty() && names.is_empty() {
+            ui.weak(tr("Bu dil çiftinde sözlük yok"));
+            return;
+        }
         if names.is_empty() {
             ui.weak(if self.loader.is_some() {
                 tr("Sözlükler yükleniyor…")
@@ -3690,6 +3876,11 @@ impl DictzApp {
             ui,
             tr("Yeniden adlandır…"),
             Action::Rename(name.to_string()),
+        );
+        b(
+            ui,
+            tr("Diller ve tür…"),
+            Action::EditLangs(name.to_string()),
         );
         b(ui, tr("Bilgi"), Action::Info(name.to_string()));
         b(
@@ -4702,6 +4893,88 @@ impl DictzApp {
             }
         }
 
+        if let Some((name, mut f, mut t, mut k)) = self.langs_edit.clone() {
+            // a dictionary's languages and kind by hand (0.3.3)
+            let mut done: Option<u8> = None; // 1 = save, 2 = automatic, 0 = cancel
+            let kinds = [
+                ("", tr("Otomatik")),
+                ("bilingual", tr("İki dilli")),
+                ("monolingual", tr("Tek dilli")),
+                ("thesaurus", tr("Eş anlamlılar")),
+                ("encyclopedia", tr("Ansiklopedi")),
+                ("unknown", tr("Bilinmiyor")),
+            ];
+            egui::Window::new(tr("Diller ve tür…"))
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+                .show(ctx, |ui| {
+                    ui.strong(self.qm.title(&name));
+                    egui::Grid::new("langs_edit").num_columns(2).show(ui, |ui| {
+                        ui.label(tr("Kimden"));
+                        ui.add(egui::TextEdit::singleline(&mut f).desired_width(80.0));
+                        ui.end_row();
+                        ui.label(tr("Kime"));
+                        ui.add(egui::TextEdit::singleline(&mut t).desired_width(80.0));
+                        ui.end_row();
+                        ui.label(tr("Tür"));
+                        let shown = kinds
+                            .iter()
+                            .find(|(id, _)| *id == k)
+                            .map(|(_, l)| l.clone())
+                            .unwrap_or_default();
+                        egui::ComboBox::from_id_salt("langs_kind")
+                            .selected_text(shown)
+                            .show_ui(ui, |ui| {
+                                for (id, l) in &kinds {
+                                    ui.selectable_value(&mut k, id.to_string(), l.as_str());
+                                }
+                            });
+                        ui.end_row();
+                    });
+                    ui.weak(tr(
+                        "Dil kodu: en, tr, de, ar … Boş bırakılırsa dosyadan ve adından bulunur.",
+                    ));
+                    ui.horizontal(|ui| {
+                        if ui.button(tr("Tamam")).clicked() {
+                            done = Some(1);
+                        }
+                        if ui.button(tr("Otomatik")).clicked() {
+                            done = Some(2);
+                        }
+                        if ui.button(tr("İptal")).clicked()
+                            || ui.input(|i| i.key_pressed(egui::Key::Escape))
+                        {
+                            done = Some(0);
+                        }
+                    });
+                });
+            match done {
+                Some(1) | Some(2) => {
+                    self.langs_edit = None;
+                    let (mut f2, mut t2) = (f.trim().to_string(), t.trim().to_string());
+                    if done == Some(2) || f2.is_empty() != t2.is_empty() {
+                        f2.clear();
+                        t2.clear(); // one language alone says nothing: found again
+                    }
+                    let k2 = if done == Some(2) { String::new() } else { k };
+                    let fixed = self.qm.langs_fixed(&name);
+                    if fixed.0.is_empty()
+                        && crate::dictident::dict_langs("", "", "", &f2, &t2)
+                            == self.qm.langs(&name)
+                    {
+                        f2.clear();
+                        t2.clear(); // the same as found: nothing to keep by hand
+                    }
+                    self.qm.set_langs(&name, &f2, &t2, &k2);
+                    self.dict_looks.clear();
+                    self.rerun_current();
+                }
+                Some(_) => self.langs_edit = None,
+                None => self.langs_edit = Some((name, f, t, k)),
+            }
+        }
+
         if let Some(name) = self.info.clone() {
             let mut open = true;
             let text = self.info_text(&name);
@@ -4977,6 +5250,11 @@ impl eframe::App for DictzApp {
         self.center_events(ctx);
         self.popup_viewport(ctx);
 
+        // the toolbar was drawn before these ran: draw once more, or the sound
+        // button (and the rest) shows the old page until the mouse moves (0.3.3)
+        if !actions.is_empty() {
+            ctx.request_repaint();
+        }
         for a in actions {
             self.apply(ctx, a);
         }

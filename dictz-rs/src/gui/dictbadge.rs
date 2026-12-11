@@ -133,7 +133,9 @@ impl DictLooks {
             title: qm.title(name),
             color: Color32::from_rgb(r, g, b),
             monogram: dictident::monogram(name),
-            langs: dictident::language_pair(src, dst, name),
+            langs: qm
+                .langs(name)
+                .or_else(|| dictident::language_pair(src, dst, name)),
             fmt: meta
                 .as_ref()
                 .map(|m| dictident::format_label(&m.format))

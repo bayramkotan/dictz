@@ -36,6 +36,8 @@ COMMANDS = [
     ("disable", "disable dictionaries"),
     ("move", "change a dictionary's position"),
     ("info", "details of a dictionary (name or file)"),
+    ("pairs", "language pairs of the dictionaries (--matrix: a table)"),
+    ("langs", "show or set a dictionary's languages and kind by hand"),
     ("reindex", "rebuild the search index"),
     ("scan", "find dictionary files in folders"),
     ("dump", "export a dictionary as tsv / json / txt"),
@@ -324,11 +326,34 @@ def cmd_random(ctx: Ctx, args) -> int:
     return 0
 
 
+def _pair_kind(r) -> tuple[tuple[str, str] | None, str]:
+    """A list row's pair and kind (hand-set first), like the window shows them."""
+    from .core import dictident
+
+    pair = dictident.dict_langs(r["source_lang"] or "", r["target_lang"] or "", r["name"],
+                                r.get("lang_from", ""), r.get("lang_to", ""))
+    return pair, dictident.dict_kind(r["name"], pair, r.get("kind", ""))
+
+
 def _row_dict(i: int, r) -> dict:
+    pair, kind = _pair_kind(r)
     return {"position": i + 1, "name": r["name"], "enabled": bool(r["enabled"]), "format": r["format"],
             "words": int(r["word_count"] or 0), "path": r["path"],
             "source_language": r["source_lang"] or "", "target_language": r["target_lang"] or "",
+            "pair": f"{pair[0]}-{pair[1]}" if pair else "", "kind": kind,
             "exists": Path(r["path"]).exists()}
+
+
+def _pair_filter(args) -> tuple[str, str, bool]:
+    return ((getattr(args, "lang_from", None) or "").upper(), (getattr(args, "lang_to", None) or "").upper(),
+            bool(getattr(args, "both", False)))
+
+
+def _keep_row(r: dict, f: str, t: str, both: bool, kind: str) -> bool:
+    from .core import dictident
+
+    pair = tuple(r["pair"].split("-", 1)) if r["pair"] else None
+    return dictident.pair_matches(pair, f, t, both) and (not kind or r["kind"] == kind)
 
 
 def cmd_dicts(ctx: Ctx, args) -> int:
@@ -339,6 +364,8 @@ def cmd_dicts(ctx: Ctx, args) -> int:
         print(f"exported {n} dictionaries → {args.export}")
         return 0
     rows = [_row_dict(i, r) for i, r in enumerate(ctx.rows())]
+    f, to, both = _pair_filter(args)
+    rows = [r for r in rows if _keep_row(r, f, to, both, getattr(args, "kind", None) or "")]
     if args.names:
         for r in rows:
             print(r["name"])
@@ -350,8 +377,9 @@ def cmd_dicts(ctx: Ctx, args) -> int:
         print("No dictionaries. Add one with: dictz add FILE")
         return 0
     table = [[str(r["position"]), "yes" if r["enabled"] else "no", r["name"], r["format"], _group(r["words"]),
-              r["path"] + ("" if r["exists"] else "  (missing)")] for r in rows]
-    print(_table(table, ["#", "on", "name", "format", "words", "path"]))
+              r["pair"].replace("-", "→") or "?", r["kind"], r["path"] + ("" if r["exists"] else "  (missing)")]
+             for r in rows]
+    print(_table(table, ["#", "on", "name", "format", "words", "pair", "kind", "path"]))
     total = sum(r["words"] for r in rows if r["enabled"])
     print(f"\n{sum(1 for r in rows if r['enabled'])} of {len(rows)} enabled · {_group(total)} words")
     return 0
@@ -480,6 +508,61 @@ def _open_known(ctx: Ctx, path: Path, row):
     d, _built = QueryManager.open_cached(path, ctx.index.db_path.parent)
     d.metadata.name = row["name"]
     return d
+
+
+def cmd_pairs(ctx: Ctx, args) -> int:
+    """How many dictionaries each language pair has (0.3.3)."""
+    counts: dict[tuple[str, str], int] = {}
+    for r in ctx.rows():
+        if args.enabled and not r["enabled"]:
+            continue
+        pair = _pair_kind(r)[0] or ("?", "?")
+        counts[pair] = counts.get(pair, 0) + 1
+    order = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    if args.json:
+        _print_json([{"from": a, "to": b, "count": n} for (a, b), n in order])
+        return 0
+    if not order:
+        print("No dictionaries. Add one with: dictz add FILE")
+        return 0
+    if args.matrix:
+        srcs = sorted({a for a, _ in counts})
+        dsts = sorted({b for _, b in counts})
+        table = [[a] + [str(counts.get((a, b), "")) or "·" for b in dsts] for a in srcs]
+        print(_table(table, ["from \\ to"] + dsts))
+        return 0
+    print(_table([[a, b, str(n)] for (a, b), n in order], ["from", "to", "dictionaries"]))
+    return 0
+
+
+def cmd_langs(ctx: Ctx, args) -> int:
+    """Show or set a dictionary's languages and kind by hand (0.3.3)."""
+    from .core import dictident
+
+    (name,) = ctx.resolve_names([args.name])
+    reg = ctx.index.registry
+    if args.clear:
+        reg.set_langs(name, "", "", "")
+    elif args.lang_from or args.kind:
+        if bool(args.lang_from) != bool(args.lang_to):
+            print("give both languages: dictz langs NAME FROM TO", file=sys.stderr)
+            return 2
+        if args.kind and args.kind not in dictident.KINDS:
+            print(f"kind is one of: {', '.join(dictident.KINDS)}", file=sys.stderr)
+            return 2
+        old = reg.get(name) or {}
+        reg.set_langs(name, args.lang_from or old.get("lang_from", ""), args.lang_to or old.get("lang_to", ""),
+                      args.kind or old.get("kind", ""))
+    r = reg.get(name) or {}
+    pair, kind = _pair_kind(r)
+    info = {"name": name, "pair": f"{pair[0]}-{pair[1]}" if pair else "", "kind": kind,
+            "set_by_hand": bool(r.get("lang_from") or r.get("kind"))}
+    if args.json:
+        _print_json(info)
+        return 0
+    print(f"{name}: {info['pair'].replace('-', ' → ') or '?'} · {kind}"
+          + (" (set by hand)" if info["set_by_hand"] else ""))
+    return 0
 
 
 def cmd_info(ctx: Ctx, args) -> int:
@@ -1094,6 +1177,23 @@ def build_parser() -> argparse.ArgumentParser:
     ds.add_argument("--export", metavar="FILE", help="write the list (with licences) to FILE")
     ds.add_argument("--format", dest="export_format", choices=["csv", "json", "txt"],
                     help="for --export (default: by the file's extension)")
+    ds.add_argument("--from", dest="lang_from", metavar="LANG", help="only dictionaries from this language (en)")
+    ds.add_argument("--to", dest="lang_to", metavar="LANG", help="only dictionaries into this language (tr)")
+    ds.add_argument("--both", action="store_true", help="with --from / --to: the other direction too")
+    ds.add_argument("--kind", choices=["bilingual", "monolingual", "thesaurus", "encyclopedia", "unknown"])
+
+    pr = add("pairs")
+    pr.add_argument("--matrix", action="store_true", help="rows = from, columns = to")
+    pr.add_argument("--enabled", action="store_true", help="enabled dictionaries only")
+    pr.add_argument("--json", action="store_true")
+
+    lg = add("langs")
+    lg.add_argument("name", metavar="NAME")
+    lg.add_argument("lang_from", nargs="?", metavar="FROM", help="e.g. en")
+    lg.add_argument("lang_to", nargs="?", metavar="TO", help="e.g. tr")
+    lg.add_argument("--kind", choices=["bilingual", "monolingual", "thesaurus", "encyclopedia", "unknown"])
+    lg.add_argument("--clear", action="store_true", help="find them from the file and name again")
+    lg.add_argument("--json", action="store_true")
 
     ad = add("add")
     ad.add_argument("paths", nargs="+", metavar="PATH", help="dictionary files or folders")
@@ -1192,7 +1292,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 HANDLERS = {
     "lookup": cmd_lookup, "suggest": cmd_suggest, "fuzzy": cmd_fuzzy, "random": cmd_random,
-    "dicts": cmd_dicts, "add": cmd_add, "remove": cmd_remove,
+    "dicts": cmd_dicts, "add": cmd_add, "remove": cmd_remove, "pairs": cmd_pairs, "langs": cmd_langs,
     "enable": lambda c, a: cmd_enable(c, a, True), "disable": lambda c, a: cmd_enable(c, a, False),
     "move": cmd_move, "info": cmd_info, "reindex": cmd_reindex, "scan": cmd_scan, "dump": cmd_dump,
     "history": cmd_history, "favorites": cmd_favorites, "config": cmd_config, "paths": cmd_paths,

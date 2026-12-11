@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] — 2026-12-11
+
+His words: "ama ilk yüklendiğinde inaktif (menüdeki ses). Sözlükten bir şeyler çaldıktan sonra aktif oluyor. Neden ki??????? Bunu hallet. Bununla beraber tüm hataları hallet ve büyük işleri bitir ki yeni versiyonu yapalım. 0.3.3 galiba değil mi". He chose all four big jobs; they go one version each — this one is languages and pairs plus the fixes.
+
+### Added
+- **Languages and pairs (Dictionary Center A), in both editions.** Every dictionary has a pair (EN → TR) and a kind: bilingual, monolingual, thesaurus, encyclopedia or unknown — from the file, else from its name; right click → **Diller ve tür…** sets them by hand (kept in `dictionaries.json`, *Otomatik* finds them again).
+- **From / To filter** — the button left of the dictionary bar ("Tüm diller", "EN → TR", "EN ⇄ TR"): From and To lists with how many dictionaries each language has, swap, *both directions*, and the **pair matrix** (rows = from, columns = to; a click picks that pair). Only that pair's dictionaries are searched and shown in the bar, the popup, the suggestions and "did you mean" until *Tüm dilleri göster*. The choice is kept.
+- **CLI:** `dct pairs [--matrix] [--enabled] [--json]`, `dct dicts --from en --to tr [--both] [--kind …]` (the list also shows pair and kind), `dct langs NAME [FROM TO] [--kind …] [--clear]`.
+- Rust: `.m4a`, `.mp4` and `.aac` sounds play in the built-in player (symphonia); before they always went to an external one.
+
+### Fixed
+- The sound button stayed grey on the first page after start until something was played: Python did not update it for the restored tab; the Rust edition drew the toolbar one frame before the page changed and waited for the mouse.
+
 ## [0.3.2] — 2026-12-11
 
 His words: "sayfada bir sürü ses olmasına rağmen, yukarıdaki ikon aktif değil … bastıkça sayfada bir sonrakini ya da aynısını ya da ilk olanı ibareleri ile göstererek çalması gerekiyordu. Sen ne düşünüyorsun bu konuda. Sana güveniyorum. Bununla beraber birçok problemi de yap ve yeni versiyonu da yapalım".

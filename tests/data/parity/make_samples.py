@@ -368,6 +368,16 @@ def write_golden() -> None:
     samples = json.loads((HERE / "pretty_samples.json").read_text(encoding="utf-8"))
     (HERE / "pretty_golden.json").write_text(
         json.dumps([pretty_text(s) for s in samples], ensure_ascii=False, indent=1), encoding="utf-8")
+    from dictz.core.dictident import dict_kind, dict_langs, pair_matches  # pairs and kinds (0.3.3)
+
+    ks = json.loads((HERE / "kinds_samples.json").read_text(encoding="utf-8"))
+    out = {"dicts": [], "matches": []}
+    for s in ks["samples"]:
+        p = dict_langs(*s[:5])
+        out["dicts"].append([list(p) if p else None, dict_kind(s[2], p, s[5])])
+    for c in ks["cases"]:
+        out["matches"].append(pair_matches(tuple(c[0]) if c[0] else None, c[1], c[2], c[3]))
+    (HERE / "kinds_golden.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     from dictz.core.htmltext import article_sounds  # the sound button's list (0.3.2)
 
     samples = json.loads((HERE / "sounds_samples.json").read_text(encoding="utf-8"))

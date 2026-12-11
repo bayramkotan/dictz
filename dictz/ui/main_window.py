@@ -68,6 +68,7 @@ from .definition_view import group_by_dictionary, webengine_note
 from .dictbar import DictionaryStrip
 from .dictionary_manager import file_filter, info_html
 from .icons import app_icon, icon
+from .pairfilter import LangsDialog, PairButton
 from .preferences_dialog import PreferencesDialog
 from .scan_popup import ScanPopup
 from .scanner import ClipboardScanner
@@ -318,6 +319,13 @@ class MainWindow(QMainWindow):
         tb.addAction(self.back_action)
         tb.addAction(self.fwd_action)
         tb.addSeparator()
+        # the From / To filter (0.3.3): only one pair's dictionaries searched
+        p = self.prefs
+        self.query_manager.set_pair_filter(str(p["state.pair_from"] or ""), str(p["state.pair_to"] or ""),
+                                           bool(p["state.pair_both"]))
+        self.pair_button = PairButton(self.query_manager, self)
+        self.pair_button.changed.connect(self._set_pair_filter)
+        tb.addWidget(self.pair_button)
         # the dictionary bar: one icon per dictionary (click = go to its
         # article, Ctrl+click = on / off, right click = menu, drag = order)
         self.dict_strip = DictionaryStrip()
@@ -394,8 +402,30 @@ class MainWindow(QMainWindow):
 
     def _refresh_dictionary_bar(self) -> None:
         qm = self.query_manager
-        self.dict_strip.set_dictionaries([(n, qm.is_enabled(n)) for n in qm.loaded_names()],
-                                         t("Sözlük yok — Ctrl+O ile ekleyin"))
+        self.dict_strip.set_dictionaries([(n, qm.is_enabled(n)) for n in qm.loaded_names() if qm.passes_filter(n)],
+                                         t("Bu dil çiftinde sözlük yok") if any(qm.pair_filter[:2])
+                                         else t("Sözlük yok — Ctrl+O ile ekleyin"))
+        if getattr(self, "pair_button", None) is not None:
+            self.pair_button.refresh()
+
+    def _set_pair_filter(self, lang_from: str, lang_to: str, both: bool) -> None:
+        """The From / To filter changed: search and show only that pair."""
+        self.query_manager.set_pair_filter(lang_from, lang_to, both)
+        self.prefs.set("state.pair_from", lang_from)
+        self.prefs.set("state.pair_to", lang_to)
+        self.prefs.set("state.pair_both", bool(both))
+        self._refresh_dictionary_bar()
+        self._rerun_current()
+
+    def _edit_langs(self, name: str) -> None:
+        """Right click → Diller ve tür…: a dictionary's languages and kind by hand."""
+        if LangsDialog(self.query_manager, name, self).exec():
+            dicticons.clear_cache()
+            self._refresh_dictionaries()
+            self._refresh_dictionary_bar()
+            for v in self.tabs.views():  # article headers show the new pair
+                if v.entries:
+                    v.show_entries(v.word, v.entries)
 
     def _build_sidebar(self) -> None:
         self.sidebar = Sidebar(self)
@@ -726,6 +756,9 @@ class MainWindow(QMainWindow):
                         self.tabs.show_in_new_tab(w, self._with_media(entries))
                     self._remember_sounds(entries)
                 self.tabs.setCurrentIndex(min(int(self.prefs["state.current_tab"]), self.tabs.count() - 1))
+                # the sound button, star and found-in of the restored page (0.3.3):
+                # setCurrentIndex says nothing when the index does not change
+                self._on_current_tab_word_changed(self.tabs.current_word())
                 return
         if self.search_box.text().strip():
             self._run_search()
@@ -1316,6 +1349,7 @@ class MainWindow(QMainWindow):
         menu.addAction(t("Tümünü etkinleştir"), lambda: self._enable_all(True))
         menu.addSeparator()
         menu.addAction(t("Yeniden adlandır…"), lambda: self._rename_dictionary(name))
+        menu.addAction(t("Diller ve tür…"), lambda: self._edit_langs(name))
         menu.addAction(icon("help"), t("Bilgi"), lambda: self._show_dictionary_info(name))
         menu.addAction(icon("refresh"), t("Yeniden indeksle"), lambda: self.rebuild_dictionaries([name]))
         menu.addSeparator()

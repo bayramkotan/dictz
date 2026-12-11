@@ -363,6 +363,18 @@ impl IndexStore {
         self.registry.borrow_mut().set_title(name, title);
     }
 
+    /// Languages and kind of `name` as kept in the list (see `Registry::langs_of`).
+    pub fn langs_of(&self, name: &str) -> Option<[String; 5]> {
+        self.registry.borrow().langs_of(name)
+    }
+
+    /// Set languages and kind by hand (`""` = found again).
+    pub fn set_langs(&self, name: &str, lang_from: &str, lang_to: &str, kind: &str) {
+        self.registry
+            .borrow_mut()
+            .set_langs(name, lang_from, lang_to, kind);
+    }
+
     /// The name given in Yeniden adlandır, if any.
     pub fn title_of(&self, name: &str) -> Option<String> {
         self.registry.borrow().title_of(name)

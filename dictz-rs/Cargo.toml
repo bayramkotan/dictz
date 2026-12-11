@@ -1,6 +1,6 @@
 [package]
 name = "dictz"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 rust-version = "1.89"
 authors = ["Bayram Kotan"]
@@ -54,7 +54,7 @@ default = ["cli", "gui", "audio", "update", "scan", "center"]
 cli = ["dep:clap", "center"]
 gui = ["dep:eframe", "dep:egui_extras", "dep:rfd", "dep:image", "dep:raw-window-handle", "dep:ar-reshaper",
        "dep:unicode-bidi", "center"]
-audio = ["dep:rodio"]
+audio = ["dep:rodio", "dep:symphonia"]
 update = ["dep:ureq", "dep:tar", "dep:rustls", "dep:rustls-native-certs", "dep:webpki-roots"]
 # the Dictionary Center: sources, catalogs, downloads, install, import / export
 center = ["dep:ureq", "dep:tar", "dep:rustls", "dep:rustls-native-certs", "dep:webpki-roots", "dep:regex", "dep:sha2", "dep:md-5", "dep:lzma-rs", "dep:bzip2"]
@@ -89,6 +89,8 @@ rfd = { version = "0.15", optional = true }
 # symphonia-wav: ADPCM .wav (common in Lingvo sound packs). Not aac / isomp4: rodio 0.20
 # panics on .m4a from memory ("Seek errors should not occur"); those go to an external player
 rodio = { version = "0.20", optional = true, default-features = false, features = ["wav", "mp3", "vorbis", "flac", "symphonia-wav"] }
+# 0.3.3: .m4a / .mp4 / .aac decoded by symphonia itself (whole file, no seeking), not through rodio
+symphonia = { version = "0.5", optional = true, default-features = false, features = ["aac", "isomp4"] }
 arboard = { version = "3.4", optional = true, default-features = false, features = ["wayland-data-control"] }
 clipboard-master = { version = "4", optional = true }
 global-hotkey = { version = "0.7", optional = true }

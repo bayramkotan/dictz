@@ -1062,6 +1062,10 @@ pub fn state_defaults() -> Vec<(&'static str, Value)> {
         ("state.sidebar_width", Value::from(230)),
         ("state.open_tabs", Value::Array(Vec::new())),
         ("state.current_tab", Value::from(0)),
+        // the From / To filter of the dictionary bar (0.3.3); "" = any language
+        ("state.pair_from", Value::from("")),
+        ("state.pair_to", Value::from("")),
+        ("state.pair_both", Value::from(false)),
         ("state.layout_version", Value::from(0)),
     ]
 }

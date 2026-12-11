@@ -129,6 +129,51 @@ def language_pair(source: str, target: str, name: str) -> tuple[str, str] | None
     return languages_from_name(name)
 
 
+# What kind of dictionary (0.3.3, Dictionary Center A); a hand-set kind wins.
+KINDS = ("bilingual", "monolingual", "thesaurus", "encyclopedia", "unknown")
+_THESAURUS = ("thesaurus", "synonym", "eş anlam", "eşanlam", "sinonim", "синоним", "wordnet")
+_ENCYCLOPEDIA = ("encyclop", "ansiklop", "enzyklop", "wikipedia", "britannica", "энциклоп")
+
+
+def dict_langs(source: str, target: str, name: str, fixed_from: str = "",
+               fixed_to: str = "") -> tuple[str, str] | None:
+    """The dictionary's pair: the languages set by hand (both), else
+    :func:`language_pair`. Same as ``dictident.rs``."""
+    if fixed_from.strip() and fixed_to.strip():
+        return (language_code(fixed_from) or fixed_from.strip()[:3].upper(),
+                language_code(fixed_to) or fixed_to.strip()[:3].upper())
+    return language_pair(source, target, name)
+
+
+def dict_kind(name: str, pair: tuple[str, str] | None, fixed: str = "") -> str:
+    """One of :data:`KINDS`: the hand-set one, else from the name (thesaurus,
+    encyclopedia) and the pair (same language = monolingual)."""
+    if fixed in KINDS:
+        return fixed
+    f = fold(name)
+    if any(w in f for w in _THESAURUS):
+        return "thesaurus"
+    if any(w in f for w in _ENCYCLOPEDIA):
+        return "encyclopedia"
+    if pair is None:
+        return "unknown"
+    return "monolingual" if pair[0] == pair[1] else "bilingual"
+
+
+def pair_matches(pair: tuple[str, str] | None, want_from: str, want_to: str, both: bool = False) -> bool:
+    """Does a dictionary of ``pair`` pass the From / To filter ("" = any;
+    ``both`` lets the reverse direction in too)?"""
+    if not want_from and not want_to:
+        return True
+    if pair is None:
+        return False
+
+    def ok(a: str, b: str) -> bool:
+        return (not want_from or a == want_from) and (not want_to or b == want_to)
+
+    return ok(pair[0], pair[1]) or (both and ok(pair[1], pair[0]))
+
+
 def monogram(name: str) -> str:
     """One or two letters for the generated badge."""
     words = [w for _, w in _tokens(name)]

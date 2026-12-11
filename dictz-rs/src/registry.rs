@@ -110,6 +110,12 @@ pub struct Entry {
     pub icon: String,
     /// The name shown instead of the file's own (`""` = its own; written only when set).
     pub title: String,
+    /// Source language set by hand (0.3.3; `""` = from the file / name).
+    pub lang_from: String,
+    /// Target language set by hand.
+    pub lang_to: String,
+    /// Kind set by hand (one of `dictident::KINDS`, `""` = found).
+    pub kind: String,
 }
 
 fn s(v: &Value, k: &str) -> String {
@@ -140,6 +146,9 @@ impl Entry {
             author: String::new(),
             icon: String::new(),
             title: String::new(),
+            lang_from: String::new(),
+            lang_to: String::new(),
+            kind: String::new(),
         }
     }
 
@@ -174,6 +183,9 @@ impl Entry {
             author: s(v, "author"),
             icon: s(v, "icon"),
             title: s(v, "title").trim().to_string(),
+            lang_from: s(v, "lang_from").trim().to_string(),
+            lang_to: s(v, "lang_to").trim().to_string(),
+            kind: s(v, "kind").trim().to_string(),
             path,
         })
     }
@@ -197,6 +209,15 @@ impl Entry {
         m.insert("icon".into(), json!(self.icon));
         if !self.title.is_empty() {
             m.insert("title".into(), json!(self.title));
+        }
+        for (k, v) in [
+            ("lang_from", &self.lang_from),
+            ("lang_to", &self.lang_to),
+            ("kind", &self.kind),
+        ] {
+            if !v.is_empty() {
+                m.insert(k.into(), json!(v));
+            }
         }
         Value::Object(m)
     }
@@ -514,6 +535,34 @@ impl Registry {
             .iter()
             .find(|e| e.name == name && !e.title.is_empty())
             .map(|e| e.title.clone())
+    }
+
+    /// Languages and kind set by hand (`""` = found from the file and name again).
+    pub fn set_langs(&mut self, name: &str, lang_from: &str, lang_to: &str, kind: &str) {
+        let (f, t, k) = (
+            lang_from.trim().to_string(),
+            lang_to.trim().to_string(),
+            kind.trim().to_string(),
+        );
+        self.edit(name, |e| {
+            e.lang_from = f;
+            e.lang_to = t;
+            e.kind = k;
+        });
+    }
+
+    /// From the list in memory: (source_lang, target_lang, lang_from,
+    /// lang_to, kind) of `name`.
+    pub fn langs_of(&self, name: &str) -> Option<[String; 5]> {
+        self.items.iter().find(|e| e.name == name).map(|e| {
+            [
+                e.source_lang.clone(),
+                e.target_lang.clone(),
+                e.lang_from.clone(),
+                e.lang_to.clone(),
+                e.kind.clone(),
+            ]
+        })
     }
 
     /// Remember the cached icon (`"-"` = none).

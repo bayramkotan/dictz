@@ -29,6 +29,14 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("disable", "disable dictionaries"),
     ("move", "change a dictionary's position"),
     ("info", "details of a dictionary (name or file)"),
+    (
+        "pairs",
+        "language pairs of the dictionaries (--matrix: a table)",
+    ),
+    (
+        "langs",
+        "show or set a dictionary's languages and kind by hand",
+    ),
     ("reindex", "rebuild the search index"),
     ("scan", "find dictionary files in folders"),
     ("dump", "export a dictionary as tsv / json / txt"),
@@ -233,6 +241,46 @@ enum Cmd {
         /// for --export (default: by the file's extension)
         #[arg(long = "format", value_parser = ["csv", "json", "txt"])]
         export_format: Option<String>,
+        /// only dictionaries from this language (en)
+        #[arg(long = "from", value_name = "LANG")]
+        lang_from: Option<String>,
+        /// only dictionaries into this language (tr)
+        #[arg(long = "to", value_name = "LANG")]
+        lang_to: Option<String>,
+        /// with --from / --to: the other direction too
+        #[arg(long)]
+        both: bool,
+        #[arg(long, value_parser = ["bilingual", "monolingual", "thesaurus", "encyclopedia", "unknown"])]
+        kind: Option<String>,
+    },
+    /// language pairs of the dictionaries (--matrix: a table)
+    Pairs {
+        /// rows = from, columns = to
+        #[arg(long)]
+        matrix: bool,
+        /// enabled dictionaries only
+        #[arg(long)]
+        enabled: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// show or set a dictionary's languages and kind by hand
+    Langs {
+        #[arg(value_name = "NAME")]
+        name: String,
+        /// e.g. en
+        #[arg(value_name = "FROM")]
+        lang_from: Option<String>,
+        /// e.g. tr
+        #[arg(value_name = "TO")]
+        lang_to: Option<String>,
+        #[arg(long, value_parser = ["bilingual", "monolingual", "thesaurus", "encyclopedia", "unknown"])]
+        kind: Option<String>,
+        /// find them from the file and name again
+        #[arg(long)]
+        clear: bool,
+        #[arg(long)]
+        json: bool,
     },
     /// add dictionary files or folders
     Add {
@@ -1082,6 +1130,113 @@ fn cmd_fuzzy(
     }
 }
 
+/// How many dictionaries each language pair has (0.3.3).
+fn cmd_pairs(ctx: &mut Ctx, matrix: bool, enabled: bool, as_json: bool) -> i32 {
+    let mut counts: std::collections::BTreeMap<(String, String), usize> = Default::default();
+    for r in ctx.rows() {
+        if enabled && !r.enabled {
+            continue;
+        }
+        let p = pair_kind(ctx, &r)
+            .0
+            .unwrap_or_else(|| ("?".into(), "?".into()));
+        *counts.entry(p).or_default() += 1;
+    }
+    let mut order: Vec<((String, String), usize)> = counts.clone().into_iter().collect();
+    order.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    if as_json {
+        print_json(&Value::Array(
+            order
+                .iter()
+                .map(|((a, b), n)| json!({"from": a, "to": b, "count": n}))
+                .collect(),
+        ));
+        return 0;
+    }
+    if order.is_empty() {
+        println!("No dictionaries. Add one with: dictz add FILE");
+        return 0;
+    }
+    if matrix {
+        let srcs: std::collections::BTreeSet<&String> = counts.keys().map(|(a, _)| a).collect();
+        let dsts: std::collections::BTreeSet<&String> = counts.keys().map(|(_, b)| b).collect();
+        let t: Vec<Vec<String>> = srcs
+            .iter()
+            .map(|a| {
+                let mut row = vec![(*a).clone()];
+                for b in &dsts {
+                    row.push(
+                        counts
+                            .get(&((*a).clone(), (*b).clone()))
+                            .map(|n| n.to_string())
+                            .unwrap_or_else(|| "·".into()),
+                    );
+                }
+                row
+            })
+            .collect();
+        let mut header: Vec<&str> = vec!["from \\ to"];
+        header.extend(dsts.iter().map(|s| s.as_str()));
+        println!("{}", table(&t, &header));
+        return 0;
+    }
+    let t: Vec<Vec<String>> = order
+        .iter()
+        .map(|((a, b), n)| vec![a.clone(), b.clone(), n.to_string()])
+        .collect();
+    println!("{}", table(&t, &["from", "to", "dictionaries"]));
+    0
+}
+
+/// Show or set a dictionary's languages and kind by hand (0.3.3).
+fn cmd_langs(
+    ctx: &mut Ctx,
+    name: &str,
+    lang_from: Option<String>,
+    lang_to: Option<String>,
+    kind: Option<String>,
+    clear: bool,
+    as_json: bool,
+) -> i32 {
+    let name = ctx.resolve_names(&[name.to_string()]).remove(0);
+    if clear {
+        ctx.index().set_langs(&name, "", "", "");
+    } else if lang_from.is_some() || kind.is_some() {
+        if lang_from.is_some() != lang_to.is_some() {
+            eprintln!("give both languages: dictz langs NAME FROM TO");
+            return 2;
+        }
+        let old = ctx.index().langs_of(&name).unwrap_or_default();
+        let f = lang_from.unwrap_or_else(|| old[2].clone());
+        let t = lang_to.unwrap_or_else(|| old[3].clone());
+        let k = kind.unwrap_or_else(|| old[4].clone());
+        ctx.index().set_langs(&name, &f, &t, &k);
+    }
+    let Some(r) = ctx.rows().into_iter().find(|r| r.name == name) else {
+        return 1;
+    };
+    let (pair, kind) = pair_kind(ctx, &r);
+    let fixed = ctx.index().langs_of(&name).unwrap_or_default();
+    let by_hand = !fixed[2].is_empty() || !fixed[4].is_empty();
+    let pt = pair_text(&pair);
+    if as_json {
+        print_json(&json!({"name": name, "pair": pt, "kind": kind, "set_by_hand": by_hand}));
+        return 0;
+    }
+    println!(
+        "{}: {} · {}{}",
+        name,
+        if pt.is_empty() {
+            "?".into()
+        } else {
+            pt.replace('-', " → ")
+        },
+        kind,
+        if by_hand { " (set by hand)" } else { "" }
+    );
+    0
+}
+
 fn cmd_random(ctx: &mut Ctx, dict: Option<String>, as_json: bool, out: &Out) -> i32 {
     let names = dict.map(|d| ctx.resolve_names(&[d]));
     let qm = ctx.qm(names.clone(), true);
@@ -1097,14 +1252,54 @@ fn cmd_random(ctx: &mut Ctx, dict: Option<String>, as_json: bool, out: &Out) -> 
     0
 }
 
-fn row_json(i: usize, r: &DictionaryRow) -> Value {
-    json!({"position": i + 1, "name": r.name, "enabled": r.enabled, "format": r.format, "words": r.word_count,
-           "path": r.path.to_string_lossy(), "source_language": r.source_language,
-           "target_language": r.target_language, "exists": r.path.exists()})
+/// A list row's pair and kind (hand-set first), like the window shows them.
+fn pair_kind(ctx: &mut Ctx, r: &DictionaryRow) -> (Option<(String, String)>, &'static str) {
+    let fixed = ctx.index().langs_of(&r.name).unwrap_or_default();
+    let pair = crate::dictident::dict_langs(
+        &r.source_language,
+        &r.target_language,
+        &r.name,
+        &fixed[2],
+        &fixed[3],
+    );
+    let kind = crate::dictident::dict_kind(&r.name, pair.as_ref(), &fixed[4]);
+    (pair, kind)
 }
 
-fn cmd_dicts(ctx: &mut Ctx, as_json: bool, names: bool) -> i32 {
-    let rows = ctx.rows();
+fn pair_text(p: &Option<(String, String)>) -> String {
+    p.as_ref()
+        .map(|(a, b)| format!("{a}-{b}"))
+        .unwrap_or_default()
+}
+
+fn row_json(i: usize, r: &DictionaryRow, pair: &str, kind: &str) -> Value {
+    json!({"position": i + 1, "name": r.name, "enabled": r.enabled, "format": r.format, "words": r.word_count,
+           "path": r.path.to_string_lossy(), "source_language": r.source_language,
+           "target_language": r.target_language, "pair": pair, "kind": kind, "exists": r.path.exists()})
+}
+
+/// `dicts` filters: --from, --to, --both, --kind.
+struct DictFilter {
+    from: String,
+    to: String,
+    both: bool,
+    kind: String,
+}
+
+fn cmd_dicts(ctx: &mut Ctx, as_json: bool, names: bool, filter: &DictFilter) -> i32 {
+    let all = ctx.rows();
+    let mut rows = Vec::new();
+    let mut extra = Vec::new();
+    for (i, r) in all.into_iter().enumerate() {
+        let (pair, kind) = pair_kind(ctx, &r);
+        let keep =
+            crate::dictident::pair_matches(pair.as_ref(), &filter.from, &filter.to, filter.both)
+                && (filter.kind.is_empty() || filter.kind == kind);
+        if keep {
+            extra.push((i, pair_text(&pair), kind));
+            rows.push(r);
+        }
+    }
     if names {
         for r in &rows {
             println!("{}", r.name);
@@ -1114,8 +1309,8 @@ fn cmd_dicts(ctx: &mut Ctx, as_json: bool, names: bool) -> i32 {
     if as_json {
         print_json(&Value::Array(
             rows.iter()
-                .enumerate()
-                .map(|(i, r)| row_json(i, r))
+                .zip(&extra)
+                .map(|(r, (i, p, k))| row_json(*i, r, p, k))
                 .collect(),
         ));
         return 0;
@@ -1126,14 +1321,20 @@ fn cmd_dicts(ctx: &mut Ctx, as_json: bool, names: bool) -> i32 {
     }
     let t: Vec<Vec<String>> = rows
         .iter()
-        .enumerate()
-        .map(|(i, r)| {
+        .zip(&extra)
+        .map(|(r, (i, p, k))| {
             vec![
                 (i + 1).to_string(),
                 if r.enabled { "yes" } else { "no" }.into(),
                 r.name.clone(),
                 r.format.clone(),
                 group(r.word_count),
+                if p.is_empty() {
+                    "?".into()
+                } else {
+                    p.replace('-', "→")
+                },
+                k.to_string(),
                 format!(
                     "{}{}",
                     r.path.display(),
@@ -1144,7 +1345,10 @@ fn cmd_dicts(ctx: &mut Ctx, as_json: bool, names: bool) -> i32 {
         .collect();
     println!(
         "{}",
-        table(&t, &["#", "on", "name", "format", "words", "path"])
+        table(
+            &t,
+            &["#", "on", "name", "format", "words", "pair", "kind", "path"]
+        )
     );
     let total: i64 = rows
         .iter()
@@ -1924,10 +2128,35 @@ pub fn run(args: Vec<String>) -> Outcome {
             names,
             export,
             export_format,
+            lang_from,
+            lang_to,
+            both,
+            kind,
         }) => match export {
             Some(f) => center_cli::export_list(&ctx, &f, export_format.as_deref().unwrap_or("")),
-            None => cmd_dicts(&mut ctx, json, names),
+            None => {
+                let filter = DictFilter {
+                    from: lang_from.unwrap_or_default().to_uppercase(),
+                    to: lang_to.unwrap_or_default().to_uppercase(),
+                    both,
+                    kind: kind.unwrap_or_default(),
+                };
+                cmd_dicts(&mut ctx, json, names, &filter)
+            }
         },
+        Some(Cmd::Pairs {
+            matrix,
+            enabled,
+            json,
+        }) => cmd_pairs(&mut ctx, matrix, enabled, json),
+        Some(Cmd::Langs {
+            name,
+            lang_from,
+            lang_to,
+            kind,
+            clear,
+            json,
+        }) => cmd_langs(&mut ctx, &name, lang_from, lang_to, kind, clear, json),
         Some(Cmd::Center(c)) => center_cli::run(&mut ctx, c),
         Some(Cmd::Add {
             paths,

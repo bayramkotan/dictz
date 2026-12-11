@@ -48,6 +48,14 @@
   "details of a dictionary (name or file)"
  ],
  [
+  "pairs",
+  "language pairs of the dictionaries (--matrix: a table)"
+ ],
+ [
+  "langs",
+  "show or set a dictionary's languages and kind by hand"
+ ],
+ [
   "reindex",
   "rebuild the search index"
  ],

@@ -19,7 +19,7 @@
 //! Library-only use (no GUI dependencies):
 //!
 //! ```toml
-//! dictz = { version = "0.3.2", default-features = false }
+//! dictz = { version = "0.3.3", default-features = false }
 //! ```
 //!
 //! ```no_run
@@ -38,6 +38,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 pub mod articles;
+#[cfg(feature = "audio")]
+pub mod audiodecode;
 pub mod audiodsp;
 pub mod audioplay;
 pub mod autostart;
