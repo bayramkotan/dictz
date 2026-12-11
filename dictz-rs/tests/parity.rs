@@ -540,3 +540,36 @@ fn audio_players_match_python_edition() {
     body.extend(std::iter::repeat_n(0u8, tail));
     assert_eq!(wav(&body, 16000, 1, 2), hex(&pcm[1]));
 }
+
+/// Plain-text articles are marked the same way in both editions (0.3.1):
+/// `dictz/core/prettytext.py` wrote `pretty_golden.json`.
+#[test]
+fn plain_text_marked_like_python() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/data/parity");
+    let samples: Vec<String> =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("pretty_samples.json")).unwrap())
+            .unwrap();
+    let golden: Vec<String> =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("pretty_golden.json")).unwrap())
+            .unwrap();
+    assert_eq!(samples.len(), golden.len());
+    for (s, g) in samples.iter().zip(&golden) {
+        assert_eq!(&dictz::pretty::pretty_text(s), g, "sample {s:?}");
+    }
+}
+
+/// A definition is HTML only with a real tag, in both editions (0.3.1).
+#[test]
+fn html_detected_like_python() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/data/parity");
+    let cases: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("html_detect.json")).unwrap())
+            .unwrap();
+    for (s, want) in &cases {
+        assert_eq!(
+            dictz::html::looks_like_html(s),
+            want.as_bool().unwrap(),
+            "{s:?}"
+        );
+    }
+}

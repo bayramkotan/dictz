@@ -141,7 +141,7 @@ pub struct Http {
 impl Http {
     /// `timeout` seconds; `proxy` as in the setting.
     pub fn new(timeout: f64, proxy: &str) -> Self {
-        let mut b = ureq::AgentBuilder::new()
+        let mut b = crate::tls::agent_builder()
             .timeout_connect(Duration::from_secs_f64(timeout.max(1.0)))
             .timeout_read(Duration::from_secs_f64(timeout.max(1.0)))
             .user_agent(&user_agent());

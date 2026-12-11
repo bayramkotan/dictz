@@ -294,7 +294,7 @@ pub fn remote_sound(url: &str) -> Option<Vec<u8>> {
 #[cfg(feature = "center")]
 fn download(url: &str) -> Option<Vec<u8>> {
     use std::io::Read;
-    let agent = ureq::AgentBuilder::new()
+    let agent = crate::tls::agent_builder()
         .timeout(std::time::Duration::from_secs(20))
         .user_agent(&crate::center::net::user_agent())
         .build();

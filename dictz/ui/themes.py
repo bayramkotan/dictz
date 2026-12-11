@@ -235,7 +235,8 @@ details.dict[open] > summary .chev {{ transform: none; }}
 .dz-num, .dz-lab {{ color: {violet}; font-weight: 700; }}
 .dz-ex {{ color: {green}; border-left: 3px solid {green_bar}; padding-left: 8px; margin: 3px 0 5px 0; }}
 span.ex {{ color: {green}; }}
-.dz-tag, .dz-tr, .dz-forms, .dz-ety, .dz-pron {{ color: {muted}; }}
+.dz-tag, .dz-tr, .dz-forms, .dz-ety, .dz-pron, .dz-paren {{ color: {muted}; }}
+.definition.dz-plain {{ white-space: pre-wrap; }}
 .dz-tag {{ font-size: .8em; }}
 .dz-head {{ margin-bottom: 2px; }}
 a.dz-snd {{ text-decoration: none; }}

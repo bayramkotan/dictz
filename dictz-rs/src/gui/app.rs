@@ -1841,10 +1841,11 @@ impl DictzApp {
     fn groups(entries: Vec<DictionaryEntry>) -> Vec<Group> {
         let mut out: Vec<Group> = Vec::new();
         for e in entries {
+            // plain text gets its parts marked (0.3.1), then drawn like HTML
             let lines = if html::looks_like_html(&e.definition) {
                 html::parse(&e.definition)
             } else {
-                html::plain_to_lines(&e.definition)
+                html::parse(&crate::pretty::pretty_text(&e.definition))
             };
             let a = Article {
                 headword: e.headword,

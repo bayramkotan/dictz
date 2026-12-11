@@ -45,7 +45,9 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
 }
 
 fn get_json(url: &str) -> Result<serde_json::Value, String> {
-    let resp = ureq::get(url)
+    let resp = crate::tls::agent_builder()
+        .build()
+        .get(url)
         .set("User-Agent", &user_agent())
         .set("Accept", "application/json")
         .timeout(std::time::Duration::from_secs(20))
@@ -151,7 +153,9 @@ pub fn cleanup_old_binary() {
 }
 
 fn download(url: &str) -> Result<Vec<u8>, String> {
-    let resp = ureq::get(url)
+    let resp = crate::tls::agent_builder()
+        .build()
+        .get(url)
         .set("User-Agent", &user_agent())
         .timeout(std::time::Duration::from_secs(300))
         .call()

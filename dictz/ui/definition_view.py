@@ -11,6 +11,7 @@ from urllib.parse import quote
 from PySide6.QtCore import QUrl, Signal
 from PySide6.QtWidgets import QTextBrowser, QVBoxLayout, QWidget
 
+from ..core import htmltext, prettytext
 from ..core.i18n import percent, t
 from ..parsers.base import DictionaryEntry
 from ..storage.settings import Preferences
@@ -218,12 +219,11 @@ class DefinitionView(QWidget):
     @staticmethod
     def _article(e: DictionaryEntry, dark: bool, plain: bool = False) -> str:
         definition = plainview.readable_colors(e.definition, dark)
-        if "<" in definition and ">" in definition:
+        if htmltext.looks_like_html(definition):
             body = f'<div class="definition">{definition}</div>'
-        elif plain:
-            body = f'<div class="definition">{html.escape(definition).replace(chr(10), "<br>")}</div>'
         else:
-            body = f'<div class="definition"><pre>{html.escape(definition)}</pre></div>'
+            # plain text gets its parts marked and coloured (0.3.1)
+            body = f'<div class="definition dz-plain">{prettytext.pretty_text(definition)}</div>'
         return f'<div class="article"><div class="headword">{html.escape(e.headword)}</div>{body}</div>'
 
     def _plain_entries(self, entries: list[DictionaryEntry], dark: bool) -> str:

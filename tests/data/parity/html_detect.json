@@ -1,0 +1,16 @@
+{
+ "a < b": false,
+ "<b>x</b>": true,
+ "house <n> a building": false,
+ "x <adj.> y": false,
+ "a <br/> b": true,
+ "<font color=red>r</font>": true,
+ "</div>": true,
+ "<BR>": true,
+ "<k>w</k>": true,
+ "if a<b and c>d": true,
+ "<b": false,
+ "<span\tclass=x>": true,
+ "<bé>": false,
+ "<sub>2": true
+}

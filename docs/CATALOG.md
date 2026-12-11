@@ -96,7 +96,7 @@ A file is an object or simply its address.
 | `name` | default: the last part of the address |
 | `size` | bytes (the download is checked against it) |
 | `sha256`, `sha512`, `md5` | checksums; when one is given and the setting `center.verify_checksums` is on, a file that does not match is not installed |
-| `archive` | `zip`, `tar`, `tar.gz`, `tar.xz`, `tar.bz2` (unpacked by dictz), `7z`, `rar` (not unpacked); default from the name |
+| `archive` | `zip`, `tar`, `tar.gz`, `tar.xz`, `tar.bz2` (unpacked by dictz), `7z`, `rar` (unpacked through an installed 7-Zip, unar, bsdtar or unrar — Windows 10+ has bsdtar as `tar`); default from the name |
 
 A StarDict set (`.ifo`, `.idx`, `.dict.dz`, `.syn`) or an MDict pair
 (`.mdx` + `.mdd`) is **one** dictionary with several files. A DSL may bring

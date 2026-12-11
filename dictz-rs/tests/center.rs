@@ -388,3 +388,47 @@ fn retired_builtin_addresses_move() {
     assert!(!center.join("cache/freemdict.json").exists());
     assert_eq!(src.data()["default"], "dictz-data");
 }
+
+/// .7z through an installed unpacker (0.3.1), like the Python edition.
+#[test]
+fn unpack_7z_through_an_installed_tool() {
+    let Some(sz) = dictz::audioplay::which("7z") else {
+        eprintln!("no 7z here");
+        return;
+    };
+    let root = std::env::temp_dir().join(format!("dictz-7z-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let src = root.join("src").join("pack");
+    std::fs::create_dir_all(src.join("inner")).unwrap();
+    std::fs::write(src.join("a.ifo"), "x").unwrap();
+    std::fs::write(src.join("inner").join("b.dsl"), "#NAME x").unwrap();
+    let arch = root.join("pack.7z");
+    let ok = std::process::Command::new(sz)
+        .args(["a", "-y"])
+        .arg(&arch)
+        .arg("pack")
+        .current_dir(root.join("src"))
+        .output()
+        .unwrap()
+        .status
+        .success();
+    assert!(ok);
+    let dest = root.join("out");
+    let got = dictz::center::install::unpack(&arch, "7z", &dest).unwrap();
+    let mut names: Vec<String> = got
+        .iter()
+        .map(|p| {
+            p.strip_prefix(&dest)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/")
+        })
+        .collect();
+    names.sort();
+    assert_eq!(names, ["pack/a.ifo", "pack/inner/b.dsl"]);
+    assert!(std::fs::read_dir(&dest)
+        .unwrap()
+        .flatten()
+        .all(|e| !e.file_name().to_string_lossy().starts_with(".unpack-")));
+    let _ = std::fs::remove_dir_all(&root);
+}

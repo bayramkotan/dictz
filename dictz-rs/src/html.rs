@@ -67,10 +67,123 @@ impl Line {
     }
 }
 
-/// `true` when a definition should be treated as HTML (same rule as the
-/// Python edition).
+/// Tags that make a definition HTML (0.3.1): a plain-text dictionary's
+/// "<n>" or "a < b > c" is not one, so it gets its parts coloured instead.
+const HTML_TAGS: &[&str] = &[
+    "a",
+    "abbr",
+    "abr",
+    "address",
+    "article",
+    "aside",
+    "audio",
+    "b",
+    "big",
+    "blockquote",
+    "body",
+    "br",
+    "c",
+    "center",
+    "cite",
+    "co",
+    "code",
+    "col",
+    "dd",
+    "del",
+    "details",
+    "dfn",
+    "div",
+    "dl",
+    "dt",
+    "dtrn",
+    "em",
+    "embed",
+    "ex",
+    "figure",
+    "font",
+    "footer",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hr",
+    "html",
+    "i",
+    "iframe",
+    "img",
+    "ins",
+    "k",
+    "kbd",
+    "kref",
+    "li",
+    "link",
+    "mark",
+    "meta",
+    "nobr",
+    "ol",
+    "p",
+    "pre",
+    "q",
+    "rref",
+    "ruby",
+    "s",
+    "samp",
+    "section",
+    "small",
+    "source",
+    "span",
+    "strike",
+    "strong",
+    "style",
+    "sub",
+    "summary",
+    "sup",
+    "svg",
+    "table",
+    "tbody",
+    "td",
+    "th",
+    "thead",
+    "title",
+    "tr",
+    "tt",
+    "u",
+    "ul",
+    "var",
+    "video",
+    "wbr",
+];
+
+/// True when `s` holds a real HTML (or XDXF) tag such as `<b>`, `</div>`,
+/// `<br/>` or `<font color=red>`. Same as `htmltext.py`.
 pub fn looks_like_html(s: &str) -> bool {
-    s.contains('<') && s.contains('>')
+    let b = s.as_bytes();
+    let mut i = 0;
+    while let Some(p) = s[i..].find('<') {
+        let at = i + p;
+        let mut j = at + 1;
+        if b.get(j) == Some(&b'/') {
+            j += 1;
+        }
+        let mut k = j;
+        while k < b.len() && b[k].is_ascii_alphanumeric() {
+            k += 1;
+        }
+        if k > j
+            && k < b.len()
+            && (b[k] == b'>' || b[k] == b'/' || b" \t\n\r\x0c".contains(&b[k]))
+            && HTML_TAGS.contains(&s[j..k].to_ascii_lowercase().as_str())
+            && s[k..].contains('>')
+        {
+            return true;
+        }
+        i = at + 1;
+    }
+    false
 }
 
 /// Plain text → lines (newlines kept).
@@ -596,9 +709,8 @@ pub fn parse(html: &str) -> Vec<Line> {
                             indent += 1.0;
                         }
                         "ex" => st.color = Some([0x2E, 0x7D, 0x46]),
-                        "dz-tag" | "dz-tr" | "dz-forms" | "dz-ety" | "dz-pron" | "sec" => {
-                            st.color = Some([0x80, 0x80, 0x80])
-                        }
+                        "dz-tag" | "dz-tr" | "dz-forms" | "dz-ety" | "dz-pron" | "dz-paren"
+                        | "sec" => st.color = Some([0x80, 0x80, 0x80]),
                         "dz-src" => {
                             st.bold = true;
                             st.scale *= 0.85;

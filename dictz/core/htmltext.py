@@ -384,8 +384,26 @@ def plain_to_lines(text: str) -> list[Line]:
     return [Line(0.0, [("text", ln, None, False, False)] if ln else []) for ln in text.split("\n")]
 
 
+# Tags that make a definition HTML (0.3.1): a plain-text dictionary's "<n>"
+# or "a < b > c" is not one, so it gets its parts coloured instead.
+_HTML_TAGS = frozenset(["a", "abbr", "abr", "address", "article", "aside", "audio", "b", "big", "blockquote", "body", "br", "c", "center", "cite", "co", "code", "col", "dd", "del", "details", "dfn", "div", "dl", "dt", "dtrn", "em", "embed", "ex", "figure", "font", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr", "html", "i", "iframe", "img", "ins", "k", "kbd", "kref", "li", "link", "mark", "meta", "nobr", "ol", "p", "pre", "q", "rref", "ruby", "s", "samp", "section", "small", "source", "span", "strike", "strong", "style", "sub", "summary", "sup", "svg", "table", "tbody", "td", "th", "thead", "title", "tr", "tt", "u", "ul", "var", "video", "wbr"])
+
+
 def looks_like_html(s: str) -> bool:
-    return "<" in s and ">" in s
+    """True when ``s`` holds a real HTML (or XDXF) tag such as ``<b>``,
+    ``</div>``, ``<br/>`` or ``<font color=red>``. Same as ``html.rs``."""
+    i = s.find("<")
+    while i != -1:
+        j = i + 1
+        if j < len(s) and s[j] == "/":
+            j += 1
+        k = j
+        while k < len(s) and s[k].isascii() and s[k].isalnum():
+            k += 1
+        if j < k < len(s) and s[k] in ">/ \t\n\r\f" and s[j:k].lower() in _HTML_TAGS and s.find(">", k) != -1:
+            return True
+        i = s.find("<", i + 1)
+    return False
 
 
 def lines_to_text(lines: list[Line]) -> str:

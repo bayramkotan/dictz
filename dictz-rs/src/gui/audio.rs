@@ -209,8 +209,12 @@ fn play_inline(req: &Request, gen: u64) -> Result<(), String> {
     let samples: Vec<f32> = source.convert_samples::<f32>().collect();
     // the device's own rate (what OutputStream::try_default opens), so rodio
     // does not convert again with its linear interpolation
-    let out_rate = rodio::cpal::default_host()
-        .default_output_device()
+    let device = rodio::cpal::default_host().default_output_device();
+    let device_name = device
+        .as_ref()
+        .and_then(|d| d.name().ok())
+        .unwrap_or_default();
+    let out_rate = device
         .and_then(|d| d.default_output_config().ok())
         .map(|c| c.sample_rate().0)
         .unwrap_or(rate);
@@ -225,8 +229,11 @@ fn play_inline(req: &Request, gen: u64) -> Result<(), String> {
     if GENERATION.load(Ordering::SeqCst) != gen {
         return Ok(()); // another sound came while this one was prepared
     }
-    let (_stream, handle) = rodio::OutputStream::try_default().map_err(|e| e.to_string())?;
-    let sink = rodio::Sink::try_new(&handle).map_err(|e| e.to_string())?;
+    let sink = match rodio::Sink::try_new(&output(&device_name, false)?) {
+        Ok(s) => s,
+        // the device went away: open it again once
+        Err(_) => rodio::Sink::try_new(&output(&device_name, true)?).map_err(|e| e.to_string())?,
+    };
     sink.append(rodio::buffer::SamplesBuffer::new(channels, out_rate, pcm));
     while !sink.empty() {
         if GENERATION.load(Ordering::SeqCst) != gen {
@@ -235,9 +242,46 @@ fn play_inline(req: &Request, gen: u64) -> Result<(), String> {
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    // keep the stream open until the device has played its buffer
-    std::thread::sleep(Duration::from_millis(150));
     Ok(())
+}
+
+/// One sound output for the whole run (0.3.1). Opening a new ALSA /
+/// PulseAudio stream for every sound clicked and sometimes cut the start of
+/// short words on Linux; now the stream is kept by a small thread and opened
+/// again only when the default device changes (headphones) or fails.
+#[cfg(feature = "audio")]
+fn output(device: &str, fresh: bool) -> Result<rodio::OutputStreamHandle, String> {
+    use std::sync::mpsc;
+    type Kept = (String, rodio::OutputStreamHandle, mpsc::Sender<()>);
+    static OUT: Mutex<Option<Kept>> = Mutex::new(None);
+    let mut slot = OUT.lock().map_err(|e| e.to_string())?;
+    if !fresh {
+        if let Some((name, h, _)) = slot.as_ref() {
+            if name == device {
+                return Ok(h.clone());
+            }
+        }
+    }
+    // dropping the old sender ends the old keeper thread and its stream
+    slot.take();
+    let (ready_tx, ready_rx) = mpsc::channel();
+    let (stop_tx, stop_rx) = mpsc::channel::<()>();
+    std::thread::Builder::new()
+        .name("dictz-audio-out".into())
+        .spawn(move || match rodio::OutputStream::try_default() {
+            Ok((stream, handle)) => {
+                let _ = ready_tx.send(Ok(handle));
+                let _ = stop_rx.recv(); // until a new stream replaces this one
+                drop(stream);
+            }
+            Err(e) => {
+                let _ = ready_tx.send(Err(e.to_string()));
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    let handle = ready_rx.recv().map_err(|e| e.to_string())??;
+    *slot = Some((device.to_string(), handle.clone(), stop_tx));
+    Ok(handle)
 }
 
 #[cfg(not(feature = "audio"))]

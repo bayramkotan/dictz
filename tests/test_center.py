@@ -378,3 +378,38 @@ def test_retired_builtin_addresses_move(tmp_path: Path) -> None:
     assert src.data()["default"] == "dictz-data"
     stored = json.loads((center / "sources.json").read_text(encoding="utf-8"))
     assert next(s for s in stored["sources"] if s["id"] == "huzheng")["url"] == "https://stardict.uber.space/"
+
+
+@pytest.mark.skipif(not (__import__("shutil").which("7z") or __import__("shutil").which("bsdtar")),
+                    reason="no 7z / bsdtar here")
+def test_unpack_7z_through_an_installed_tool(tmp_path: Path) -> None:
+    import shutil
+    import subprocess
+
+    src = tmp_path / "src" / "pack"
+    src.mkdir(parents=True)
+    (src / "a.ifo").write_text("StarDict's dict ifo file\n", encoding="utf-8")
+    (src / "inner").mkdir()
+    (src / "inner" / "b.dsl").write_text("#NAME x\n", encoding="utf-8")
+    arch = tmp_path / "pack.7z"
+    if shutil.which("7z"):
+        subprocess.run(["7z", "a", "-y", str(arch), "pack"], cwd=tmp_path / "src", check=True,
+                       capture_output=True)
+    else:
+        subprocess.run(["bsdtar", "--format", "7zip", "-cf", str(arch), "pack"], cwd=tmp_path / "src",
+                       check=True)
+    dest = tmp_path / "out"
+    got = unpack(arch, "7z", dest)
+    names = sorted(p.relative_to(dest).as_posix() for p in got)
+    assert names == ["pack/a.ifo", "pack/inner/b.dsl"]
+    assert not [p for p in dest.iterdir() if p.name.startswith(".unpack-")]
+
+
+def test_unpack_rar_without_a_tool_says_what_to_install(tmp_path: Path, monkeypatch) -> None:
+    from dictz.center import install
+
+    monkeypatch.setattr(install, "_archive_tools", lambda: [])
+    arch = tmp_path / "x.rar"
+    arch.write_bytes(b"Rar!\x1a\x07\x00")
+    with pytest.raises(install.InstallError, match="7-Zip"):
+        unpack(arch, "rar", tmp_path / "out")

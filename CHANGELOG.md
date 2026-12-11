@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-11
+
+His words: "önce dictz desktop'un tüm problemlerini halledelim ve yeni versiyonu çıkaralım".
+
+### Added
+- **Plain-text dictionaries in colour, in both editions** (like the phone since dictz-mobile 0.3.0): pronunciations (`/haʊs/`, `[haʊs]`) teal, parts of speech (`<n>`, `n.`, `adj.`, `isim`, `sıfat` …) amber, sense numbers (`1.`, `2)`, `a)`) and labels (`Syn:`, `See also:`) violet, examples (`e.g.`, `örnek:`, quotes) green with a side bar, remarks in parentheses muted. Indentation is kept. Python `core/prettytext.py`, Rust `pretty.rs`; both checked against one golden file.
+- **`.7z` and `.rar` downloads are unpacked** through an installed 7-Zip (`7z`, `7zz`, `7za`), unar, bsdtar or unrar — Windows 10 and later have bsdtar as `tar`, so nothing extra is needed there. Only regular files that stay inside the target folder are kept. Without such a program the message says what to install.
+
+### Fixed
+- A plain-text article with `<n>` or "a < b > c" was taken for HTML and its text disappeared; a definition is HTML now only when it has a real tag (`<b>`, `<br/>`, `<font …>`, XDXF's `<k>` …). Same rule in both editions.
+- Rust: HTTPS trusts the system's certificates as well as the bundled ones, so the Dictionary Center, web sounds and `dct update` work behind a company proxy that re-signs HTTPS (the Python edition already did).
+- Rust: one sound output is kept open for the whole run instead of a new one per sound (on Linux the start of short words was sometimes cut); it is opened again when the default device changes.
+
 ## [0.3.0] — 2026-12-09
 
 His words: "Peki çok daha büyük sözlükler bulamaz mıyız? … ekle o zaman. Bunun dışında bütün problemleri hallet ve dictz ile dictz-mobile'ın yeni versiyonlarını çıkar".

@@ -19,7 +19,7 @@
 //! Library-only use (no GUI dependencies):
 //!
 //! ```toml
-//! dictz = { version = "0.3.0", default-features = false }
+//! dictz = { version = "0.3.1", default-features = false }
 //! ```
 //!
 //! ```no_run
@@ -64,6 +64,7 @@ pub mod loading;
 pub mod matching;
 pub mod media;
 pub mod paths;
+pub mod pretty;
 pub mod query;
 pub mod registry;
 pub mod scancache;
@@ -74,6 +75,8 @@ pub mod shortcuts;
 pub mod stardict;
 pub mod suggest;
 pub mod text;
+#[cfg(any(feature = "center", feature = "update"))]
+pub mod tls;
 #[cfg(feature = "update")]
 pub mod updater;
 mod wordtable;

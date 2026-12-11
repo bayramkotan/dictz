@@ -169,4 +169,5 @@ p {{ margin-top: 2px; margin-bottom: 2px; }}
 .dz-tr {{ color: {muted}; }}
 .dz-forms {{ color: {muted}; }}
 .dz-ety {{ color: {muted}; }}
+.dz-paren {{ color: {muted}; }}
 """

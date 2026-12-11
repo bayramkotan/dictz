@@ -213,11 +213,176 @@ pub fn unpack(archive: &Path, kind: &str, dest: &Path) -> Result<Vec<PathBuf>, I
             let _ = fs::remove_file(&tmp);
             res
         }
+        "7z" | "rar" => unpack_with_tool(archive, kind, dest, &name),
         k => Err(err(format!(
             "{}: {} archives are not supported — unpack it yourself and add the folder",
             name, k
         ))),
     }
+}
+
+/// The unpackers tried for .7z / .rar (0.3.1), as (program, kinds): 7-Zip,
+/// unar and bsdtar read both (Windows 10+ has bsdtar as `tar`), unrar only
+/// RAR. Same list as `install.py`.
+pub fn archive_tools() -> Vec<(PathBuf, &'static [&'static str])> {
+    const BOTH: &[&str] = &["7z", "rar"];
+    let tools: [(&str, &'static [&'static str]); 7] = [
+        ("7z", BOTH),
+        ("7zz", BOTH),
+        ("7za", &["7z"]),
+        ("7zr", &["7z"]),
+        ("unar", BOTH),
+        ("bsdtar", BOTH),
+        ("unrar", &["rar"]),
+    ];
+    let mut out: Vec<(PathBuf, &'static [&'static str])> = tools
+        .iter()
+        .filter_map(|(p, k)| crate::audioplay::which(p).map(|x| (x, *k)))
+        .collect();
+    if cfg!(windows) {
+        for var in ["PROGRAMFILES", "PROGRAMFILES(X86)"] {
+            let base = std::env::var_os(var)
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("C:/Program Files"));
+            let exe = base.join("7-Zip").join("7z.exe");
+            if exe.is_file() {
+                out.push((exe, BOTH));
+            }
+        }
+        if let Some(tar) = crate::audioplay::which("tar") {
+            out.push((tar, BOTH)); // Windows' tar is bsdtar (libarchive)
+        }
+    }
+    out
+}
+
+fn tool_command(prog: &Path, archive: &Path, out_dir: &Path) -> std::process::Command {
+    let name = prog
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    let mut c = std::process::Command::new(prog);
+    if name.starts_with("7z") {
+        c.arg("x")
+            .arg("-y")
+            .arg(format!("-o{}", out_dir.display()))
+            .arg(archive);
+    } else if name == "unar" {
+        c.args(["-q", "-f", "-o"]).arg(out_dir).arg(archive);
+    } else if name == "unrar" {
+        let mut d = out_dir.as_os_str().to_owned();
+        d.push(std::path::MAIN_SEPARATOR_STR);
+        c.args(["x", "-y", "-o+"]).arg(archive).arg(d);
+    } else {
+        c.args(["-x", "-f"]).arg(archive).arg("-C").arg(out_dir); // bsdtar / Windows tar
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    c
+}
+
+fn regular_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    if let Ok(rd) = fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                regular_files(&e.path(), out);
+            } else if ft.is_file() {
+                out.push(e.path()); // links are skipped
+            }
+        }
+    }
+}
+
+/// .7z / .rar through an installed unpacker into a temporary folder, then only
+/// the regular files that stay inside `dest` are moved in.
+fn unpack_with_tool(
+    archive: &Path,
+    kind: &str,
+    dest: &Path,
+    name: &str,
+) -> Result<Vec<PathBuf>, InstallError> {
+    let tools: Vec<PathBuf> = archive_tools()
+        .into_iter()
+        .filter(|(_, k)| k.contains(&kind))
+        .map(|(p, _)| p)
+        .collect();
+    if tools.is_empty() {
+        return Err(err(format!(
+            "{}: no program to unpack .{} — install 7-Zip (7z) or unar, or unpack it yourself and add the folder",
+            name, kind
+        )));
+    }
+    let mut errors = Vec::new();
+    for (n, prog) in tools.iter().enumerate() {
+        let tmp = dest.join(format!(".unpack-{}-{}", std::process::id(), n));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).map_err(|e| err(e.to_string()))?;
+        let pname = prog
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let res = tool_command(prog, archive, &tmp).output();
+        let mut files = Vec::new();
+        regular_files(&tmp, &mut files);
+        match res {
+            Ok(o) if o.status.success() && !files.is_empty() => {
+                let mut out = Vec::new();
+                for f in files {
+                    let rel = f
+                        .strip_prefix(&tmp)
+                        .map(|r| r.to_string_lossy().replace('\\', "/"))
+                        .unwrap_or_default();
+                    let Some(t) = safe_target(dest, &rel) else {
+                        continue;
+                    };
+                    if let Some(p) = t.parent() {
+                        let _ = fs::create_dir_all(p);
+                    }
+                    if fs::rename(&f, &t).is_err() {
+                        fs::copy(&f, &t).map_err(|e| err(e.to_string()))?;
+                    }
+                    out.push(t);
+                }
+                let _ = fs::remove_dir_all(&tmp);
+                return Ok(out);
+            }
+            Ok(o) => {
+                let msg = String::from_utf8_lossy(if o.stderr.is_empty() {
+                    &o.stdout
+                } else {
+                    &o.stderr
+                })
+                .trim()
+                .chars()
+                .rev()
+                .take(200)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect::<String>();
+                errors.push(format!(
+                    "{}: {}",
+                    pname,
+                    if msg.is_empty() {
+                        o.status.to_string()
+                    } else {
+                        msg
+                    }
+                ));
+            }
+            Err(e) => errors.push(format!("{}: {}", pname, e)),
+        }
+        let _ = fs::remove_dir_all(&tmp);
+    }
+    Err(err(format!(
+        "{}: cannot unpack ({})",
+        name,
+        errors.join("; ")
+    )))
 }
 
 /// Dictionary files dictz opens inside `folder` (sorted).

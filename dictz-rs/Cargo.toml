@@ -1,6 +1,6 @@
 [package]
 name = "dictz"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 rust-version = "1.89"
 authors = ["Bayram Kotan"]
@@ -56,9 +56,9 @@ cli = ["dep:clap", "center"]
 gui = ["dep:eframe", "dep:egui_extras", "dep:rfd", "dep:image", "dep:raw-window-handle", "dep:ar-reshaper",
        "dep:unicode-bidi", "center"]
 audio = ["dep:rodio"]
-update = ["dep:ureq", "dep:tar"]
+update = ["dep:ureq", "dep:tar", "dep:rustls", "dep:rustls-native-certs", "dep:webpki-roots"]
 # the Dictionary Center: sources, catalogs, downloads, install, import / export
-center = ["dep:ureq", "dep:tar", "dep:regex", "dep:sha2", "dep:md-5", "dep:lzma-rs", "dep:bzip2"]
+center = ["dep:ureq", "dep:tar", "dep:rustls", "dep:rustls-native-certs", "dep:webpki-roots", "dep:regex", "dep:sha2", "dep:md-5", "dep:lzma-rs", "dep:bzip2"]
 scan = ["gui", "dep:arboard", "dep:clipboard-master", "dep:global-hotkey", "dep:mouse_position",
         "dep:tray-icon", "dep:ksni", "dep:x11rb"]
 
@@ -71,6 +71,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 clap = { version = "4.5", optional = true, features = ["derive", "wrap_help"] }
 ureq = { version = "2.12", optional = true, default-features = false, features = ["tls", "gzip", "proxy-from-env"] }
+# HTTPS trusts the system's certificates too (0.3.1: company proxies that re-sign HTTPS)
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "logging", "std", "tls12"] }
+rustls-native-certs = { version = "0.8", optional = true }
+webpki-roots = { version = "0.26", optional = true }
 tar = { version = "0.4", optional = true, default-features = false }
 # Dictionary Center: patterns, checksums, .tar.xz / .tar.bz2 (pure Rust)
 regex = { version = "1", optional = true, default-features = false, features = ["std", "unicode", "perf"] }

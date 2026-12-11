@@ -363,6 +363,11 @@ def write_golden() -> None:
     seen: set[str] = set()
     pairs = [[t, to_text(t)] for t in texts if not (t in seen or seen.add(t))]
     (HERE / "text_golden.json").write_text(json.dumps(pairs, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    from dictz.core.prettytext import pretty_text  # plain-text articles (0.3.1)
+
+    samples = json.loads((HERE / "pretty_samples.json").read_text(encoding="utf-8"))
+    (HERE / "pretty_golden.json").write_text(
+        json.dumps([pretty_text(s) for s in samples], ensure_ascii=False, indent=1), encoding="utf-8")
     from dictz.storage.settings import schema_as_json
 
     (HERE / "settings_schema.json").write_text(

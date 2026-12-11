@@ -17,9 +17,13 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import os
 import re
 import shutil
+import subprocess
+import sys
 import tarfile
+import tempfile
 import threading
 import time
 import zipfile
@@ -123,7 +127,76 @@ def unpack(archive: Path, kind: str, dest: Path) -> list[Path]:
         except (tarfile.TarError, EOFError, OSError) as e:
             raise InstallError(f"{archive.name}: cannot unpack ({e})") from e
         return out
+    if kind in ("7z", "rar"):
+        return _unpack_with_tool(archive, kind, dest)
     raise InstallError(f"{archive.name}: {kind} archives are not supported — unpack it yourself and add the folder")
+
+
+def _archive_tools() -> list[tuple[str, list[str]]]:
+    """The unpackers tried for .7z / .rar (0.3.1), as (program, kinds):
+    7-Zip, unar and bsdtar read both (Windows 10+ has bsdtar as ``tar``),
+    unrar only RAR. Same list as ``install.rs``."""
+    tools = [("7z", ["7z", "rar"]), ("7zz", ["7z", "rar"]), ("7za", ["7z"]), ("7zr", ["7z"]),
+             ("unar", ["7z", "rar"]), ("bsdtar", ["7z", "rar"]), ("unrar", ["rar"])]
+    out = []
+    for prog, kinds in tools:
+        p = shutil.which(prog)
+        if p:
+            out.append((p, kinds))
+    if sys.platform == "win32":
+        for base in (os.environ.get("PROGRAMFILES"), os.environ.get("PROGRAMFILES(X86)")):
+            exe = Path(base or "C:/Program Files") / "7-Zip" / "7z.exe"
+            if exe.is_file():
+                out.append((str(exe), ["7z", "rar"]))
+        tar = shutil.which("tar")
+        if tar:
+            out.append((tar, ["7z", "rar"]))  # Windows' tar is bsdtar (libarchive)
+    return out
+
+
+def _tool_command(prog: str, archive: Path, out_dir: Path) -> list[str]:
+    name = Path(prog).name.lower().removesuffix(".exe")
+    if name.startswith("7z"):
+        return [prog, "x", "-y", f"-o{out_dir}", str(archive)]
+    if name == "unar":
+        return [prog, "-q", "-f", "-o", str(out_dir), str(archive)]
+    if name == "unrar":
+        return [prog, "x", "-y", "-o+", str(archive), str(out_dir) + os.sep]
+    return [prog, "-x", "-f", str(archive), "-C", str(out_dir)]  # bsdtar / Windows tar
+
+
+def _unpack_with_tool(archive: Path, kind: str, dest: Path) -> list[Path]:
+    """.7z / .rar through an installed unpacker into a temporary folder, then
+    only the regular files that stay inside ``dest`` are moved in."""
+    tools = [p for p, kinds in _archive_tools() if kind in kinds]
+    if not tools:
+        raise InstallError(f"{archive.name}: no program to unpack .{kind} — install 7-Zip (7z) or unar, "
+                           f"or unpack it yourself and add the folder")
+    errors = []
+    for prog in tools:
+        tmp = Path(tempfile.mkdtemp(prefix=".unpack-", dir=dest))
+        try:
+            flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
+            r = subprocess.run(_tool_command(prog, archive, tmp), capture_output=True, text=True,
+                               errors="replace", creationflags=flags)
+            files = [p for p in tmp.rglob("*") if p.is_file() and not p.is_symlink()]
+            if r.returncode != 0 or not files:
+                errors.append(f"{Path(prog).name}: {(r.stderr or r.stdout).strip()[-200:] or r.returncode}")
+                continue
+            out = []
+            for f in files:
+                t = _safe_target(dest, f.relative_to(tmp).as_posix())
+                if t is None:
+                    continue
+                t.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(f), t)
+                out.append(t)
+            return out
+        except OSError as e:
+            errors.append(f"{Path(prog).name}: {e}")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+    raise InstallError(f"{archive.name}: cannot unpack ({'; '.join(errors)})")
 
 
 def dictionary_files(folder: Path) -> list[Path]:
