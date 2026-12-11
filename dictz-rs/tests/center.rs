@@ -304,7 +304,10 @@ fn download_queue_installs_in_the_background() {
         }),
     );
     q.add(e.clone());
-    q.add(e); // queued once
+    // queued once while the first waits or runs; a fast machine (the macOS
+    // runner) can have finished it already, and then downloading the same
+    // dictionary again is allowed — so one or two tasks, never two at once
+    q.add(e);
     let mut installed = None;
     while let Ok(ev) = rx.recv_timeout(std::time::Duration::from_secs(20)) {
         if let QueueEvent::Installed(rec, _) = ev {
@@ -314,9 +317,14 @@ fn download_queue_installs_in_the_background() {
     }
     let rec = installed.expect("installed");
     assert_eq!(rec["files"].as_array().unwrap().len(), 1);
-    assert_eq!(q.snapshot().len(), 1);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while q.active() > 0 && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     std::thread::sleep(std::time::Duration::from_millis(100));
-    assert_eq!(q.snapshot()[0].state, "done");
+    let n = q.snapshot().len();
+    assert!(n == 1 || n == 2, "{n} tasks");
+    assert!(q.snapshot().iter().all(|t| t.state == "done"));
     assert_eq!(q.active(), 0);
 }
 
