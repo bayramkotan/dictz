@@ -121,8 +121,11 @@ enum Action {
     },
     NavBack,
     NavForward,
-    /// Like GoldenDict's "Pronounce word": the first sound of the current tab.
-    PlayFirstSound,
+    /// Like GoldenDict's "Pronounce word", over every sound of the page
+    /// (0.3.2): each press plays the next one, round again after the last.
+    PlayNextSound,
+    /// One sound of the page, by its place in [`App::page_sounds`].
+    PlaySound(usize),
     Random,
     ToggleFavorite,
     Zoom(f64),
@@ -282,6 +285,10 @@ pub struct DictzApp {
 
     tabs: Vec<Tab>,
     current: usize,
+    /// The sound button's place on a page: (tab, its word, sound index).
+    sound_pos: Option<(usize, String, usize)>,
+    /// The same in the scan popup: (word, sound index).
+    popup_sound_pos: Option<(String, usize)>,
     generation: u64,
     nav: Vec<String>,
     nav_cursor: isize,
@@ -404,6 +411,8 @@ impl DictzApp {
             focus_search: true,
             tabs: vec![Tab::welcome()],
             current: 0,
+            sound_pos: None,
+            popup_sound_pos: None,
             generation: 0,
             nav: Vec::new(),
             nav_cursor: -1,
@@ -1114,16 +1123,22 @@ impl DictzApp {
             self.set_pref("scan.dictionary_bar", Value::from(!show_bar));
         }
         if play_first {
-            let first = match &self.popup.content {
-                Content::Articles(groups) => groups.iter().find_map(|g| {
-                    g.articles.iter().find_map(|a| {
-                        render::first_audio(&a.lines).map(|s| (g.dict.clone(), s.to_string()))
-                    })
-                }),
-                _ => None,
+            // the popup's button goes through its page's sounds too (0.3.2)
+            let sounds = match &self.popup.content {
+                Content::Articles(groups) => Self::page_sounds(groups),
+                _ => Vec::new(),
             };
-            if let Some((d, s)) = first {
+            if !sounds.is_empty() {
+                let word = self.popup.word.clone();
+                let i = match &self.popup_sound_pos {
+                    Some((w, i)) if *w == word => (i + 1) % sounds.len(),
+                    _ => 0,
+                };
+                self.popup_sound_pos = Some((word, i));
+                let (d, s, _) = sounds[i].clone();
                 self.play_audio(&d, &s);
+                let text = self.sound_text(&sounds, i);
+                self.set_status(format!("🔊 {text}"), 5);
             }
         }
         for (d, c) in clicks {
@@ -1655,19 +1670,57 @@ impl DictzApp {
         self.update_favorite_flag();
     }
 
-    /// The first sound of a tab's articles, as (dictionary, file).
-    fn first_sound(&self, idx: usize) -> Option<(String, String)> {
-        self.tabs.get(idx)?.groups().iter().find_map(|g| {
-            g.articles.iter().find_map(|a| {
-                render::first_audio(&a.lines).map(|s| (g.dict.clone(), s.to_string()))
+    /// Every sound of a page, as (dictionary, file, label) — the label says
+    /// what it is ("BrE", "AmE", an example …), see [`crate::html::sounds`].
+    fn page_sounds(groups: &[Group]) -> Vec<(String, String, String)> {
+        groups
+            .iter()
+            .flat_map(|g| {
+                g.articles.iter().flat_map(move |a| {
+                    crate::html::sounds(&a.lines)
+                        .into_iter()
+                        .map(move |(n, l)| (g.dict.clone(), n, l))
+                })
             })
-        })
+            .collect()
     }
 
-    fn play_first_sound(&mut self, idx: usize) {
-        if let Some((d, s)) = self.first_sound(idx) {
-            self.play_audio(&d, &s);
+    fn tab_sounds(&self) -> Vec<(String, String, String)> {
+        self.tabs
+            .get(self.current)
+            .map(|t| Self::page_sounds(t.groups()))
+            .unwrap_or_default()
+    }
+
+    /// Where the sound button is on the current page (`None` = not started).
+    fn sound_index(&self) -> Option<usize> {
+        let (tab, word, i) = self.sound_pos.as_ref()?;
+        (*tab == self.current && *word == self.current_word()).then_some(*i)
+    }
+
+    /// "2/14 · Longman DOCE · AmE".
+    fn sound_text(&self, sounds: &[(String, String, String)], i: usize) -> String {
+        let (d, _, label) = &sounds[i];
+        format!(
+            "{}/{} · {} · {}",
+            i + 1,
+            sounds.len(),
+            self.qm.title(d),
+            label
+        )
+    }
+
+    fn play_sound_at(&mut self, i: usize) {
+        let sounds = self.tab_sounds();
+        if sounds.is_empty() {
+            return;
         }
+        let i = i % sounds.len();
+        self.sound_pos = Some((self.current, self.current_word(), i));
+        let (d, n, _) = sounds[i].clone();
+        self.play_audio(&d, &n);
+        let text = self.sound_text(&sounds, i);
+        self.set_status(format!("🔊 {text}"), 5);
     }
 
     fn current_word(&self) -> String {
@@ -2361,6 +2414,14 @@ impl DictzApp {
             self.open_word(&word, None, false);
         } else if let Some(rest) = href.strip_prefix("sound://") {
             self.play_audio(dict, rest);
+            // the toolbar button goes on from the sound clicked in the article
+            if let Some(i) = self
+                .tab_sounds()
+                .iter()
+                .position(|(d, n, _)| d == dict && n == rest)
+            {
+                self.sound_pos = Some((self.current, self.current_word(), i));
+            }
         } else if href.starts_with("http://")
             || href.starts_with("https://")
             || href.starts_with("mailto:")
@@ -2666,7 +2727,11 @@ impl DictzApp {
                 self.fullscreen = !self.fullscreen;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.fullscreen));
             }
-            Action::PlayFirstSound => self.play_first_sound(self.current),
+            Action::PlayNextSound => {
+                let next = self.sound_index().map(|i| i + 1).unwrap_or(0);
+                self.play_sound_at(next);
+            }
+            Action::PlaySound(i) => self.play_sound_at(i),
             Action::CopyWord => {
                 let w = self.current_word();
                 if !w.is_empty() {
@@ -2931,7 +2996,7 @@ impl DictzApp {
         sc(cmd, Key::O, Action::AddDictionaryDialog);
         sc(cmd, Key::M, Action::OpenManager);
         sc(cmd, Key::Q, Action::Quit);
-        sc(Modifiers::ALT, Key::S, Action::PlayFirstSound);
+        sc(Modifiers::ALT, Key::S, Action::PlayNextSound);
         sc(Modifiers::ALT, Key::ArrowLeft, Action::NavBack);
         sc(Modifiers::ALT, Key::ArrowRight, Action::NavForward);
         if ctx.input_mut(|i| i.consume_shortcut(&KeyboardShortcut::new(cmd, Key::W))) {
@@ -3285,12 +3350,73 @@ impl DictzApp {
                 {
                     actions.push(Action::ToggleFavorite);
                 }
-                // like GoldenDict's "Pronounce word": the first sound, only when pressed
-                let can_play = self.first_sound(self.current).is_some();
-                let tip = format!("{} (Alt+S)", tr("Sesi çal"));
-                if uiicons::button(ui, "sound", &tip, false, can_play).clicked() {
-                    actions.push(Action::PlayFirstSound);
+                // like GoldenDict's "Pronounce word", over every sound of the
+                // page (0.3.2): each press the next one; the arrow lists them
+                let sounds = self.tab_sounds();
+                let cur = self.sound_index();
+                let mut tip = format!("{} (Alt+S)", tr("Sesi çal"));
+                if !sounds.is_empty() {
+                    let next = cur.map(|i| (i + 1) % sounds.len()).unwrap_or(0);
+                    tip = format!(
+                        "{tip}\n{}\n{}",
+                        tr_args("Sıradaki: {s}", &[("s", &self.sound_text(&sounds, next))]),
+                        tr("Ok: sayfadaki bütün sesler")
+                    );
                 }
+                if uiicons::button(ui, "sound", &tip, false, !sounds.is_empty()).clicked() {
+                    actions.push(Action::PlayNextSound);
+                }
+                ui.add_enabled_ui(!sounds.is_empty(), |ui| {
+                    ui.spacing_mut().button_padding.x = 1.0;
+                    ui.menu_button("⏷", |ui| {
+                        ui.set_max_width(420.0);
+                        if let Some(c) = cur {
+                            let again = format!(
+                                "{}  ({}/{} · {})",
+                                tr("Aynısını tekrar çal"),
+                                c + 1,
+                                sounds.len(),
+                                sounds[c].2
+                            );
+                            if ui.button(again).clicked() {
+                                actions.push(Action::PlaySound(c));
+                                ui.close_menu();
+                            }
+                            if ui.button(tr("Öncekini çal")).clicked() {
+                                actions.push(Action::PlaySound(c + sounds.len() - 1));
+                                ui.close_menu();
+                            }
+                        }
+                        let next = cur.map(|i| i + 1).unwrap_or(0);
+                        if ui.button(format!("{} (Alt+S)", tr("Sonrakini çal"))).clicked() {
+                            actions.push(Action::PlaySound(next));
+                            ui.close_menu();
+                        }
+                        if ui.button(tr("İlk sesi çal")).clicked() {
+                            actions.push(Action::PlaySound(0));
+                            ui.close_menu();
+                        }
+                        egui::ScrollArea::vertical()
+                            .max_height(420.0)
+                            .show(ui, |ui| {
+                                let mut last: Option<&str> = None;
+                                for (i, (d, _, label)) in sounds.iter().enumerate() {
+                                    if last != Some(d.as_str()) {
+                                        ui.separator();
+                                        ui.strong(self.qm.title(d));
+                                        last = Some(d.as_str());
+                                    }
+                                    let text = format!("{}. {}", i + 1, label);
+                                    if ui.selectable_label(cur == Some(i), text).clicked() {
+                                        actions.push(Action::PlaySound(i));
+                                        ui.close_menu();
+                                    }
+                                }
+                            });
+                    })
+                    .response
+                    .on_hover_text(tr("Ok: sayfadaki bütün sesler"));
+                });
                 if uiicons::button(ui, "random", &tr("Rastgele kelime (Ctrl+R)"), false, true)
                     .clicked()
                 {

@@ -308,7 +308,9 @@ impl Drop for Services {
 #[cfg(feature = "scan")]
 mod clipboard {
     use super::Event;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::AtomicBool;
+    #[cfg(target_os = "linux")]
+    use std::sync::atomic::Ordering;
     use std::sync::Arc;
     use std::time::Duration;
 

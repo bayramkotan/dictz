@@ -428,3 +428,63 @@ def to_text(definition: str) -> str:
     """Definition (HTML or plain) → terminal text."""
     lines = parse(definition) if looks_like_html(definition) else plain_to_lines(definition)
     return lines_to_text(lines)
+
+
+def _words(parts: list[str]) -> list[str]:
+    return "".join(parts).split()
+
+
+def sounds(lines: list[Line]) -> list[tuple[str, str]]:
+    """Every sound of an article in order, as (file, label) (0.3.2: the
+    toolbar's sound button plays them one after another and lists them).
+
+    The label is the sound link's own text ("a four-bedroom house", not a
+    lone "🔊"); for a
+    bare speaker it is the last two words before it on its line since the
+    previous sound ("BrE", "UK /haʊs/"), or else the first six words after it;
+    the file name when the line has no words. Same as ``html.rs``.
+    """
+    out: list[tuple[str, str]] = []
+    for line in lines:
+        items = line.items
+        k = 0
+        last = 0  # where the text "before" the next sound starts
+        while k < len(items):
+            it = items[k]
+            if it[0] != "audio":
+                k += 1
+                continue
+            name = it[1]
+            link = "sound://" + name
+            j = k + 1
+            inner = []
+            while j < len(items) and items[j][0] == "text" and items[j][2] == link:
+                inner.append(items[j][1])
+                j += 1
+            label = " ".join(_words(inner))
+            if not any(c.isalnum() for c in label):  # a "🔊" is no label
+                label = ""
+            if not label:
+                before = [x[1] for x in items[last:k] if x[0] == "text" and not (x[2] or "").startswith("sound://")]
+                label = " ".join(_words(before)[-2:])
+            if not label:
+                after = []
+                m = j
+                while m < len(items) and items[m][0] != "audio":
+                    if items[m][0] == "text" and not (items[m][2] or "").startswith("sound://"):
+                        after.append(items[m][1])
+                    m += 1
+                label = " ".join(_words(after)[:6])
+                if len(label) > 40:
+                    label = label[:40].rstrip() + "…"
+            if not label:
+                label = name.replace("\\", "/").rsplit("/", 1)[-1]
+            out.append((name, label))
+            last = j
+            k = j
+    return out
+
+
+def article_sounds(definition: str) -> list[tuple[str, str]]:
+    """The sounds of one article (HTML only; plain text has none)."""
+    return sounds(parse(definition)) if looks_like_html(definition) else []

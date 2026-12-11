@@ -1,0 +1,48 @@
+[
+ [
+  [
+   "bre/house.mp3",
+   "house BrE"
+  ],
+  [
+   "ame/house.mp3",
+   "AmE"
+  ],
+  [
+   "ex/1.mp3",
+   "a four-bedroom house"
+  ],
+  [
+   "ex/2.mp3",
+   "every room in the house"
+  ],
+  [
+   "x/y.wav",
+   "y.wav"
+  ]
+ ],
+ [
+  [
+   "https://upload.wikimedia.org/a/En-uk-house.ogg",
+   "UK /haʊs/"
+  ]
+ ],
+ [],
+ [
+  [
+   "a.wav",
+   "a.wav"
+  ],
+  [
+   "b.wav",
+   "b.wav"
+  ]
+ ],
+ [
+  [
+   "long.mp3",
+   "one two three four five six"
+  ]
+ ],
+ []
+]

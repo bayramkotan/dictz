@@ -1,0 +1,8 @@
+[
+ "<b>house</b> BrE <a href=\"sound://bre/house.mp3\"><img src=\"s.png\"></a> AmE <a href=\"sound://ame/house.mp3\"><img src=\"s.png\"></a> noun<div class=ex><a href=\"sound://ex/1.mp3\"><img src=\"s.png\"></a> a four-bedroom house</div><div><a href=\"sound://ex/2.mp3\">every room in the house</a></div><object data=\"x/y.wav\"></object>",
+ "<span class=\"dz-pron\">UK <span class=\"dz-ipa\">/haʊs/</span> <a class=\"dz-snd\" href=\"sound://https://upload.wikimedia.org/a/En-uk-house.ogg\">🔊</a></span>",
+ "no sound here <b>at all</b>",
+ "<a href=\"sound://a.wav\"></a><a href=\"sound://b.wav\"></a>",
+ "<div><a href=\"sound://long.mp3\"></a> one two three four five six seven eight nine ten eleven twelve thirteen</div>",
+ "plain text with sound://x.wav"
+]

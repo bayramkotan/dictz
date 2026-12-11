@@ -368,6 +368,11 @@ def write_golden() -> None:
     samples = json.loads((HERE / "pretty_samples.json").read_text(encoding="utf-8"))
     (HERE / "pretty_golden.json").write_text(
         json.dumps([pretty_text(s) for s in samples], ensure_ascii=False, indent=1), encoding="utf-8")
+    from dictz.core.htmltext import article_sounds  # the sound button's list (0.3.2)
+
+    samples = json.loads((HERE / "sounds_samples.json").read_text(encoding="utf-8"))
+    (HERE / "sounds_golden.json").write_text(
+        json.dumps([article_sounds(s) for s in samples], ensure_ascii=False, indent=1), encoding="utf-8")
     from dictz.storage.settings import schema_as_json
 
     (HERE / "settings_schema.json").write_text(

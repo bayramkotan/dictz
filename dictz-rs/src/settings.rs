@@ -453,8 +453,6 @@ pub static SCHEMA: &[Setting] = &[
         choices: &[],
     },
     Setting {
-        // 0.2.5a: pictures at their own size by default, like GoldenDict (the
-        // old key article.max_image_height, 240 px, made them small)
         key: "article.image_height",
         kind: Kind::Int,
         default: Def::Int(0),

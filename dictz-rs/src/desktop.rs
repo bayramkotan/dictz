@@ -13,6 +13,7 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "macos"))]
 use std::process::Command;
 
 use crate::icon::app_icon_rgba;
@@ -130,6 +131,8 @@ pub fn icns_multi() -> Vec<u8> {
 /// are compared; PowerShell runs once, for shortcuts made with the old
 /// Windows icon file.
 pub fn refresh_shortcut_icons(data_dir: &Path) -> Vec<PathBuf> {
+    #[cfg(not(windows))]
+    let _ = data_dir; // only Windows shortcuts carry an icon file
     let mut done = Vec::new();
     #[cfg(windows)]
     {

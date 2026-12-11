@@ -286,6 +286,100 @@ pub fn to_text(definition: &str) -> String {
     lines_to_text(&lines)
 }
 
+fn sound_link(st: &Style) -> bool {
+    st.link
+        .as_deref()
+        .is_some_and(|l| l.starts_with("sound://"))
+}
+
+/// Every sound of an article in order, as (file, label) (0.3.2: the
+/// toolbar's sound button plays them one after another and lists them).
+///
+/// The label is the sound link's own text ("a four-bedroom house", not a
+/// lone "🔊"); for a
+/// bare speaker it is the last two words before it on its line since the
+/// previous sound ("BrE", "UK /haʊs/"), or else the first six words after it;
+/// the file name when the line has no words. Same as `htmltext.py`.
+pub fn sounds(lines: &[Line]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for line in lines {
+        let items = &line.items;
+        let mut k = 0;
+        let mut last = 0;
+        while k < items.len() {
+            let Inline::Audio(name) = &items[k] else {
+                k += 1;
+                continue;
+            };
+            let link = format!("sound://{name}");
+            let mut j = k + 1;
+            let mut inner = String::new();
+            while let Some(Inline::Text(t, st)) = items.get(j) {
+                if st.link.as_deref() != Some(link.as_str()) {
+                    break;
+                }
+                inner.push_str(t);
+                j += 1;
+            }
+            let mut label = inner.split_whitespace().collect::<Vec<_>>().join(" ");
+            if !label.chars().any(char::is_alphanumeric) {
+                label.clear(); // a "🔊" is no label
+            }
+            if label.is_empty() {
+                let before: String = items[last..k]
+                    .iter()
+                    .filter_map(|x| match x {
+                        Inline::Text(t, st) if !sound_link(st) => Some(t.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                let w: Vec<&str> = before.split_whitespace().collect();
+                label = w[w.len().saturating_sub(2)..].join(" ");
+            }
+            if label.is_empty() {
+                let mut after = String::new();
+                for x in &items[j..] {
+                    match x {
+                        Inline::Audio(_) => break,
+                        Inline::Text(t, st) if !sound_link(st) => after.push_str(t),
+                        _ => {}
+                    }
+                }
+                label = after
+                    .split_whitespace()
+                    .take(6)
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                if label.chars().count() > 40 {
+                    let cut: String = label.chars().take(40).collect();
+                    label = format!("{}…", cut.trim_end());
+                }
+            }
+            if label.is_empty() {
+                label = name
+                    .replace('\\', "/")
+                    .rsplit('/')
+                    .next()
+                    .unwrap_or(name)
+                    .to_string();
+            }
+            out.push((name.clone(), label));
+            last = j;
+            k = j;
+        }
+    }
+    out
+}
+
+/// The sounds of one article (HTML only; plain text has none).
+pub fn article_sounds(definition: &str) -> Vec<(String, String)> {
+    if looks_like_html(definition) {
+        sounds(&parse(definition))
+    } else {
+        Vec::new()
+    }
+}
+
 /// Parse a CSS / HTML color.
 pub fn parse_color(s: &str) -> Option<Rgb> {
     let s = s

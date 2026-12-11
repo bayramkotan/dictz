@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] — 2026-12-11
+
+His words: "sayfada bir sürü ses olmasına rağmen, yukarıdaki ikon aktif değil … bastıkça sayfada bir sonrakini ya da aynısını ya da ilk olanı ibareleri ile göstererek çalması gerekiyordu. Sen ne düşünüyorsun bu konuda. Sana güveniyorum. Bununla beraber birçok problemi de yap ve yeni versiyonu da yapalım".
+
+### Added
+- **The sound button goes through every sound of the page**, in both editions: each press (or Alt+S) plays the next one — first, second, … and round again. Its arrow lists the page's sounds under their dictionaries, each with what it says (*BrE*, *AmE*, *UK /haʊs/*, an example sentence …), with *Play the same again*, *Play the previous one*, *Play the next one* and *Play the first sound*; the one last played is ticked. The tooltip says which sound comes next ("2/14 · Longman DOCE 5th Ed. · AmE") and the status bar which one plays. A sound clicked in the article becomes the current one. The scan popup's button goes through its sounds the same way.
+
+### Fixed
+- Python edition: the sound button stayed disabled (and the popup's did nothing) on pages full of sounds — it looked for `sound://` links in the articles after they had been rewritten for the viewer. The sounds now come from the articles as the dictionary wrote them (`htmltext.article_sounds` ↔ `html::article_sounds`, one golden file).
+- Rust: no compiler warnings on macOS and Windows any more (imports used only on Linux); the redundant `homepage` is gone from `Cargo.toml`.
+- A test of the download queue failed now and then on fast machines (macOS runners); it no longer depends on timing.
+
 ## [0.3.1] — 2026-12-11
 
 His words: "önce dictz desktop'un tüm problemlerini halledelim ve yeni versiyonu çıkaralım".

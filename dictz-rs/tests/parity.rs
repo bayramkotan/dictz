@@ -573,3 +573,18 @@ fn html_detected_like_python() {
         );
     }
 }
+
+/// The sound button's list (file, label) is the same in both editions (0.3.2).
+#[test]
+fn sounds_listed_like_python() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/data/parity");
+    let samples: Vec<String> =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("sounds_samples.json")).unwrap())
+            .unwrap();
+    let golden: Vec<Vec<(String, String)>> =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("sounds_golden.json")).unwrap())
+            .unwrap();
+    for (s, g) in samples.iter().zip(&golden) {
+        assert_eq!(&dictz::html::article_sounds(s), g, "{s:?}");
+    }
+}

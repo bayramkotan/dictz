@@ -48,6 +48,7 @@ from .. import __version__
 from ..core import i18n
 from ..core import instance as _instance
 from ..core.hotkeys import HotkeyListener, wayland_session
+from ..core.htmltext import article_sounds
 from ..core.i18n import t
 from ..core.media import media_kind, parse_audio_url, rewrite_media_html
 from ..core.query_manager import (
@@ -333,11 +334,23 @@ class MainWindow(QMainWindow):
         tb.addWidget(spacer)
         self.random_action = self._act(t("Rastgele"), self._random_word, "Ctrl+R", "random", tip=t("Rastgele kelime (Ctrl+R)"))
         tb.addAction(self.random_action)
-        # like GoldenDict's "Pronounce word": the first sound of the articles shown, only when pressed
-        self.sound_action = self._act(t("Sesi çal"), self._play_first_sound, "Alt+S", "sound",
+        # like GoldenDict's "Pronounce word", but every sound of the page (0.3.2):
+        # each press plays the next one (first, second, … and round again); the
+        # arrow lists them by dictionary with what each one says (BrE, AmE, an
+        # example …), and the tooltip / status bar tell which one plays
+        self._sounds: list[tuple[str, str, str]] = []  # (dictionary, file, label)
+        self._sound_pos = -1
+        self.sound_action = self._act(t("Sesi çal"), self._play_next_sound, "Alt+S", "sound",
                                       tip=t("Sesi çal") + " (Alt+S)")
         self.sound_action.setEnabled(False)
-        tb.addAction(self.sound_action)
+        self.sound_menu = QMenu(self)
+        self.sound_menu.aboutToShow.connect(self._fill_sound_menu)
+        self.sound_button = QToolButton(self)
+        self.sound_button.setDefaultAction(self.sound_action)
+        self.sound_button.setMenu(self.sound_menu)
+        self.sound_button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.sound_button.setAutoRaise(True)
+        tb.addWidget(self.sound_button)
         self.favorite_action = self._act(t("Favori"), self._toggle_favorite_current, "Ctrl+D", "star", checkable=True,
                                          tip=t("Favori (Ctrl+D)"))
         tb.addAction(self.favorite_action)
@@ -353,7 +366,6 @@ class MainWindow(QMainWindow):
         self.theme_action = self._act(t("Tema"), lambda: None, None, "theme", tip=t("Tema"))
         self.theme_action.setMenu(self.theme_menu)
         tb.addAction(self.theme_action)
-        from PySide6.QtWidgets import QToolButton
 
         tbtn = tb.widgetForAction(self.theme_action)
         if isinstance(tbtn, QToolButton):
@@ -712,6 +724,7 @@ class MainWindow(QMainWindow):
                         first = False
                     else:
                         self.tabs.show_in_new_tab(w, self._with_media(entries))
+                    self._remember_sounds(entries)
                 self.tabs.setCurrentIndex(min(int(self.prefs["state.current_tab"]), self.tabs.count() - 1))
                 return
         if self.search_box.text().strip():
@@ -948,6 +961,7 @@ class MainWindow(QMainWindow):
 
     def _after_display(self, word: str, entries: list[DictionaryEntry], started: float | None) -> None:
         self._update_favorite_button(word)
+        self._remember_sounds(entries)
         self._update_sound_button()
         self._refresh_found_in(entries)
         if started is not None:
@@ -961,16 +975,85 @@ class MainWindow(QMainWindow):
             if self.prefs["audio.auto_play"]:
                 self._auto_play(entries)
 
+    def _remember_sounds(self, entries: list[DictionaryEntry]) -> None:
+        """The page's sounds, from the articles before their links were
+        rewritten for the viewer; kept on the view, so every tab has its own."""
+        v = self.tabs.current_view()
+        if v is not None:
+            v.dz_sounds = [(e.dictionary_id, name, label)
+                           for e in entries for name, label in article_sounds(e.definition)]
+
     def _update_sound_button(self) -> None:
-        from .scan_popup import has_sound
-
         v = self.tabs.current_view()
-        self.sound_action.setEnabled(bool(v and any(has_sound(e.definition) for e in v.entries)))
+        self._sounds = list(getattr(v, "dz_sounds", []) or []) if v else []
+        self._sound_pos = -1
+        self.sound_action.setEnabled(bool(self._sounds))
+        self._sound_tooltip()
 
-    def _play_first_sound(self) -> None:
-        v = self.tabs.current_view()
-        if v and v.entries:
-            self._auto_play(v.entries)
+    def _sound_text(self, i: int) -> str:
+        d, _name, label = self._sounds[i]
+        return f"{i + 1}/{len(self._sounds)} · {dicticons.title(d)} · {label}"
+
+    def _sound_tooltip(self) -> None:
+        if not self._sounds:
+            tip = t("Sesi çal") + " (Alt+S)"
+        else:
+            nxt = (self._sound_pos + 1) % len(self._sounds)
+            tip = (t("Sesi çal") + " (Alt+S)\n" + t("Sıradaki: {s}", s=self._sound_text(nxt))
+                   + "\n" + t("Ok: sayfadaki bütün sesler"))
+        self.sound_action.setToolTip(tip)
+
+    def _play_sound_at(self, i: int) -> None:
+        if not self._sounds:
+            return
+        self._sound_pos = i % len(self._sounds)
+        d, name, _label = self._sounds[self._sound_pos]
+        self._play_audio(d, name)
+        self.statusBar().showMessage("🔊 " + self._sound_text(self._sound_pos), 5000)
+        self._sound_tooltip()
+
+    def _play_next_sound(self) -> None:
+        self._play_sound_at(self._sound_pos + 1)
+
+    def _fill_sound_menu(self) -> None:
+        m = self.sound_menu
+        m.clear()
+        if not self._sounds:
+            m.addAction(t("Bu sayfada ses yok")).setEnabled(False)
+            return
+        cur = self._sound_pos
+        if cur >= 0:
+            m.addAction(icon("sound"), t("Aynısını tekrar çal")
+                        + f"  ({cur + 1}/{len(self._sounds)} · {self._sounds[cur][2]})",
+                        lambda: self._play_sound_at(cur))
+            m.addAction(t("Öncekini çal"), lambda: self._play_sound_at(cur - 1))
+        m.addAction(t("Sonrakini çal") + " (Alt+S)", lambda: self._play_sound_at(cur + 1))
+        m.addAction(t("İlk sesi çal"), lambda: self._play_sound_at(0))
+        last_dict = None
+        for i, (d, _name, label) in enumerate(self._sounds):
+            if d != last_dict:
+                # a heading per dictionary (addSection shows no text in most styles)
+                m.addSeparator()
+                head = m.addAction(dicticons.qicon(d), dicticons.title(d))
+                f = head.font()
+                f.setBold(True)
+                head.setFont(f)
+                head.setEnabled(False)
+                last_dict = d
+            a = m.addAction(f"{i + 1}. {label}", lambda i=i: self._play_sound_at(i))
+            a.setCheckable(True)
+            a.setChecked(i == cur)
+
+    def _play_popup_sound(self) -> None:
+        """The popup's sound button: the next sound of its page, like the toolbar's."""
+        p = self.scan_popup
+        sounds = getattr(p, "dz_sounds", []) if p else []
+        if not sounds:
+            return
+        p.dz_sound_pos = (p.dz_sound_pos + 1) % len(sounds)
+        d, name, label = sounds[p.dz_sound_pos]
+        self._play_audio(d, name)
+        p.sound.setToolTip(f"{t('Sesi çal')} — {p.dz_sound_pos + 1}/{len(sounds)} · {dicticons.title(d)} · {label}")
 
     def _auto_play(self, entries: list[DictionaryEntry]) -> None:
         import re
@@ -1551,6 +1634,12 @@ class MainWindow(QMainWindow):
         audio = parse_audio_url(url)
         if audio is not None:
             self._play_audio(*audio)
+            # the toolbar button goes on from the sound clicked in the article
+            for i, (d, name, _lb) in enumerate(self._sounds):
+                if (d, name) == audio:
+                    self._sound_pos = i
+                    self._sound_tooltip()
+                    break
             return
         if url.startswith(("http://", "https://", "mailto:")):
             QDesktopServices.openUrl(QUrl(url))
@@ -1993,7 +2082,7 @@ class MainWindow(QMainWindow):
             self.scan_popup.lookup_requested.connect(self.popup_lookup)
             self.scan_popup.open_in_main.connect(self._open_in_main)
             self.scan_popup.link_activated.connect(self._on_popup_link)
-            self.scan_popup.play_requested.connect(lambda: self._auto_play(self.scan_popup.view.entries))
+            self.scan_popup.play_requested.connect(self._play_popup_sound)
         return self.scan_popup
 
     def popup_lookup(self, word: str | None = "") -> None:
@@ -2010,6 +2099,11 @@ class MainWindow(QMainWindow):
         entries, fuzzy = self._search_with_fallback(word)
         popup = self._ensure_popup()
         popup.show_result(word, self._with_media(entries), fuzzy, bool(self.prefs["scan.near_cursor"]))
+        # the sounds come from the articles as the dictionary wrote them (the
+        # popup shows them rewritten for the viewer, where they were not found)
+        popup.dz_sounds = [(e.dictionary_id, n, lb) for e in entries for n, lb in article_sounds(e.definition)]
+        popup.dz_sound_pos = -1
+        popup.sound.setEnabled(bool(popup.dz_sounds))
         if entries:
             if self.prefs["history.enabled"] and self.prefs["scan.record_history"]:
                 self.history.record(word)

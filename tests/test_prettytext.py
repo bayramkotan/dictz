@@ -35,3 +35,11 @@ def test_html_detection_golden():
 
     cases = json.loads((DATA / "html_detect.json").read_text(encoding="utf-8"))
     assert {s: looks_like_html(s) for s in cases} == cases
+
+
+def test_sounds_golden():
+    from dictz.core.htmltext import article_sounds
+
+    samples = json.loads((DATA / "sounds_samples.json").read_text(encoding="utf-8"))
+    golden = json.loads((DATA / "sounds_golden.json").read_text(encoding="utf-8"))
+    assert [[list(x) for x in article_sounds(s)] for s in samples] == golden
