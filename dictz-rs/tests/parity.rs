@@ -634,3 +634,64 @@ fn kinds_and_pairs_like_python() {
         );
     }
 }
+
+/// DictD and XDXF read the same in both editions (0.3.4).
+#[test]
+fn dictd_and_xdxf_like_python() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/data/parity");
+    let g: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("simple_golden.json")).unwrap())
+            .unwrap();
+    for (key, path) in [
+        ("dictd", dir.join("dictd/sample.index")),
+        ("xdxf", dir.join("sample.xdxf")),
+    ] {
+        assert!(dictz::query::is_dictionary_file(&path));
+        let mut d = dictz::query::open_dictionary(&path).unwrap();
+        d.load().unwrap();
+        let m = d.metadata();
+        let entries: Vec<serde_json::Value> = d
+            .words()
+            .sorted()
+            .iter()
+            .map(|w| serde_json::json!([w, d.definition(w).unwrap()]))
+            .collect();
+        let got = serde_json::json!({"name": m.name, "description": m.description, "source": m.source_language,
+                                     "target": m.target_language, "entries": entries});
+        assert_eq!(got, g[key], "{key}");
+    }
+}
+
+/// MDict .mdx and .mdd read the same in both editions (0.3.5).
+#[test]
+fn mdict_like_python() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/data/parity");
+    let g: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("mdict_golden.json")).unwrap())
+            .unwrap();
+    for f in ["sample.mdx", "old.mdx"] {
+        let path = dir.join("mdict").join(f);
+        assert!(dictz::query::is_dictionary_file(&path));
+        let mut d = dictz::query::open_dictionary(&path).unwrap();
+        d.load().unwrap();
+        let entries: Vec<serde_json::Value> = d
+            .words()
+            .sorted()
+            .iter()
+            .map(|w| serde_json::json!([w, d.definition(w).unwrap()]))
+            .collect();
+        let got = serde_json::json!({"name": d.metadata().name, "description": d.metadata().description,
+                                     "entries": entries});
+        assert_eq!(got, g[f], "{f}");
+    }
+    let r = dictz::media::MediaResolver::for_dictionary(&dir.join("mdict/sample.mdx"));
+    for (name, hex) in g["mdd"].as_object().unwrap() {
+        let got: String = r
+            .read(name)
+            .unwrap_or_default()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(&got, hex.as_str().unwrap(), "{name}");
+    }
+}

@@ -74,6 +74,17 @@ def _base_names(path: Path) -> list[Path]:
     return list(dict.fromkeys(out))
 
 
+def _is_mdd_of(name: str, stem: str) -> bool:
+    """``x.mdd``, ``x.1.mdd``, ``x.2.mdd`` … for the dictionary ``x.mdx`` (lower case)."""
+    if not name.endswith(".mdd"):
+        return False
+    mid = name[:-4]
+    if mid == stem:
+        return True
+    rest = mid[len(stem):] if mid.startswith(stem) else ""
+    return rest.startswith(".") and rest[1:].isdigit() and rest[1:].isascii()
+
+
 def _sibling(path: Path, listing: dict[str, Path] | None) -> Path:
     """``path`` itself, or the entry of its folder with the same name in
     another case (``X.DSL.FILES.ZIP``)."""
@@ -96,6 +107,11 @@ class MediaResolver:
         dirs = [_sibling(Path(f"{b}.files"), listing) for b in bases] + [_sibling(parent / "res", listing)]
         self._dirs = list(dict.fromkeys(dirs)) + [parent]
         self._zips = list(dict.fromkeys(_sibling(Path(f"{b}.files.zip"), listing) for b in bases))
+        # an MDict's .mdd files: X.mdd, X.1.mdd, X.2.mdd … (0.3.5); same as media.rs
+        self._mdds: list[Path] = []
+        if path.suffix.lower() == ".mdx" and listing is not None:
+            stem = path.stem.lower()
+            self._mdds = [listing[n] for n in sorted(listing) if _is_mdd_of(n, stem)]
         self._zip_index: dict[Path, tuple[float, zipfile.ZipFile, dict[str, str], dict[str, str]] | None] = {}
 
     def search_locations(self) -> list[Path]:
@@ -115,6 +131,13 @@ class MediaResolver:
             data = self._read_from_zip(z, str(rel))
             if data is not None:
                 return data
+        if self._mdds:
+            from ..parsers.mdict import mdd_lookup
+
+            for m in self._mdds:
+                data = mdd_lookup(m, str(rel))
+                if data is not None:
+                    return data
         return _read_from_dir(self._dirs[-1], rel)
 
     def _read_from_zip(self, zip_path: Path, rel: str) -> bytes | None:

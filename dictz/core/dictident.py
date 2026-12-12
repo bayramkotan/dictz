@@ -217,7 +217,7 @@ def color(name: str) -> str:
 def _stem(path: Path) -> str:
     name = path.name
     low = name.lower()
-    for ext in (".dsl.dz", ".dsl", ".ifo", ".bgl", ".dz", ".gz"):
+    for ext in (".dsl.dz", ".dsl", ".ifo", ".bgl", ".xdxf.dz", ".xdxf", ".index", ".mdx", ".dz", ".gz"):
         if low.endswith(ext):
             return name[: -len(ext)]
     return path.stem

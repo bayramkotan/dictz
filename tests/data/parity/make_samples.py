@@ -368,6 +368,28 @@ def write_golden() -> None:
     samples = json.loads((HERE / "pretty_samples.json").read_text(encoding="utf-8"))
     (HERE / "pretty_golden.json").write_text(
         json.dumps([pretty_text(s) for s in samples], ensure_ascii=False, indent=1), encoding="utf-8")
+    from dictz.core.media import MediaResolver  # MDict (0.3.5)
+    from dictz.parsers.mdict import MdictDictionary
+
+    md = {}
+    for f in ("sample.mdx", "old.mdx"):
+        d = MdictDictionary(HERE / "mdict" / f)
+        d.load()
+        md[f] = {"name": d.metadata.name, "description": d.metadata.description,
+                 "entries": [[w, d.article(w)] for w in d.headwords()]}
+    r = MediaResolver(HERE / "mdict" / "sample.mdx")
+    md["mdd"] = {n: (r.read(n) or b"").hex() for n in ("apple.png", "apple.wav", "sample.css", "missing.png")}
+    (HERE / "mdict_golden.json").write_text(json.dumps(md, ensure_ascii=False, indent=1), encoding="utf-8")
+    from dictz.parsers.simple import DictdDictionary, XdxfDictionary  # formats I (0.3.4)
+
+    simple = {}
+    for key, cls, rel in (("dictd", DictdDictionary, "dictd/sample.index"), ("xdxf", XdxfDictionary, "sample.xdxf")):
+        d = cls(HERE / rel)
+        d.load()
+        m = d.metadata
+        simple[key] = {"name": m.name, "description": m.description, "source": m.source_language,
+                       "target": m.target_language, "entries": [[w, d._entries[w]] for w in d.headwords()]}
+    (HERE / "simple_golden.json").write_text(json.dumps(simple, ensure_ascii=False, indent=1), encoding="utf-8")
     from dictz.core.dictident import dict_kind, dict_langs, pair_matches  # pairs and kinds (0.3.3)
 
     ks = json.loads((HERE / "kinds_samples.json").read_text(encoding="utf-8"))

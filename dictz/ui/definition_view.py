@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import quote
 
-from PySide6.QtCore import QUrl, Signal
+from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtWidgets import QTextBrowser, QVBoxLayout, QWidget
 
 from ..core import htmltext, prettytext
@@ -98,6 +98,8 @@ welcome_state: Callable[[], tuple[bool, int]] | None = None
 class DefinitionView(QWidget):
     link_activated = Signal(str)
     find_result = Signal(int, int)  # active match, total
+    # right click (0.3.4): where (global) and the selected text
+    context_requested = Signal(object, str)
 
     def __init__(self, prefs: Preferences, parent: QWidget | None = None):
         super().__init__(parent)
@@ -122,6 +124,21 @@ class DefinitionView(QWidget):
             layout.addWidget(tb)
             self._html_mode = "text"
         self.set_zoom(float(prefs["article.zoom"]))
+        self._view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._view.customContextMenuRequested.connect(
+            lambda pos: self.context_requested.emit(self._view.mapToGlobal(pos), self.selected_text()))
+
+    def selected_text(self) -> str:
+        """The text selected in the article ("" = none)."""
+        if self._html_mode == "web":
+            return self._view.selectedText().strip()  # type: ignore[attr-defined]
+        return self._view.textCursor().selectedText().replace("\u2029", "\n").strip()  # type: ignore[attr-defined]
+
+    def copy_selection(self) -> None:
+        if self._html_mode == "web":
+            self._view.triggerPageAction(self._view.page().WebAction.Copy)  # type: ignore[attr-defined]
+        else:
+            self._view.copy()  # type: ignore[attr-defined]
 
     # ------------------------------------------------------------ settings
     def set_zoom(self, factor: float) -> None:

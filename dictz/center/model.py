@@ -21,7 +21,7 @@ FILE_KEYS = ("name", "url", "size", "sha256", "sha512", "md5", "archive")
 
 # formats dictz opens today; the rest are listed (and can be downloaded) but
 # are opened by later versions
-SUPPORTED_FORMATS = ("stardict", "dsl", "babylon")
+SUPPORTED_FORMATS = ("stardict", "dsl", "babylon", "dictd", "xdxf", "mdict")  # dictd / xdxf 0.3.4, mdict 0.3.5
 KNOWN_FORMATS = ("stardict", "dsl", "babylon", "mdict", "dictd", "xdxf", "slob", "tabfile", "mobi",
                  "epub", "zim", "lingoes", "json", "archive", "unknown")
 

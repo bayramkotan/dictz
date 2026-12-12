@@ -16,6 +16,7 @@ class DefinitionTabs(QTabWidget):
     current_word_changed = Signal(str)
     link_activated = Signal(str)
     find_result = Signal(int, int)
+    context_requested = Signal(object, str)  # right click in an article (0.3.4)
 
     def __init__(self, prefs: Preferences, parent: QWidget | None = None):
         super().__init__(parent)
@@ -62,6 +63,7 @@ class DefinitionTabs(QTabWidget):
         view = DefinitionView(self.prefs, self)
         view.link_activated.connect(self.link_activated)
         view.find_result.connect(self.find_result)
+        view.context_requested.connect(self.context_requested)
         self.addTab(view, self._title(word, True))
         self.setCurrentWidget(view)
         if not word:

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5] — 2026-12-12
+
+His words: "tüm problemleri çöz, yeni versiyonları çıkaralım". The biggest thing GoldenDict opens and dictz did not: MDict.
+
+### Added
+- **MDict dictionaries (`.mdx`) in both editions**, read by dictz itself (no extra package): versions 1.2 and 2.0, stored and zlib blocks, the scrambled key table (`Encrypted="2"`). Only the headwords are read when it opens; an article's block is decompressed when it is shown. `@@@LINK=word` articles show that word, the same headword twice becomes one article (`<hr>` between), `entry://word` links open the word.
+- **MDict resource files (`.mdd`)**: pictures and sounds come from `X.mdd`, `X.1.mdd`, `X.2.mdd` … next to `X.mdx`, through the same resolver as `.files` folders and zips.
+- MDict files are taken by folder scans, *Sözlük ekle* and the Dictionary Center (MDict catalog entries are installable now).
+
+### Not yet
+- LZO-compressed MDicts and those locked to a registration key say so instead of opening; the `.mdd`'s CSS is not applied yet (0.3.6).
+
+## [0.3.4] — 2026-12-11
+
+His words: "sağ click yapıldığında arayabileceğimiz, favorilere atabileceğimiz ya da başka şeyler yapabileceğimiz bir menü çıkabilir. Bunun dışında büyük problemleri ve GoldenDict'ten ne eksikse onları yap, yeni versiyona geçelim".
+
+### Added
+- **Right click in an article, both editions:** with a selection — *Ara: …* (here), *Yeni sekmede ara*, *Favorilere ekle / çıkar*, *Kopyala*, *Web'de ara* (Google, Wikipedia, Wiktionary, Google Translate); without one — the page's word to the favourites, *Sesi çal*, *Büyüt*, *Küçült*.
+- **DictD** (`.index` + `.dict` / `.dict.dz`) and **XDXF** (`.xdxf`, `.xdxf.dz`) dictionaries open in both editions, read by dictz itself: title, description and languages from the file, the same headword's articles together, XDXF's own tags coloured. Folder scans, *Sözlük ekle* and the Dictionary Center take them. MDict and Slob come next (0.3.5).
+
 ## [0.3.3] — 2026-12-11
 
 His words: "ama ilk yüklendiğinde inaktif (menüdeki ses). Sözlükten bir şeyler çaldıktan sonra aktif oluyor. Neden ki??????? Bunu hallet. Bununla beraber tüm hataları hallet ve büyük işleri bitir ki yeni versiyonu yapalım. 0.3.3 galiba değil mi". He chose all four big jobs; they go one version each — this one is languages and pairs plus the fixes.

@@ -19,7 +19,7 @@
 //! Library-only use (no GUI dependencies):
 //!
 //! ```toml
-//! dictz = { version = "0.3.3", default-features = false }
+//! dictz = { version = "0.3.5", default-features = false }
 //! ```
 //!
 //! ```no_run
@@ -64,6 +64,7 @@ pub mod index;
 pub mod instance;
 pub mod loading;
 pub mod matching;
+pub mod mdict;
 pub mod media;
 pub mod paths;
 pub mod pretty;
@@ -74,6 +75,7 @@ pub mod scantext;
 pub mod selftest;
 pub mod settings;
 pub mod shortcuts;
+pub mod simple;
 pub mod stardict;
 pub mod suggest;
 pub mod text;

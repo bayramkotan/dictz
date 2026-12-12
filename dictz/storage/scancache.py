@@ -24,8 +24,16 @@ SCAN_CACHE_FILE = "scan_cache.json"
 RACY_NS = 2_000_000_000
 
 
-def _is_dictionary_name(name: str) -> bool:
-    return name.lower().endswith((".ifo", ".dsl", ".dsl.dz", ".bgl"))
+def _is_dictionary_name(name: str, folder: Path | None = None) -> bool:
+    """The dictionary files listed (0.3.4: .xdxf(.dz) and a DictD .index with
+    its .dict / .dict.dz beside it too)."""
+    low = name.lower()
+    if low.endswith(".index"):
+        if folder is None:
+            return False
+        base = name[: -len(".index")]
+        return (folder / (base + ".dict.dz")).exists() or (folder / (base + ".dict")).exists()
+    return low.endswith((".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx"))
 
 
 class ScanCache:
@@ -61,7 +69,7 @@ class ScanCache:
                 if e.is_dir():
                     if not e.name.startswith(".") and not e.name.lower().endswith(".files"):
                         subs.append(e.name)
-                elif _is_dictionary_name(e.name):
+                elif _is_dictionary_name(e.name, d):
                     files.append(e.name)
             except OSError:
                 continue
@@ -78,7 +86,7 @@ class ScanCache:
         """Same result as ``query_manager.scan_folder`` (sorted dictionary files)."""
         root = Path(folder).expanduser()
         if root.is_file():
-            return [root] if _is_dictionary_name(root.name) else []
+            return [root] if _is_dictionary_name(root.name, root.parent) else []
         out: list[Path] = []
         stack = [root]
         while stack:

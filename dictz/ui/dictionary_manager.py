@@ -10,8 +10,8 @@ from ..core.query_manager import QueryManager
 
 
 def file_filter() -> str:
-    return (t("Tüm sözlükler") + " (*.ifo *.dsl *.dz *.bgl);;StarDict (*.ifo);;DSL / Lingvo (*.dsl *.dz);;"
-            "Babylon (*.bgl);;" + t("Tüm dosyalar") + " (*)")
+    return (t("Tüm sözlükler") + " (*.ifo *.dsl *.dz *.bgl *.index *.xdxf *.mdx);;StarDict (*.ifo);;DSL / Lingvo (*.dsl *.dz);;"
+            "Babylon (*.bgl);;DictD (*.index);;XDXF (*.xdxf *.xdxf.dz);;MDict (*.mdx);;" + t("Tüm dosyalar") + " (*)")
 
 
 def info_html(qm: QueryManager, name: str) -> str:

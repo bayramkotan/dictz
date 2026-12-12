@@ -14,7 +14,7 @@ use crate::{Dictionary, DictionaryEntry, DictzError};
 
 /// File extensions that can be opened.
 pub fn supported_extensions() -> &'static [&'static str] {
-    &[".bgl", ".dsl", ".ifo"]
+    &[".bgl", ".dsl", ".ifo", ".index", ".mdx", ".xdxf"]
 }
 
 /// Create the right parser for `path` (`.ifo`, `.dsl`, `.dsl.dz`, `.bgl`).
@@ -30,18 +30,35 @@ pub fn open_dictionary(path: &Path) -> Result<Box<dyn Dictionary>, DictzError> {
         Ok(Box::new(DslDictionary::new(path)))
     } else if ext(".bgl") {
         Ok(Box::new(BabylonDictionary::new(path)))
+    } else if ext(".mdx") {
+        Ok(Box::new(crate::mdict::MdictDictionary::new(path)))
+    } else if ext(".index") {
+        Ok(Box::new(crate::simple::SimpleDictionary::dictd(path)))
+    } else if ext(".xdxf") || ext(".xdxf.dz") {
+        Ok(Box::new(crate::simple::SimpleDictionary::xdxf(path)))
     } else {
         Err(DictzError::Unsupported(path.display().to_string()))
     }
 }
 
-/// `true` for `.ifo`, `.dsl`, `.dsl.dz` and `.bgl` files.
+/// `true` for `.ifo`, `.dsl(.dz)`, `.bgl`, `.xdxf(.dz)` files and a DictD
+/// `.index` that has its `.dict` / `.dict.dz` beside it (0.3.4).
 pub fn is_dictionary_file(path: &Path) -> bool {
     let n = path
         .file_name()
         .map(|s| s.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    n.ends_with(".ifo") || n.ends_with(".dsl") || n.ends_with(".dsl.dz") || n.ends_with(".bgl")
+    if n.ends_with(".index") {
+        let full = path.to_string_lossy();
+        let base = &full[..full.len() - ".index".len()];
+        return Path::new(&format!("{base}.dict.dz")).exists()
+            || Path::new(&format!("{base}.dict")).exists();
+    }
+    [
+        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx",
+    ]
+    .iter()
+    .any(|e| n.ends_with(e))
 }
 
 /// Dictionary folders from the settings: `(folder, recursive)` in order.

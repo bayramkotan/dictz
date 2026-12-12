@@ -93,7 +93,8 @@ def test_adapter_details() -> None:
     assert hz["stardict-English-Turkish-2.4.2"]["source_lang"] == "en"
     assert "x" not in hz and all("other.example.com" not in f["url"] for x in hz.values() for f in x["files"])
     fm = {x["name"]: x for x in e["freemdict"]}
-    assert len(fm["Longman DOCE5"]["files"]) == 2 and fm["Longman DOCE5"]["supported"] is False
+    # MDict opens since 0.3.5
+    assert len(fm["Longman DOCE5"]["files"]) == 2 and fm["Longman DOCE5"]["supported"] is True
     assert fm["Oxford En-En"]["format"] == "dsl" and fm["Oxford En-En"]["size"] == 777
     ao = {x["id"]: x for x in e["archive-org"]}
     assert ao["archive-org:stardict-en-ru"]["license"] == "CC-BY-SA-3.0"

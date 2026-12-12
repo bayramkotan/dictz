@@ -23,9 +23,21 @@ const RACY_NS: u128 = 2_000_000_000;
 
 type Listing = (u128, Vec<String>, Vec<String>);
 
-fn is_dictionary_name(name: &str) -> bool {
+/// The dictionary files listed (0.3.4: `.xdxf(.dz)` and a DictD `.index`
+/// with its `.dict` / `.dict.dz` beside it too). Same as `scancache.py`.
+fn is_dictionary_name(name: &str, folder: Option<&Path>) -> bool {
     let l = name.to_lowercase();
-    l.ends_with(".ifo") || l.ends_with(".dsl") || l.ends_with(".dsl.dz") || l.ends_with(".bgl")
+    if l.ends_with(".index") {
+        let Some(dir) = folder else { return false };
+        let base = &name[..name.len() - ".index".len()];
+        return dir.join(format!("{base}.dict.dz")).exists()
+            || dir.join(format!("{base}.dict")).exists();
+    }
+    [
+        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx",
+    ]
+    .iter()
+    .any(|e| l.ends_with(e))
 }
 
 fn mtime_ns(p: &Path) -> Option<u128> {
@@ -104,7 +116,7 @@ impl ScanCache {
                 if !name.starts_with('.') && !name.to_lowercase().ends_with(".files") {
                     subs.push(name);
                 }
-            } else if is_dictionary_name(&name) {
+            } else if is_dictionary_name(&name, Some(d)) {
                 files.push(name);
             }
         }
@@ -131,7 +143,7 @@ impl ScanCache {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            return if is_dictionary_name(&n) {
+            return if is_dictionary_name(&n, folder.parent()) {
                 vec![folder.to_path_buf()]
             } else {
                 Vec::new()

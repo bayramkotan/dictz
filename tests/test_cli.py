@@ -64,8 +64,10 @@ def test_add_lookup_and_manage(data_dir, capsys) -> None:
     assert out.startswith("disabled: dictz parity BGL")
     rc, out, _ = run(capsys, "add", "-r", str(PARITY), "--disabled")
     rows = {r["name"]: r["enabled"] for r in json.loads(run(capsys, "dicts", "--json")[1])}
-    # -r also finds stardict/sample.ifo (the synonym sample)
-    assert rows == {"dictz parity BGL — Türkçe": False, "dictz parity sample": False, "Synonym Test": False}
+    # -r also finds stardict/sample.ifo (the synonym sample), dictd/, sample.xdxf (0.3.4) and mdict/ (0.3.5)
+    assert rows == {"dictz parity BGL — Türkçe": False, "dictz parity sample": False, "Synonym Test": False,
+                    "dictz parity DictD": False, "dictz parity XDXF": False,
+                    "dictz parity MDict": False, "dictz parity MDict 1.2": False}
     run(capsys, "enable", "sample")
     rc, out, _ = run(capsys, "move", "sample", "top")
     assert out.strip() == "dictz parity sample: position 1"

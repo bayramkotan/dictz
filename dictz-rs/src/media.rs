@@ -74,6 +74,8 @@ impl std::fmt::Debug for ZipIndex {
 pub struct MediaResolver {
     dirs: Vec<PathBuf>,
     zips: Vec<PathBuf>,
+    /// An MDict's `.mdd` files (`X.mdd`, `X.1.mdd` …; 0.3.5).
+    mdds: Vec<PathBuf>,
     index: Arc<Mutex<HashMap<PathBuf, ZipIndex>>>,
 }
 
@@ -126,6 +128,18 @@ fn sibling(path: PathBuf, listing: &HashMap<String, PathBuf>) -> PathBuf {
     listing.get(&key).cloned().unwrap_or(path)
 }
 
+/// `x.mdd`, `x.1.mdd`, `x.2.mdd` … for the dictionary `x.mdx` (lower case).
+fn is_mdd_of(name: &str, stem: &str) -> bool {
+    let Some(mid) = name.strip_suffix(".mdd") else {
+        return false;
+    };
+    mid == stem
+        || mid
+            .strip_prefix(stem)
+            .and_then(|r| r.strip_prefix('.'))
+            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()))
+}
+
 fn push_unique(v: &mut Vec<PathBuf>, p: PathBuf) {
     if !v.contains(&p) {
         v.push(p);
@@ -157,9 +171,27 @@ impl MediaResolver {
         for b in &bases {
             push_unique(&mut zips, sibling(append(b, ".files.zip"), &listing));
         }
+        let mut mdds = Vec::new();
+        if dict_path
+            .extension()
+            .is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case("mdx"))
+        {
+            let stem = dict_path
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_lowercase())
+                .unwrap_or_default();
+            let mut found: Vec<(String, PathBuf)> = listing
+                .iter()
+                .filter(|(n, _)| is_mdd_of(n, &stem))
+                .map(|(n, p)| (n.clone(), p.clone()))
+                .collect();
+            found.sort();
+            mdds = found.into_iter().map(|(_, p)| p).collect();
+        }
         Self {
             dirs,
             zips,
+            mdds,
             index: Arc::new(Mutex::new(HashMap::new())),
         }
     }
@@ -180,6 +212,11 @@ impl MediaResolver {
         }
         for z in &self.zips {
             if let Some(b) = self.read_from_zip(z, &rel_str) {
+                return Some(b);
+            }
+        }
+        for m in &self.mdds {
+            if let Some(b) = crate::mdict::mdd_lookup(m, &rel_str) {
                 return Some(b);
             }
         }

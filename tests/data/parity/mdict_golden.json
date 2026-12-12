@@ -1,0 +1,220 @@
+{
+ "sample.mdx": {
+  "name": "dictz parity MDict",
+  "description": "A tiny test",
+  "entries": [
+   [
+    "Apple",
+    "Apple Inc."
+   ],
+   [
+    "apple",
+    "<b>apple</b> <span class=\"pos\">n.</span> elma <img src=\"apple.png\"> <a href=\"sound://apple.wav\">🔊</a>"
+   ],
+   [
+    "banana",
+    "muz"
+   ],
+   [
+    "house",
+    "<div class=\"ex\">ev, konut</div><link rel=\"stylesheet\" href=\"sample.css\">"
+   ],
+   [
+    "houses",
+    "<div class=\"ex\">ev, konut</div><link rel=\"stylesheet\" href=\"sample.css\">"
+   ],
+   [
+    "word00",
+    "definition number 0"
+   ],
+   [
+    "word01",
+    "definition number 1"
+   ],
+   [
+    "word02",
+    "definition number 2"
+   ],
+   [
+    "word03",
+    "definition number 3"
+   ],
+   [
+    "word04",
+    "definition number 4"
+   ],
+   [
+    "word05",
+    "definition number 5"
+   ],
+   [
+    "word06",
+    "definition number 6"
+   ],
+   [
+    "word07",
+    "definition number 7"
+   ],
+   [
+    "word08",
+    "definition number 8"
+   ],
+   [
+    "word09",
+    "definition number 9"
+   ],
+   [
+    "word10",
+    "definition number 10"
+   ],
+   [
+    "word11",
+    "definition number 11"
+   ],
+   [
+    "word12",
+    "definition number 12"
+   ],
+   [
+    "word13",
+    "definition number 13"
+   ],
+   [
+    "word14",
+    "definition number 14"
+   ],
+   [
+    "word15",
+    "definition number 15"
+   ],
+   [
+    "word16",
+    "definition number 16"
+   ],
+   [
+    "word17",
+    "definition number 17"
+   ],
+   [
+    "word18",
+    "definition number 18"
+   ],
+   [
+    "word19",
+    "definition number 19"
+   ],
+   [
+    "word20",
+    "definition number 20"
+   ],
+   [
+    "word21",
+    "definition number 21"
+   ],
+   [
+    "word22",
+    "definition number 22"
+   ],
+   [
+    "word23",
+    "definition number 23"
+   ],
+   [
+    "word24",
+    "definition number 24"
+   ],
+   [
+    "word25",
+    "definition number 25"
+   ],
+   [
+    "word26",
+    "definition number 26"
+   ],
+   [
+    "word27",
+    "definition number 27"
+   ],
+   [
+    "word28",
+    "definition number 28"
+   ],
+   [
+    "word29",
+    "definition number 29"
+   ],
+   [
+    "word30",
+    "definition number 30"
+   ],
+   [
+    "word31",
+    "definition number 31"
+   ],
+   [
+    "word32",
+    "definition number 32"
+   ],
+   [
+    "word33",
+    "definition number 33"
+   ],
+   [
+    "word34",
+    "definition number 34"
+   ],
+   [
+    "word35",
+    "definition number 35"
+   ],
+   [
+    "word36",
+    "definition number 36"
+   ],
+   [
+    "word37",
+    "definition number 37"
+   ],
+   [
+    "word38",
+    "definition number 38"
+   ],
+   [
+    "word39",
+    "definition number 39"
+   ],
+   [
+    "zebra",
+    "zebra xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   ],
+   [
+    "çay",
+    "tea / çay"
+   ],
+   [
+    "日本",
+    "Japan"
+   ]
+  ]
+ },
+ "old.mdx": {
+  "name": "dictz parity MDict 1.2",
+  "description": "old",
+  "entries": [
+   [
+    "cat",
+    "kedi"
+   ],
+   [
+    "dog",
+    "köpek"
+   ]
+  ]
+ },
+ "mdd": {
+  "apple.png": "89504e470d0a1a0a0000000d4948445200000001000000010806000000",
+  "apple.wav": "524946463030303057415645666d7420",
+  "sample.css": "2e65787b636f6c6f723a677265656e7d",
+  "missing.png": ""
+ }
+}

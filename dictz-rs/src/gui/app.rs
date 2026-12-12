@@ -106,6 +106,16 @@ enum Confirm {
 #[derive(Clone)]
 struct DictDrag(String);
 
+/// A right click in an article (0.3.4): where, how far the copy got (0 =
+/// ask the articles to copy, 1 = wait, 2 = read the clipboard, 3 = shown),
+/// the clipboard before, and the selected text ("" = none).
+struct ArticleMenu {
+    pos: egui::Pos2,
+    stage: u8,
+    before: Option<String>,
+    text: String,
+}
+
 enum Action {
     CreateShortcuts,
     SetScan(bool),
@@ -130,6 +140,10 @@ enum Action {
     SetPairFilter(String, String, bool),
     /// Right click → Diller ve tür…
     EditLangs(String),
+    /// The article menu (0.3.4): look a word up, in a new tab or not.
+    OpenWordTab(String, bool),
+    /// The article menu: favourite on / off for this word.
+    ToggleFavoriteWord(String),
     Random,
     ToggleFavorite,
     Zoom(f64),
@@ -335,6 +349,10 @@ pub struct DictzApp {
     rename: Option<(String, String)>,
     /// The "Diller ve tür…" window: (name, from, to, kind).
     langs_edit: Option<(String, String, String, String)>,
+    /// Right click in an article (0.3.4), see [`ArticleMenu`].
+    art_menu: Option<ArticleMenu>,
+    /// Where the articles were drawn last frame.
+    content_rect: egui::Rect,
     update_rx: Option<Receiver<Result<String, String>>>,
     update_silent: bool,
     update_msg: Option<String>,
@@ -453,6 +471,8 @@ impl DictzApp {
             info: None,
             rename: None,
             langs_edit: None,
+            art_menu: None,
+            content_rect: egui::Rect::NOTHING,
             update_rx: None,
             update_silent: true,
             update_msg: None,
@@ -2414,6 +2434,8 @@ impl DictzApp {
         if let Some(rest) = href
             .strip_prefix("bword:")
             .or_else(|| href.strip_prefix("dict:"))
+            .or_else(|| href.strip_prefix("entry:"))
+        // MDict's cross-reference (0.3.5)
         {
             let word = percent_decode(rest.trim_start_matches('/'));
             self.open_word(&word, None, false);
@@ -2609,10 +2631,16 @@ impl DictzApp {
             Action::AddDictionaryDialog => {
                 let picked = rfd::FileDialog::new()
                     .set_title(tr("Sözlük dosyası seçin"))
-                    .add_filter(tr("Tüm sözlükler"), &["ifo", "dsl", "dz", "bgl"])
+                    .add_filter(
+                        tr("Tüm sözlükler"),
+                        &["ifo", "dsl", "dz", "bgl", "index", "xdxf", "mdx"],
+                    )
                     .add_filter("StarDict", &["ifo"])
                     .add_filter(tr("DSL / Lingvo"), &["dsl", "dz"])
                     .add_filter(tr("Babylon"), &["bgl"])
+                    .add_filter("DictD", &["index"])
+                    .add_filter("XDXF", &["xdxf", "dz"])
+                    .add_filter("MDict", &["mdx"])
                     .add_filter(tr("Tüm dosyalar"), &["*"])
                     .pick_files();
                 if let Some(p) = picked {
@@ -2887,6 +2915,14 @@ impl DictzApp {
                     .set("state.pair_to", Value::from(t.to_uppercase()));
                 let _ = self.prefs.set("state.pair_both", Value::from(both));
                 self.rerun_current();
+            }
+            Action::OpenWordTab(w, new_tab) => self.open_word(&w, None, new_tab),
+            Action::ToggleFavoriteWord(w) => {
+                if let Some(h) = &self.history {
+                    let _ = h.toggle_favorite(&w);
+                }
+                self.refresh_lists();
+                self.update_favorite_flag();
             }
             Action::EditLangs(name) => {
                 let (ff, ft, fk) = self.qm.langs_fixed(&name);
@@ -3603,6 +3639,175 @@ impl DictzApp {
     /// One icon per dictionary: click = go to its article, Ctrl+click =
     /// on / off, right click = menu, drag = change the order. A switched-off
     /// dictionary is drawn faded.
+    /// Right click in an article (0.3.4): egui keeps the selected text to
+    /// itself, so the menu asks the articles to copy it (frame 1), lets the
+    /// copy reach the clipboard (frame 2), reads it (frame 3) and then shows
+    /// the menu; the clipboard gets its old text back unless "Kopyala" was
+    /// chosen. Without a selection the menu offers the page's word.
+    fn article_menu_step(&mut self, ctx: &egui::Context) {
+        let Some(m) = self.art_menu.as_mut() else {
+            return;
+        };
+        match m.stage {
+            0 => {
+                ctx.input_mut(|i| i.events.push(egui::Event::Copy));
+                m.stage = 1;
+                ctx.request_repaint();
+            }
+            1 => {
+                m.stage = 2;
+                ctx.request_repaint_after(std::time::Duration::from_millis(60));
+            }
+            2 => {
+                let now = Services::clipboard_text();
+                m.text = match (&now, &m.before) {
+                    (Some(n), Some(b)) if n == b => String::new(),
+                    (Some(n), _) => n.split_whitespace().collect::<Vec<_>>().join(" "),
+                    _ => String::new(),
+                };
+                m.stage = 3;
+                ctx.request_repaint();
+            }
+            _ => {}
+        }
+    }
+
+    fn article_menu_ui(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        let Some(m) = self.art_menu.as_ref() else {
+            return;
+        };
+        if m.stage < 3 {
+            return;
+        }
+        let (pos, sel, before) = (m.pos, m.text.clone(), m.before.clone());
+        let mut close = false;
+        let mut keep_copy = false;
+        let area = egui::Area::new(egui::Id::new("article-menu"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(pos)
+            .show(ctx, |ui| {
+                egui::Frame::menu(ui.style()).show(ui, |ui| {
+                    ui.set_min_width(200.0);
+                    ui.style_mut().visuals.button_frame = false; // flat, like egui's menus
+                    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
+                    let short: String = if sel.chars().count() > 30 {
+                        format!("{}…", sel.chars().take(30).collect::<String>())
+                    } else {
+                        sel.clone()
+                    };
+                    let fav = |w: &str| {
+                        self.history
+                            .as_ref()
+                            .and_then(|h| h.is_favorite(w).ok())
+                            .unwrap_or(false)
+                    };
+                    if !sel.is_empty() {
+                        if ui.button(tr_args("Ara: {w}", &[("w", &short)])).clicked() {
+                            actions.push(Action::OpenWordTab(sel.clone(), false));
+                            close = true;
+                        }
+                        if ui.button(tr("Yeni sekmede ara")).clicked() {
+                            actions.push(Action::OpenWordTab(sel.clone(), true));
+                            close = true;
+                        }
+                        let label = if fav(&sel) {
+                            tr("Favorilerden çıkar")
+                        } else {
+                            tr("Favorilere ekle")
+                        };
+                        if ui.button(label).clicked() {
+                            actions.push(Action::ToggleFavoriteWord(sel.clone()));
+                            close = true;
+                        }
+                        if ui.button(tr("Kopyala")).clicked() {
+                            keep_copy = true;
+                            close = true;
+                        }
+                        ui.separator();
+                        ui.menu_button(tr("Web'de ara"), |ui| {
+                            let q: String = sel
+                                .bytes()
+                                .map(|b| match b {
+                                    b'A'..=b'Z'
+                                    | b'a'..=b'z'
+                                    | b'0'..=b'9'
+                                    | b'-'
+                                    | b'_'
+                                    | b'.'
+                                    | b'~' => (b as char).to_string(),
+                                    _ => format!("%{b:02X}"),
+                                })
+                                .collect();
+                            for (label, url) in [
+                                ("Google", "https://www.google.com/search?q={q}"),
+                                (
+                                    "Wikipedia",
+                                    "https://en.wikipedia.org/wiki/Special:Search?search={q}",
+                                ),
+                                (
+                                    "Wiktionary",
+                                    "https://en.wiktionary.org/wiki/Special:Search?search={q}",
+                                ),
+                                (
+                                    "Google Translate",
+                                    "https://translate.google.com/?sl=auto&text={q}",
+                                ),
+                            ] {
+                                if ui.button(label).clicked() {
+                                    ui.ctx()
+                                        .open_url(egui::OpenUrl::new_tab(url.replace("{q}", &q)));
+                                    close = true;
+                                }
+                            }
+                        });
+                    } else {
+                        let word = self.current_word();
+                        if !word.is_empty() {
+                            let label = if fav(&word) {
+                                tr("Favorilerden çıkar")
+                            } else {
+                                tr("Favorilere ekle")
+                            };
+                            if ui.button(format!("{label}: {word}")).clicked() {
+                                actions.push(Action::ToggleFavoriteWord(word.clone()));
+                                close = true;
+                            }
+                        }
+                        if !self.tab_sounds().is_empty()
+                            && ui.button(format!("{} (Alt+S)", tr("Sesi çal"))).clicked()
+                        {
+                            actions.push(Action::PlayNextSound);
+                            close = true;
+                        }
+                        ui.separator();
+                        if ui.button(tr("Büyüt")).clicked() {
+                            actions.push(Action::Zoom(0.1));
+                            close = true;
+                        }
+                        if ui.button(tr("Küçült")).clicked() {
+                            actions.push(Action::Zoom(-0.1));
+                            close = true;
+                        }
+                    }
+                });
+            });
+        let clicked_out = ctx.input(|i| i.pointer.any_pressed())
+            && !area
+                .response
+                .rect
+                .contains(ctx.input(|i| i.pointer.interact_pos()).unwrap_or_default())
+            && !ctx.input(|i| i.pointer.secondary_pressed());
+        if close || clicked_out || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            // the clipboard keeps its old text unless "Kopyala" was chosen
+            if !keep_copy && !sel.is_empty() {
+                if let Some(b) = before {
+                    ctx.copy_text(b);
+                }
+            }
+            self.art_menu = None;
+        }
+    }
+
     /// The From / To filter (0.3.3): lists with counts, swap, both
     /// directions, the pair matrix and "show all", like the Python edition.
     fn pair_menu(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
@@ -4427,6 +4632,23 @@ impl DictzApp {
             return;
         };
         let tab_gen = tab.generation;
+        let right_click = ui.input(|i| {
+            i.pointer
+                .secondary_clicked()
+                .then(|| i.pointer.interact_pos())
+                .flatten()
+        });
+        if let Some(pos) = right_click.filter(|p| self.content_rect.contains(*p)) {
+            // the selection is read through a copy: see ArticleMenu
+            self.art_menu = Some(ArticleMenu {
+                pos,
+                stage: 0,
+                before: Services::clipboard_text(),
+                text: String::new(),
+            });
+            ui.ctx().request_repaint();
+        }
+        self.content_rect = ui.available_rect_before_wrap();
         egui::ScrollArea::vertical()
             .id_salt(("content", self.current, tab_gen))
             .auto_shrink([false, false])
@@ -5128,6 +5350,7 @@ impl DictzApp {
 impl eframe::App for DictzApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame_no += 1;
+        self.article_menu_step(ctx);
         if let Some(until) = self.audio_note_until {
             if let Some(n) = audio::take_note() {
                 self.set_status(n, 6);
@@ -5250,6 +5473,7 @@ impl eframe::App for DictzApp {
         self.center_events(ctx);
         self.popup_viewport(ctx);
 
+        self.article_menu_ui(ctx, &mut actions);
         // the toolbar was drawn before these ran: draw once more, or the sound
         // button (and the rest) shows the old page until the mouse moves (0.3.3)
         if !actions.is_empty() {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE xdxf SYSTEM "https://raw.github.com/soshial/xdxf_makedict/master/format_standard/xdxf_strict.dtd">
+<xdxf lang_from="ENG" lang_to="TUR" format="visual">
+<full_name>dictz parity XDXF</full_name>
+<description>A tiny &amp; test dictionary</description>
+<ar><k>house</k>
+<abr>n.</abr> ev, konut
+<ex>a big house — büyük bir ev</ex>
+see <kref>home</kref></ar>
+<ar><k>home</k><k>Home</k>
+ev; yurt</ar>
+<ar><k>go <opt>on</opt></k>
+<dtrn>devam etmek</dtrn> <co>(informal)</co></ar>
+<ar><k>house</k>
+<dtrn>meclis</dtrn></ar>
+<article>not an ar</article>
+</xdxf>

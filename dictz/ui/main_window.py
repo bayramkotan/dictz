@@ -258,6 +258,7 @@ class MainWindow(QMainWindow):
                                                  len(self.query_manager.loaded_names()))
         self.tabs = DefinitionTabs(self.prefs)
         self.tabs.link_activated.connect(self._on_definition_link)
+        self.tabs.context_requested.connect(self._article_menu)
         self.tabs.current_word_changed.connect(self._on_current_tab_word_changed)
         self.tabs.find_result.connect(self._on_find_result)
         layout.addWidget(self.tabs, 1)
@@ -1187,6 +1188,52 @@ class MainWindow(QMainWindow):
         v = self.tabs.current_view()
         self._refresh_found_in(v.entries if v else [])
 
+    def _article_menu(self, where, selected: str) -> None:
+        """Right click in an article (0.3.4): look the selection up (here or in
+        a new tab), add it to the favourites, copy it, look it up on the web;
+        the page's word, sound and zoom without a selection."""
+        from urllib.parse import quote
+
+        sel = " ".join(selected.split())
+        short = sel if len(sel) <= 30 else sel[:30] + "…"
+        m = QMenu(self)
+        v = self.tabs.current_view()
+        if sel:
+            m.addAction(icon("search"), t("Ara: {w}", w=short), lambda: self._open_word(sel))
+            m.addAction(icon("new"), t("Yeni sekmede ara"), lambda: self._open_word(sel, new_tab=True))
+            fav = self.history.is_favorite(sel)
+            m.addAction(icon("star-filled" if fav else "star"),
+                        t("Favorilerden çıkar") if fav else t("Favorilere ekle"),
+                        lambda: self._toggle_favorite_word(sel))
+            m.addAction(icon("copy"), t("Kopyala"), lambda: v.copy_selection() if v else None)
+            m.addSeparator()
+            web = m.addMenu(icon("link"), t("Web'de ara"))
+            for label, url in (("Google", "https://www.google.com/search?q={q}"),
+                               ("Wikipedia", "https://en.wikipedia.org/wiki/Special:Search?search={q}"),
+                               ("Wiktionary", "https://en.wiktionary.org/wiki/Special:Search?search={q}"),
+                               ("Google Translate", "https://translate.google.com/?sl=auto&text={q}")):
+                web.addAction(label, lambda u=url: QDesktopServices.openUrl(QUrl(u.format(q=quote(sel)))))
+        else:
+            word = self.tabs.current_word()
+            if word:
+                fav = self.history.is_favorite(word)
+                m.addAction(icon("star-filled" if fav else "star"),
+                            (t("Favorilerden çıkar") if fav else t("Favorilere ekle")) + f": {word}",
+                            lambda: self._toggle_favorite_word(word))
+            if self._sounds:
+                m.addAction(icon("sound"), t("Sesi çal") + " (Alt+S)", self._play_next_sound)
+            m.addSeparator()
+            m.addAction(icon("zoom-in"), t("Büyüt"), self._zoom_in)
+            m.addAction(icon("zoom-out"), t("Küçült"), self._zoom_out)
+        m.exec(where)
+
+    def _toggle_favorite_word(self, word: str) -> None:
+        now_fav = self.history.toggle_favorite(word)
+        self.statusBar().showMessage((t("Favorilere eklendi") if now_fav else t("Favorilerden çıkarıldı")) + f": {word}",
+                                     2500)
+        self._update_favorite_button(self.tabs.current_word())
+        self._refresh_favorites_pane()
+
     # ================================================================ favorites / history
     def _toggle_favorite_current(self) -> None:
         word = self.tabs.current_word() or self.search_box.text().strip()
@@ -1650,7 +1697,7 @@ class MainWindow(QMainWindow):
     def _on_definition_link(self, url: str) -> None:
         from urllib.parse import unquote
 
-        if url.startswith(("dict:", "bword:")):
+        if url.startswith(("dict:", "bword:", "entry:")):  # entry:// = MDict's cross-reference (0.3.5)
             self._open_word(unquote(url.split(":", 1)[1].lstrip("/")))
             return
         if url.startswith("dictz-action:"):

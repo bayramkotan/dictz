@@ -1,0 +1,50 @@
+{
+ "dictd": {
+  "name": "dictz parity DictD",
+  "description": "",
+  "source": "",
+  "target": "",
+  "entries": [
+   [
+    "a < b",
+    "a < b\n   less than & more"
+   ],
+   [
+    "apple",
+    "apple\n   n. a round fruit (Malus domestica)\n   1. the fruit  2) the tree\n   e.g. an apple a day\n\napple\n   second article for apple"
+   ],
+   [
+    "Apple",
+    "Apple\n   Apple Inc."
+   ],
+   [
+    "çay",
+    "çay\n   isim. tea / ʧaj /"
+   ]
+  ]
+ },
+ "xdxf": {
+  "name": "dictz parity XDXF",
+  "description": "A tiny & test dictionary",
+  "source": "ENG",
+  "target": "TUR",
+  "entries": [
+   [
+    "go on",
+    "<dtrn>devam etmek</dtrn> <co>(informal)</co>"
+   ],
+   [
+    "home",
+    "ev; yurt"
+   ],
+   [
+    "Home",
+    "ev; yurt"
+   ],
+   [
+    "house",
+    "<abr>n.</abr> ev, konut<br><ex>a big house — büyük bir ev</ex><br>see <kref>home</kref><br><br><dtrn>meclis</dtrn>"
+   ]
+  ]
+ }
+}

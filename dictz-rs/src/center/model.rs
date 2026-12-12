@@ -117,7 +117,7 @@ pub const ENTRY_KEYS: &[&str] = &[
 ];
 
 /// Formats dictz opens today.
-pub const SUPPORTED_FORMATS: &[&str] = &["stardict", "dsl", "babylon"];
+pub const SUPPORTED_FORMATS: &[&str] = &["stardict", "dsl", "babylon", "dictd", "xdxf", "mdict"]; // dictd / xdxf 0.3.4, mdict 0.3.5
 /// Every format name.
 pub const KNOWN_FORMATS: &[&str] = &[
     "stardict", "dsl", "babylon", "mdict", "dictd", "xdxf", "slob", "tabfile", "mobi", "epub",

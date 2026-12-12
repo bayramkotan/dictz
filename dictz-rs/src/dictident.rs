@@ -387,7 +387,9 @@ fn stem(path: &Path) -> String {
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
     let low = name.to_lowercase();
-    for ext in [".dsl.dz", ".dsl", ".ifo", ".bgl", ".dz", ".gz"] {
+    for ext in [
+        ".dsl.dz", ".dsl", ".ifo", ".bgl", ".xdxf.dz", ".xdxf", ".index", ".mdx", ".dz", ".gz",
+    ] {
         if low.ends_with(ext) && name.len() >= ext.len() {
             return name[..name.len() - ext.len()].to_string();
         }
