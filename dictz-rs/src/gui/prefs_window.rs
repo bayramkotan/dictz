@@ -49,6 +49,17 @@ pub enum Event {
     Cancel,
     /// A button on the advanced page.
     Action(Advanced),
+    /// A button of Read aloud's voice table (0.3.8).
+    Voice(VoiceAct),
+}
+
+/// What Read aloud's voice table asks for.
+pub enum VoiceAct {
+    Download(String),
+    Remove(String),
+    /// Read the language's sample with the voice: (lang, voice).
+    Try(String, String),
+    OpenFolder,
 }
 
 /// Open preferences window.
@@ -67,7 +78,11 @@ pub struct PrefsWindow {
 
 /// Settings without their own row: `dictionaries.flat_folders` is the
 /// "subfolders" box of the dictionary folder list.
-pub const HIDDEN_KEYS: &[&str] = &["dictionaries.flat_folders", "hotkeys.app_shortcuts"];
+pub const HIDDEN_KEYS: &[&str] = &[
+    "dictionaries.flat_folders",
+    "hotkeys.app_shortcuts",
+    "voice.voices",
+];
 
 /// List settings that are folders (the others are text, one item a line).
 const FOLDER_LISTS: &[&str] = &["morphology.folders", "sources.sound_dirs"];
@@ -291,6 +306,118 @@ impl PrefsWindow {
             .filter(|s| !HIDDEN_KEYS.contains(&s.key))
             .collect();
         self.grid(ui, sec, &items);
+        if sec == "voice" {
+            self.voice_table(ui, events);
+        }
+    }
+
+    /// Every language with its voice: choose, download or remove, ▶ to hear it (0.3.8).
+    fn voice_table(&mut self, ui: &mut egui::Ui, events: &mut Vec<Event>) {
+        use crate::voices;
+        ui.add_space(10.0);
+        ui.heading(tr("Diller ve sesler"));
+        if !voices::available() {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                tr("Bu dictz derlemesinde yapay zekâ sesi yok."),
+            );
+        }
+        let folder = voices::folder(
+            &self.draft.str("voice.folder"),
+            &crate::paths::user_data_dir(),
+        );
+        let have = voices::installed_voices(&folder);
+        ui.weak(if have.is_empty() {
+            tr("Henüz ses indirilmedi. Bir dilin ▶ düğmesi sesini indirip okur.")
+        } else {
+            tr_args(
+                "{n} ses indirildi · {size} · {folder}",
+                &[
+                    ("n", &have.len().to_string()),
+                    ("size", &voices::megabytes(voices::size_on_disk(&folder))),
+                    ("folder", &folder.display().to_string()),
+                ],
+            )
+        });
+        ui.add_space(6.0);
+        let mut langs = voices::languages();
+        langs.sort_by_key(|l| voices::language_name(l).to_lowercase());
+        let lines = self.draft.list("voice.voices");
+        let green = Color32::from_rgb(0x2e, 0x9d, 0x5b);
+        egui::Grid::new("voice-table")
+            .num_columns(4)
+            .spacing([12.0, 6.0])
+            .striped(true)
+            .show(ui, |ui| {
+                ui.strong(tr("Dil"));
+                ui.strong(tr("Ses"));
+                ui.strong(tr("Durum"));
+                ui.label("");
+                ui.end_row();
+                for lang in &langs {
+                    let key = voices::chosen(&lines, lang);
+                    ui.label(format!("{}  ·  {}", voices::language_name(lang), lang));
+                    let mut pick = key.clone();
+                    let label = |k: &str| {
+                        if k == "off" {
+                            tr("Okuma (kapalı)")
+                        } else {
+                            voices::describe(k)
+                        }
+                    };
+                    egui::ComboBox::from_id_salt(("voice", lang.as_str()))
+                        .width(300.0)
+                        .selected_text(label(&key))
+                        .show_ui(ui, |ui| {
+                            for k in voices::voices_for(lang) {
+                                ui.selectable_value(&mut pick, k.clone(), label(&k));
+                            }
+                            ui.selectable_value(&mut pick, "off".to_string(), label("off"));
+                        });
+                    if pick != key {
+                        let new = voices::set_choice(&lines, lang, &pick);
+                        let _ = self.draft.set("voice.voices", serde_json::json!(new));
+                    }
+                    let off = key == "off";
+                    let busy = !off && super::voice::downloading(&key);
+                    let installed = !off && voices::installed(&key, &folder);
+                    if off {
+                        ui.label("—");
+                    } else if busy {
+                        ui.label(tr("İndiriliyor…"));
+                    } else if installed {
+                        ui.colored_label(green, format!("✓ {}", tr("İndirildi")));
+                    } else {
+                        ui.weak(voices::megabytes(voices::voice_bytes(&key)));
+                    }
+                    ui.horizontal(|ui| {
+                        let can = !off && !busy && voices::available();
+                        let text = if installed { tr("Sil") } else { tr("İndir") };
+                        if ui.add_enabled(can, egui::Button::new(text)).clicked() {
+                            events.push(Event::Voice(if installed {
+                                VoiceAct::Remove(key.clone())
+                            } else {
+                                VoiceAct::Download(key.clone())
+                            }));
+                        }
+                        if ui
+                            .add_enabled(can, egui::Button::new("▶"))
+                            .on_hover_text(tr("Dinle"))
+                            .clicked()
+                        {
+                            events.push(Event::Voice(VoiceAct::Try(lang.clone(), key.clone())));
+                        }
+                    });
+                    ui.end_row();
+                }
+            });
+        ui.add_space(8.0);
+        ui.weak(tr(
+            "Sesler: Piper (OHF-Voice/piper1-gpl), sherpa-onnx ile; her sesin lisansı klasöründeki MODEL_CARD dosyasında.",
+        ));
+        if ui.button(tr("Ses klasörünü aç")).clicked() {
+            events.push(Event::Voice(VoiceAct::OpenFolder));
+        }
     }
 
     fn search_body(&mut self, ui: &mut egui::Ui) {

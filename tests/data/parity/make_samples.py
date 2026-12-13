@@ -716,6 +716,45 @@ def write_036_golden() -> None:
     shutil.copyfile(ROOT / "dictz" / "resources" / "translit.json", ROOT / "dictz-rs" / "src" / "translit.json")
 
 
+VOICE_LANG_CASES = [
+    [["EN", "TR"], "house"], [["TR", "EN"], "kalem"], [["NB", "EN"], "hus"], [["XX", "TR"], "ağaç"],
+    [None, "قلم"], [None, "پدر"], [None, "ٹوپی"], [None, "привет"], [None, "привіт"], [None, "сәлем"],
+    [None, "здраво љубав"], [None, "გამარჯობა"], [None, "你好"], [None, "नमस्ते"], [None, "house"],
+    [["ZZ", "EN"], "house"], [["el", "en"], "σπίτι"], [["pt-BR", "en"], "casa"], [["", ""], "İstanbul"],
+]
+SPOKEN_CASES = ["house", "kalem {n}", "go (went, gone) [ɡəʊ]", "<b>book</b>|books", "a/b_c ;",
+                "  many   spaces  ", "قَلَمٌـ", "x" * 320]
+
+
+def write_038_golden() -> None:
+    from dictz.core import voices
+
+    lines = ["en = en_GB-alan-medium", "tr = off", "de = fr_FR-tom-medium", "xx = y", "no equals",
+             " FR = fr_FR-siwis-medium "]
+    g = {
+        "languages": voices.languages(),
+        "names": [[x, voices.language_name(x), voices.sample(x)] for x in ("tr", "en", "ar", "zz")],
+        "voices_for": [[x, voices.voices_for(x)] for x in ("en", "tr", "ar", "zz")],
+        "describe": [[k, voices.describe(k)] for k in ("en_US-ryan-medium", "en_US-libritts_r-medium",
+                                                         "de_DE-thorsten-high", "tr_TR-dfki-medium", "nope")],
+        "archive_url": voices.archive_url("tr_TR-dfki-medium"),
+        "lang_code": [[c, voices.lang_code(c)] for c in ("EN", "tr", "nb", "NN", "pt-BR", "zh_CN", "xx", "", "UK")],
+        "voice_lang": [[pair, w, voices.voice_lang(tuple(pair) if pair else None, w)] for pair, w in VOICE_LANG_CASES],
+        "spoken": [[x, voices.spoken_text(x)] for x in SPOKEN_CASES],
+        "lines": lines,
+        "overrides": voices.overrides(lines),
+        "chosen": [[x, voices.chosen(lines, x)] for x in ("en", "tr", "de", "fr", "ru", "zz")],
+        "set_choice": [voices.set_choice(lines, "ru", "ru_RU-irina-medium"), voices.set_choice(lines, "en", "en_US-ryan-medium"),
+                       voices.set_choice([], "tr", "off")],
+        "cache_name": [voices.cache_name("tr_TR-dfki-medium", 1.0, "kalem"), voices.cache_name("en_US-ryan-medium", 1.25, "çay")],
+        "wav": voices.wav_bytes(22050, b"\x01\x00\xff\x7f").hex(),
+    }
+    (HERE / "voices_golden.json").write_text(json.dumps(g, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    import shutil
+
+    shutil.copyfile(ROOT / "dictz" / "resources" / "voices.json", ROOT / "dictz-rs" / "src" / "voices.json")
+
+
 if __name__ == "__main__":
     write_languages()
     write_i18n()
@@ -728,4 +767,5 @@ if __name__ == "__main__":
     write_ui_icons()
     write_articles_golden()
     write_036_golden()
+    write_038_golden()
     print("written:", sorted(p.name for p in HERE.iterdir()))

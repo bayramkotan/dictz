@@ -18,6 +18,7 @@ complete -c dictz -n '__fish_use_subcommand' -a reindex -d 'rebuild the search i
 complete -c dictz -n '__fish_use_subcommand' -a scan -d 'find dictionary files in folders'
 complete -c dictz -n '__fish_use_subcommand' -a dump -d 'export a dictionary as tsv / json / txt'
 complete -c dictz -n '__fish_use_subcommand' -a stem -d 'base forms of a word (morphology, transliteration)'
+complete -c dictz -n '__fish_use_subcommand' -a voice -d 'read words aloud with an AI voice: list, download, remove, set, say'
 complete -c dictz -n '__fish_use_subcommand' -a history -d 'lookup history (--export / --import FILE)'
 complete -c dictz -n '__fish_use_subcommand' -a favorites -d 'favorite words (export / import FILE)'
 complete -c dictz -n '__fish_use_subcommand' -a config -d 'show and change settings'

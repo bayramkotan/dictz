@@ -990,6 +990,64 @@
   "help": "Oynatıcı “Özel komut” ya da “Otomatik” iken kullanılır (GoldenDict'teki dış program gibi). Program adı yeter, örn. mplayer; {file} = ses dosyası, {volume} ve {speed} de yazılabilir. Örnek: mpv --no-video --speed={speed} {file}"
  },
  {
+  "key": "voice.enabled",
+  "kind": "bool",
+  "default": true,
+  "label": "Yapay zekâ sesiyle oku",
+  "help": "Kelime sözlüğün dilinde okunur: İngilizce kelime İngilizce, Türkçe kelime Türkçe sesle. Piper sesleri bu bilgisayarda çalışır; bir dilin sesi (70–130 MB) ilk okumada bir kez indirilir, sonra internetsiz okur."
+ },
+ {
+  "key": "voice.speaker",
+  "kind": "bool",
+  "default": true,
+  "label": "Kelimenin yanında hoparlör",
+  "help": "Her makalenin başlığındaki kelimenin yanında 🔊; sözlükte ses dosyası olmasa da okur."
+ },
+ {
+  "key": "voice.no_sound",
+  "kind": "bool",
+  "default": true,
+  "label": "Ses dosyası yoksa yapay zekâ sesi",
+  "help": "Sayfada ses dosyası yokken “Sesi çal” (Alt+S) kelimeyi yapay zekâ sesiyle okur."
+ },
+ {
+  "key": "voice.auto",
+  "kind": "bool",
+  "default": false,
+  "label": "Kelime açılınca sesli oku",
+  "help": "Sözlüğün kendi sesi çalınmadıysa ilk makalenin kelimesi okunur."
+ },
+ {
+  "key": "voice.speed",
+  "kind": "float",
+  "default": 1.0,
+  "label": "Okuma hızı",
+  "help": "1 = normal (0.5–2).",
+  "min": 0.5,
+  "max": 2.0
+ },
+ {
+  "key": "voice.ask",
+  "kind": "bool",
+  "default": true,
+  "label": "İndirmeden önce sor",
+  "help": "Bir dilin sesi yokken önce boyutu söylenip sorulur."
+ },
+ {
+  "key": "voice.voices",
+  "kind": "list",
+  "default": [],
+  "label": "Seçilen sesler",
+  "help": "Her satır: dil = ses, örn. en = en_GB-alan-medium; off o dili okumaz. Yazılmayan dil varsayılan sesi kullanır."
+ },
+ {
+  "key": "voice.folder",
+  "kind": "str",
+  "default": "",
+  "label": "Ses modelleri klasörü",
+  "help": "Boş = veri klasöründeki voices klasörü."
+ },
+ {
   "key": "history.enabled",
   "kind": "bool",
   "default": true,

@@ -842,6 +842,10 @@ class MainWindow(ExtrasMixin, QMainWindow):
             self.rescan_folders(dlg.draft if dlg is not None else None)
         elif action == "open_data":
             self._open_data_dir()
+        elif action == "open_voices":
+            from ..core import voices
+
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(voices.folder(self.prefs))))
         elif action == "reindex":
             # every dictionary read again, in the background (progress in the status bar)
             self.rebuild_dictionaries(list(self.query_manager.dictionaries))
@@ -1023,8 +1027,7 @@ class MainWindow(ExtrasMixin, QMainWindow):
             if self.prefs["history.enabled"]:
                 self.history.record(word)
                 self._refresh_history_pane()
-            if self.prefs["audio.auto_play"]:
-                self._auto_play(entries)
+            self._auto_sound(entries)
 
     def _remember_sounds(self, entries: list[DictionaryEntry]) -> None:
         """The page's sounds, from the articles before their links were
@@ -1038,7 +1041,7 @@ class MainWindow(ExtrasMixin, QMainWindow):
         v = self.tabs.current_view()
         self._sounds = list(getattr(v, "dz_sounds", []) or []) if v else []
         self._sound_pos = -1
-        self.sound_action.setEnabled(bool(self._sounds))
+        self.sound_action.setEnabled(bool(self._sounds) or bool(v and v.entries and self._voice_ready()))
         self._sound_tooltip()
 
     def _sound_text(self, i: int) -> str:
@@ -1048,6 +1051,8 @@ class MainWindow(ExtrasMixin, QMainWindow):
     def _sound_tooltip(self) -> None:
         if not self._sounds:
             tip = t("Sesi çal") + " (Alt+S)"
+            if self.sound_action.isEnabled():
+                tip += "\n" + t("Sözlükte ses yok: yapay zekâ sesiyle okunur")
         else:
             nxt = (self._sound_pos + 1) % len(self._sounds)
             tip = (t("Sesi çal") + " (Alt+S)\n" + t("Sıradaki: {s}", s=self._sound_text(nxt))
@@ -1056,6 +1061,9 @@ class MainWindow(ExtrasMixin, QMainWindow):
 
     def _play_sound_at(self, i: int) -> None:
         if not self._sounds:
+            v = self.tabs.current_view()
+            if v is not None and v.entries and self._voice_ready():
+                self._say_entry(v.entries[0])
             return
         self._sound_pos = i % len(self._sounds)
         d, name, _label = self._sounds[self._sound_pos]
@@ -1069,6 +1077,17 @@ class MainWindow(ExtrasMixin, QMainWindow):
     def _fill_sound_menu(self) -> None:
         m = self.sound_menu
         m.clear()
+        v = self.tabs.current_view()
+        if v is not None and v.entries and self.prefs["voice.enabled"]:
+            # the AI voice for the words of the page, one per dictionary (0.3.8)
+            seen: set[str] = set()
+            for e in v.entries:
+                if e.headword in seen or len(seen) >= 6:
+                    continue
+                seen.add(e.headword)
+                m.addAction(icon("sound"), t("Sesli oku: {word}", word=e.headword),
+                            lambda e=e: self._say_entry(e))
+            m.addSeparator()
         if not self._sounds:
             m.addAction(t("Bu sayfada ses yok")).setEnabled(False)
             return
@@ -1100,13 +1119,16 @@ class MainWindow(ExtrasMixin, QMainWindow):
         p = self.scan_popup
         sounds = getattr(p, "dz_sounds", []) if p else []
         if not sounds:
+            view = p.view if p else None
+            if view is not None and view.entries and self._voice_ready():
+                self._say_entry(view.entries[0])
             return
         p.dz_sound_pos = (p.dz_sound_pos + 1) % len(sounds)
         d, name, label = sounds[p.dz_sound_pos]
         self._play_audio(d, name)
         p.sound.setToolTip(f"{t('Sesi çal')} — {p.dz_sound_pos + 1}/{len(sounds)} · {dicticons.title(d)} · {label}")
 
-    def _auto_play(self, entries: list[DictionaryEntry]) -> None:
+    def _auto_play(self, entries: list[DictionaryEntry]) -> bool:
         import re
 
         for e in entries:
@@ -1114,7 +1136,18 @@ class MainWindow(ExtrasMixin, QMainWindow):
                 r'href="sound://([^"]+)"', e.definition)
             if m:
                 self._play_audio(e.dictionary_id, m.group(1))
-                return
+                return True
+        return False
+
+    def _auto_sound(self, entries: list[DictionaryEntry]) -> None:
+        """The dictionary's first sound (``audio.auto_play``), else the AI voice (``voice.auto``, 0.3.8)."""
+        if self.prefs["audio.auto_play"] and self._auto_play(entries):
+            return
+        if entries and self.prefs["voice.enabled"] and self.prefs["voice.auto"]:
+            from ..core import voices
+
+            if voices.available():
+                self._say_entry(entries[0])
 
     def _open_word(self, word: str, dictionaries: list[str] | None = None, new_tab: bool = False) -> None:
         if not word:
@@ -1725,6 +1758,9 @@ class MainWindow(ExtrasMixin, QMainWindow):
             elif action == "only" and i < len(groups):
                 self._open_word(v.word, [groups[i][0]], new_tab=True)
             return
+        if url.startswith("dictz-say:"):
+            self._say_url(url)
+            return
         audio = parse_audio_url(url)
         if audio is not None:
             self._play_audio(*audio)
@@ -1759,11 +1795,60 @@ class MainWindow(ExtrasMixin, QMainWindow):
         target = cache / (hashlib.sha1(f"{dictionary}/{name}".encode()).hexdigest()[:16] + suffix)
         if not target.exists():
             target.write_bytes(data)
+        self._play_file(target, name)
+
+    def _play_file(self, target: Path, name: str) -> None:
         self.statusBar().showMessage(t("Çalınıyor: {name}", name=name), 3000)
         p = self.prefs
         self._audio().play(target, p["audio.player"], int(p["audio.volume"]), float(p["audio.speed"]),
                            p["audio.command"])
         self._sound_bar.show()
+
+    # ------------------------------------------------------------ read aloud (0.3.8)
+    def _reader(self):
+        """The AI voice (``ui/voice.py``), made on first use."""
+        if getattr(self, "_voice_reader", None) is None:
+            from ..app import user_data_dir
+            from .voice import Reader
+
+            r = Reader(self.prefs, user_data_dir() / "media-cache", self)
+            r.ready.connect(lambda wav, text: self._play_file(wav, "🔊 " + text))
+            r.failed.connect(lambda m: self.statusBar().showMessage(m, 6000))
+            r.progress.connect(self._voice_progress)
+            r.downloaded.connect(lambda key: self.statusBar().showMessage(
+                t("Ses indirildi: {voice}", voice=key), 4000))
+            self._voice_reader = r
+        return self._voice_reader
+
+    def _voice_progress(self, key: str, done: int, total: int) -> None:
+        if total and done >= total:
+            self.statusBar().showMessage(t("Ses hazırlanıyor: {voice}", voice=key))
+        elif total:
+            self.statusBar().showMessage(t("Ses indiriliyor: {voice}", voice=key) + f" · {done * 100 // total}%")
+
+    def _voice_ready(self) -> bool:
+        """Can a page with no sound of its own be read with the AI voice?"""
+        if not (self.prefs["voice.enabled"] and self.prefs["voice.no_sound"]):
+            return False
+        from ..core import voices
+
+        return voices.available()
+
+    def _say_entry(self, e: DictionaryEntry) -> bool:
+        from ..core import voices
+
+        lang = voices.voice_lang(self.query_manager.langs(e.dictionary_id), e.headword)
+        if not lang:
+            self.statusBar().showMessage(t("Bu sözlüğün dili bilinmiyor; Sözlükler → Diller'den seçilebilir."), 5000)
+            return False
+        return self._reader().say(lang, e.headword, self)
+
+    def _say_url(self, url: str) -> None:
+        from urllib.parse import unquote
+
+        lang, _, word = url.removeprefix("dictz-say:").partition("/")
+        if lang and word:
+            self._reader().say(lang, unquote(word), self)
 
     def _audio(self):
         """The sound player and its small bar in the status bar (replay, stop)."""
@@ -1955,6 +2040,8 @@ class MainWindow(ExtrasMixin, QMainWindow):
                 self, t("Çıkış"), t("dictz kapatılsın mı?")) != QMessageBox.StandardButton.Yes:
             event.ignore()
             return
+        if getattr(self, "_voice_reader", None) is not None:
+            self._voice_reader.stop()
         if self._job_running():
             self._loader.job.stop()  # worker processes too; half-written stores are removed
             self._loader.wait(5000)
@@ -2199,13 +2286,12 @@ class MainWindow(ExtrasMixin, QMainWindow):
         # popup shows them rewritten for the viewer, where they were not found)
         popup.dz_sounds = [(e.dictionary_id, n, lb) for e in entries for n, lb in article_sounds(e.definition)]
         popup.dz_sound_pos = -1
-        popup.sound.setEnabled(bool(popup.dz_sounds))
+        popup.sound.setEnabled(bool(popup.dz_sounds) or bool(entries and self._voice_ready()))
         if entries:
             if self.prefs["history.enabled"] and self.prefs["scan.record_history"]:
                 self.history.record(word)
                 self._refresh_history_pane()
-            if self.prefs["audio.auto_play"]:
-                self._auto_play(entries)
+            self._auto_sound(entries)
 
     def _open_in_main(self, word: str) -> None:
         if self.scan_popup is not None:
@@ -2238,6 +2324,9 @@ class MainWindow(ExtrasMixin, QMainWindow):
             elif action == "only":
                 self._open_in_main("")
                 self._open_word(view.word, [groups[i][0]], new_tab=True)
+            return
+        if url.startswith("dictz-say:"):
+            self._say_url(url)
             return
         audio = parse_audio_url(url)
         if audio is not None:

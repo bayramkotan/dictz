@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dictz"
-version = "0.3.7"
+version = "0.3.8"
 description = "dictz — a cross-platform multi-format offline dictionary application (GoldenDict-style)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -46,6 +46,9 @@ dependencies = [
     "rapidfuzz>=3.6.0",
     "pyglossary>=4.7.0,<5.0.0",
     "python-xlib>=0.33; sys_platform == 'linux'",
+    # the AI voice of Read aloud (core.voices, 0.3.8): Piper voices run by sherpa-onnx; 2.x reads Piper voices
+    # differently, so below it for now
+    "sherpa-onnx>=1.12.26,<2",
 ]
 
 [project.optional-dependencies]

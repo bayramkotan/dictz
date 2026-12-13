@@ -19,6 +19,7 @@ mod services;
 pub mod system;
 mod themes;
 mod uiicons;
+mod voice;
 mod window;
 
 use std::path::PathBuf;

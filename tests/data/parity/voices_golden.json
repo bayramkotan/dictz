@@ -1,0 +1,380 @@
+{
+ "languages": [
+  "ar",
+  "ca",
+  "cs",
+  "cy",
+  "da",
+  "de",
+  "en",
+  "es",
+  "fa",
+  "fi",
+  "fr",
+  "hi",
+  "hu",
+  "id",
+  "is",
+  "it",
+  "ka",
+  "kk",
+  "lb",
+  "lv",
+  "ml",
+  "ne",
+  "nl",
+  "no",
+  "pl",
+  "pt",
+  "ro",
+  "ru",
+  "sk",
+  "sl",
+  "sr",
+  "sv",
+  "sw",
+  "tr",
+  "uk",
+  "ur",
+  "vi",
+  "zh"
+ ],
+ "names": [
+  [
+   "tr",
+   "Türkçe",
+   "Merhaba! Türkçe."
+  ],
+  [
+   "en",
+   "English",
+   "Hello! English."
+  ],
+  [
+   "ar",
+   "العربية",
+   "مرحبا! العربية."
+  ],
+  [
+   "zz",
+   "zz",
+   "zz"
+  ]
+ ],
+ "voices_for": [
+  [
+   "en",
+   [
+    "en_US-ryan-medium",
+    "en_GB-alan-medium",
+    "en_GB-alba-medium",
+    "en_GB-cori-medium",
+    "en_GB-jenny_dioco-medium",
+    "en_GB-northern_english_male-medium",
+    "en_GB-semaine-medium",
+    "en_GB-vctk-medium",
+    "en_US-amy-medium",
+    "en_US-hfc_female-medium",
+    "en_US-joe-medium",
+    "en_US-john-medium",
+    "en_US-lessac-high",
+    "en_US-lessac-medium",
+    "en_US-libritts_r-medium",
+    "en_US-ryan-high"
+   ]
+  ],
+  [
+   "tr",
+   [
+    "tr_TR-dfki-medium",
+    "tr_TR-fahrettin-medium",
+    "tr_TR-fettah-medium"
+   ]
+  ],
+  [
+   "ar",
+   [
+    "ar_JO-kareem-medium"
+   ]
+  ],
+  [
+   "zz",
+   []
+  ]
+ ],
+ "describe": [
+  [
+   "en_US-ryan-medium",
+   "Ryan · United States · 67 MB"
+  ],
+  [
+   "en_US-libritts_r-medium",
+   "LibriTTS-R · United States · 82 MB · 904 speakers"
+  ],
+  [
+   "de_DE-thorsten-high",
+   "Thorsten · Germany · 116 MB · high"
+  ],
+  [
+   "tr_TR-dfki-medium",
+   "DFKI · Turkey · 67 MB"
+  ],
+  [
+   "nope",
+   "nope"
+  ]
+ ],
+ "archive_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-tr_TR-dfki-medium.tar.bz2",
+ "lang_code": [
+  [
+   "EN",
+   "en"
+  ],
+  [
+   "tr",
+   "tr"
+  ],
+  [
+   "nb",
+   "no"
+  ],
+  [
+   "NN",
+   "no"
+  ],
+  [
+   "pt-BR",
+   "pt"
+  ],
+  [
+   "zh_CN",
+   "zh"
+  ],
+  [
+   "xx",
+   ""
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "UK",
+   "uk"
+  ]
+ ],
+ "voice_lang": [
+  [
+   [
+    "EN",
+    "TR"
+   ],
+   "house",
+   "en"
+  ],
+  [
+   [
+    "TR",
+    "EN"
+   ],
+   "kalem",
+   "tr"
+  ],
+  [
+   [
+    "NB",
+    "EN"
+   ],
+   "hus",
+   "no"
+  ],
+  [
+   [
+    "XX",
+    "TR"
+   ],
+   "ağaç",
+   "tr"
+  ],
+  [
+   null,
+   "قلم",
+   "ar"
+  ],
+  [
+   null,
+   "پدر",
+   "fa"
+  ],
+  [
+   null,
+   "ٹوپی",
+   "ur"
+  ],
+  [
+   null,
+   "привет",
+   "ru"
+  ],
+  [
+   null,
+   "привіт",
+   "uk"
+  ],
+  [
+   null,
+   "сәлем",
+   "kk"
+  ],
+  [
+   null,
+   "здраво љубав",
+   "sr"
+  ],
+  [
+   null,
+   "გამარჯობა",
+   "ka"
+  ],
+  [
+   null,
+   "你好",
+   "zh"
+  ],
+  [
+   null,
+   "नमस्ते",
+   "hi"
+  ],
+  [
+   null,
+   "house",
+   ""
+  ],
+  [
+   [
+    "ZZ",
+    "EN"
+   ],
+   "house",
+   ""
+  ],
+  [
+   [
+    "el",
+    "en"
+   ],
+   "σπίτι",
+   ""
+  ],
+  [
+   [
+    "pt-BR",
+    "en"
+   ],
+   "casa",
+   "pt"
+  ],
+  [
+   [
+    "",
+    ""
+   ],
+   "İstanbul",
+   "tr"
+  ]
+ ],
+ "spoken": [
+  [
+   "house",
+   "house"
+  ],
+  [
+   "kalem {n}",
+   "kalem"
+  ],
+  [
+   "go (went, gone) [ɡəʊ]",
+   "go"
+  ],
+  [
+   "<b>book</b>|books",
+   "book, books"
+  ],
+  [
+   "a/b_c ;",
+   "a, b c"
+  ],
+  [
+   "  many   spaces  ",
+   "many spaces"
+  ],
+  [
+   "قَلَمٌـ",
+   "قَلَمٌ"
+  ],
+  [
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ]
+ ],
+ "lines": [
+  "en = en_GB-alan-medium",
+  "tr = off",
+  "de = fr_FR-tom-medium",
+  "xx = y",
+  "no equals",
+  " FR = fr_FR-siwis-medium "
+ ],
+ "overrides": {
+  "en": "en_GB-alan-medium",
+  "tr": "off",
+  "fr": "fr_FR-siwis-medium"
+ },
+ "chosen": [
+  [
+   "en",
+   "en_GB-alan-medium"
+  ],
+  [
+   "tr",
+   "off"
+  ],
+  [
+   "de",
+   "de_DE-thorsten-medium"
+  ],
+  [
+   "fr",
+   "fr_FR-siwis-medium"
+  ],
+  [
+   "ru",
+   "ru_RU-dmitri-medium"
+  ],
+  [
+   "zz",
+   ""
+  ]
+ ],
+ "set_choice": [
+  [
+   "en = en_GB-alan-medium",
+   "fr = fr_FR-siwis-medium",
+   "ru = ru_RU-irina-medium",
+   "tr = off"
+  ],
+  [
+   "fr = fr_FR-siwis-medium",
+   "tr = off"
+  ],
+  [
+   "tr = off"
+  ]
+ ],
+ "cache_name": [
+  "voice-6c2f8e6e44fdc3c2.wav",
+  "voice-663499ef2272217e.wav"
+ ],
+ "wav": "524946462800000057415645666d742010000000010001002256000044ac00000200100064617461040000000100ff7f"
+}

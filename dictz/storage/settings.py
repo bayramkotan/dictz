@@ -44,6 +44,7 @@ SECTIONS: list[tuple[str, str]] = [
     ("dictionaries", "Sözlükler"),
     ("center", "Sözlük Merkezi"),
     ("audio", "Ses"),
+    ("voice", "Sesli okuma"),
     ("history", "Geçmiş ve Favoriler"),
     ("morphology", "Kök bulma ve harf çevirisi"),
     ("sources", "Ek kaynaklar"),
@@ -233,6 +234,22 @@ SCHEMA: list[Setting] = [
             "Oynatıcı “Özel komut” ya da “Otomatik” iken kullanılır (GoldenDict'teki dış program gibi). "
             "Program adı yeter, örn. mplayer; {file} = ses dosyası, {volume} ve {speed} de yazılabilir. "
             "Örnek: mpv --no-video --speed={speed} {file}"),
+    # --------------------------------------------------------------- voice (0.3.8)
+    Setting("voice.enabled", "bool", True, "Yapay zekâ sesiyle oku",
+            "Kelime sözlüğün dilinde okunur: İngilizce kelime İngilizce, Türkçe kelime Türkçe sesle. Piper sesleri "
+            "bu bilgisayarda çalışır; bir dilin sesi (70–130 MB) ilk okumada bir kez indirilir, sonra internetsiz okur."),
+    Setting("voice.speaker", "bool", True, "Kelimenin yanında hoparlör",
+            "Her makalenin başlığındaki kelimenin yanında 🔊; sözlükte ses dosyası olmasa da okur."),
+    Setting("voice.no_sound", "bool", True, "Ses dosyası yoksa yapay zekâ sesi",
+            "Sayfada ses dosyası yokken “Sesi çal” (Alt+S) kelimeyi yapay zekâ sesiyle okur."),
+    Setting("voice.auto", "bool", False, "Kelime açılınca sesli oku",
+            "Sözlüğün kendi sesi çalınmadıysa ilk makalenin kelimesi okunur."),
+    Setting("voice.speed", "float", 1.0, "Okuma hızı", "1 = normal (0.5–2).", min=0.5, max=2.0),
+    Setting("voice.ask", "bool", True, "İndirmeden önce sor",
+            "Bir dilin sesi yokken önce boyutu söylenip sorulur."),
+    Setting("voice.voices", "list", [], "Seçilen sesler",
+            "Her satır: dil = ses, örn. en = en_GB-alan-medium; off o dili okumaz. Yazılmayan dil varsayılan sesi kullanır."),
+    Setting("voice.folder", "str", "", "Ses modelleri klasörü", "Boş = veri klasöründeki voices klasörü."),
     # ------------------------------------------------------------- history
     Setting("history.enabled", "bool", True, "Arama geçmişini kaydet"),
     Setting("history.limit", "int", 200, "Yan panelde gösterilen geçmiş", min=10, max=5000),

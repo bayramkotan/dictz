@@ -1,0 +1,830 @@
+{
+ "_comment": "The AI voices of Read aloud (dictz 0.3.8): Piper voices (github.com/OHF-Voice/piper1-gpl) as packed for sherpa-onnx (github.com/k2-fsa/sherpa-onnx, release tts-models). Shared by the Python and the Rust edition; make_samples.py copies it to dictz-rs/src/voices.json.",
+ "repository": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/",
+ "languages": {
+  "ar": {
+   "name": "العربية",
+   "default": "ar_JO-kareem-medium",
+   "hello": "مرحبا"
+  },
+  "ca": {
+   "name": "Català",
+   "default": "ca_ES-upc_ona-medium",
+   "hello": "Hola"
+  },
+  "cs": {
+   "name": "Čeština",
+   "default": "cs_CZ-jirka-medium",
+   "hello": "Ahoj"
+  },
+  "cy": {
+   "name": "Cymraeg",
+   "default": "cy_GB-gwryw_gogleddol-medium",
+   "hello": "Helo"
+  },
+  "da": {
+   "name": "Dansk",
+   "default": "da_DK-talesyntese-medium",
+   "hello": "Hej"
+  },
+  "de": {
+   "name": "Deutsch",
+   "default": "de_DE-thorsten-medium",
+   "hello": "Hallo"
+  },
+  "en": {
+   "name": "English",
+   "default": "en_US-ryan-medium",
+   "hello": "Hello"
+  },
+  "es": {
+   "name": "Español",
+   "default": "es_ES-davefx-medium",
+   "hello": "Hola"
+  },
+  "fa": {
+   "name": "فارسی",
+   "default": "fa_IR-amir-medium",
+   "hello": "سلام"
+  },
+  "fi": {
+   "name": "Suomi",
+   "default": "fi_FI-harri-medium",
+   "hello": "Hei"
+  },
+  "fr": {
+   "name": "Français",
+   "default": "fr_FR-tom-medium",
+   "hello": "Bonjour"
+  },
+  "hi": {
+   "name": "हिन्दी",
+   "default": "hi_IN-pratham-medium",
+   "hello": "नमस्ते"
+  },
+  "hu": {
+   "name": "Magyar",
+   "default": "hu_HU-imre-medium",
+   "hello": "Szia"
+  },
+  "id": {
+   "name": "Bahasa Indonesia",
+   "default": "id_ID-news_tts-medium",
+   "hello": "Halo"
+  },
+  "is": {
+   "name": "Íslenska",
+   "default": "is_IS-bui-medium",
+   "hello": "Halló"
+  },
+  "it": {
+   "name": "Italiano",
+   "default": "it_IT-paola-medium",
+   "hello": "Ciao"
+  },
+  "ka": {
+   "name": "ქართული",
+   "default": "ka_GE-natia-medium",
+   "hello": "გამარჯობა"
+  },
+  "kk": {
+   "name": "Қазақша",
+   "default": "kk_KZ-issai-high",
+   "hello": "Сәлем"
+  },
+  "lb": {
+   "name": "Lëtzebuergesch",
+   "default": "lb_LU-marylux-medium",
+   "hello": "Moien"
+  },
+  "lv": {
+   "name": "Latviešu",
+   "default": "lv_LV-aivars-medium",
+   "hello": "Sveiki"
+  },
+  "ml": {
+   "name": "മലയാളം",
+   "default": "ml_IN-arjun-medium",
+   "hello": "നമസ്കാരം"
+  },
+  "ne": {
+   "name": "नेपाली",
+   "default": "ne_NP-google-medium",
+   "hello": "नमस्ते"
+  },
+  "nl": {
+   "name": "Nederlands",
+   "default": "nl_NL-pim-medium",
+   "hello": "Hallo"
+  },
+  "no": {
+   "name": "Norsk",
+   "default": "no_NO-talesyntese-medium",
+   "hello": "Hei"
+  },
+  "pl": {
+   "name": "Polski",
+   "default": "pl_PL-darkman-medium",
+   "hello": "Cześć"
+  },
+  "pt": {
+   "name": "Português",
+   "default": "pt_BR-faber-medium",
+   "hello": "Olá"
+  },
+  "ro": {
+   "name": "Română",
+   "default": "ro_RO-mihai-medium",
+   "hello": "Bună"
+  },
+  "ru": {
+   "name": "Русский",
+   "default": "ru_RU-dmitri-medium",
+   "hello": "Привет"
+  },
+  "sk": {
+   "name": "Slovenčina",
+   "default": "sk_SK-lili-medium",
+   "hello": "Ahoj"
+  },
+  "sl": {
+   "name": "Slovenščina",
+   "default": "sl_SI-artur-medium",
+   "hello": "Živijo"
+  },
+  "sr": {
+   "name": "Српски",
+   "default": "sr_RS-serbski_institut-medium",
+   "hello": "Здраво"
+  },
+  "sv": {
+   "name": "Svenska",
+   "default": "sv_SE-nst-medium",
+   "hello": "Hej"
+  },
+  "sw": {
+   "name": "Kiswahili",
+   "default": "sw_CD-lanfrica-medium",
+   "hello": "Habari"
+  },
+  "tr": {
+   "name": "Türkçe",
+   "default": "tr_TR-dfki-medium",
+   "hello": "Merhaba"
+  },
+  "uk": {
+   "name": "Українська",
+   "default": "uk_UA-ukrainian_tts-medium",
+   "hello": "Привіт"
+  },
+  "ur": {
+   "name": "اردو",
+   "default": "ur_PK-fasih-medium",
+   "hello": "السلام علیکم"
+  },
+  "vi": {
+   "name": "Tiếng Việt",
+   "default": "vi_VN-vais1000-medium",
+   "hello": "Xin chào"
+  },
+  "zh": {
+   "name": "中文",
+   "default": "zh_CN-huayan-medium",
+   "hello": "你好"
+  }
+ },
+ "names": {
+  "dfki": "DFKI",
+  "libritts_r": "LibriTTS-R",
+  "vctk": "VCTK",
+  "hfc_female": "HFC female",
+  "hfc_male": "HFC male",
+  "upc_ona": "UPC Ona",
+  "news_tts": "News TTS",
+  "jenny_dioco": "Jenny",
+  "ukrainian_tts": "Ukrainian TTS",
+  "vais1000": "VAIS-1000",
+  "issai": "ISSAI",
+  "nst": "NST",
+  "gwryw_gogleddol": "Gwryw gogleddol",
+  "serbski_institut": "Serbski institut"
+ },
+ "voices": {
+  "ar_JO-kareem-medium": {
+   "lang": "ar",
+   "country": "Jordan",
+   "name": "kareem",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67177830
+  },
+  "ca_ES-upc_ona-medium": {
+   "lang": "ca",
+   "country": "Spain",
+   "name": "upc_ona",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67223188
+  },
+  "cs_CZ-jirka-medium": {
+   "lang": "cs",
+   "country": "Czechia",
+   "name": "jirka",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67212775
+  },
+  "cy_GB-gwryw_gogleddol-medium": {
+   "lang": "cy",
+   "country": "Great Britain",
+   "name": "gwryw_gogleddol",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67230234
+  },
+  "da_DK-talesyntese-medium": {
+   "lang": "da",
+   "country": "Denmark",
+   "name": "talesyntese",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67185257
+  },
+  "de_DE-thorsten-high": {
+   "lang": "de",
+   "country": "Germany",
+   "name": "thorsten",
+   "quality": "high",
+   "speakers": 1,
+   "bytes": 115591546
+  },
+  "de_DE-thorsten-medium": {
+   "lang": "de",
+   "country": "Germany",
+   "name": "thorsten",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67214254
+  },
+  "en_GB-alan-medium": {
+   "lang": "en",
+   "country": "Great Britain",
+   "name": "alan",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67220121
+  },
+  "en_GB-alba-medium": {
+   "lang": "en",
+   "country": "Great Britain",
+   "name": "alba",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67212349
+  },
+  "en_GB-cori-medium": {
+   "lang": "en",
+   "country": "Great Britain",
+   "name": "cori",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67257412
+  },
+  "en_GB-jenny_dioco-medium": {
+   "lang": "en",
+   "country": "Great Britain",
+   "name": "jenny_dioco",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67225842
+  },
+  "en_GB-northern_english_male-medium": {
+   "lang": "en",
+   "country": "Great Britain",
+   "name": "northern_english_male",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67210490
+  },
+  "en_GB-semaine-medium": {
+   "lang": "en",
+   "country": "Great Britain",
+   "name": "semaine",
+   "quality": "medium",
+   "speakers": 4,
+   "bytes": 80241918
+  },
+  "en_GB-vctk-medium": {
+   "lang": "en",
+   "country": "Great Britain",
+   "name": "vctk",
+   "quality": "medium",
+   "speakers": 109,
+   "bytes": 80488085
+  },
+  "en_US-amy-medium": {
+   "lang": "en",
+   "country": "United States",
+   "name": "amy",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67223746
+  },
+  "en_US-hfc_female-medium": {
+   "lang": "en",
+   "country": "United States",
+   "name": "hfc_female",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67228166
+  },
+  "en_US-joe-medium": {
+   "lang": "en",
+   "country": "United States",
+   "name": "joe",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67169394
+  },
+  "en_US-john-medium": {
+   "lang": "en",
+   "country": "United States",
+   "name": "john",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67249181
+  },
+  "en_US-lessac-high": {
+   "lang": "en",
+   "country": "United States",
+   "name": "lessac",
+   "quality": "high",
+   "speakers": 1,
+   "bytes": 115545841
+  },
+  "en_US-lessac-medium": {
+   "lang": "en",
+   "country": "United States",
+   "name": "lessac",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67230653
+  },
+  "en_US-libritts_r-medium": {
+   "lang": "en",
+   "country": "United States",
+   "name": "libritts_r",
+   "quality": "medium",
+   "speakers": 904,
+   "bytes": 82038311
+  },
+  "en_US-ryan-high": {
+   "lang": "en",
+   "country": "United States",
+   "name": "ryan",
+   "quality": "high",
+   "speakers": 1,
+   "bytes": 115630708
+  },
+  "en_US-ryan-medium": {
+   "lang": "en",
+   "country": "United States",
+   "name": "ryan",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67213100
+  },
+  "es_AR-daniela-high": {
+   "lang": "es",
+   "country": "Argentina",
+   "name": "daniela",
+   "quality": "high",
+   "speakers": 1,
+   "bytes": 115562134
+  },
+  "es_ES-davefx-medium": {
+   "lang": "es",
+   "country": "Spain",
+   "name": "davefx",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67184952
+  },
+  "es_ES-sharvard-medium": {
+   "lang": "es",
+   "country": "Spain",
+   "name": "sharvard",
+   "quality": "medium",
+   "speakers": 2,
+   "bytes": 80318184
+  },
+  "es_MX-ald-medium": {
+   "lang": "es",
+   "country": "Mexico",
+   "name": "ald",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67196497
+  },
+  "es_MX-claude-high": {
+   "lang": "es",
+   "country": "Mexico",
+   "name": "claude",
+   "quality": "high",
+   "speakers": 1,
+   "bytes": 67207890
+  },
+  "fa_IR-amir-medium": {
+   "lang": "fa",
+   "country": "Iran",
+   "name": "amir",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67180373
+  },
+  "fa_IR-ganji-medium": {
+   "lang": "fa",
+   "country": "Iran",
+   "name": "ganji",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67186157
+  },
+  "fa_IR-gyro-medium": {
+   "lang": "fa",
+   "country": "Iran",
+   "name": "gyro",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67183308
+  },
+  "fi_FI-harri-medium": {
+   "lang": "fi",
+   "country": "Finland",
+   "name": "harri",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67205198
+  },
+  "fr_FR-siwis-medium": {
+   "lang": "fr",
+   "country": "France",
+   "name": "siwis",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67207459
+  },
+  "fr_FR-tom-medium": {
+   "lang": "fr",
+   "country": "France",
+   "name": "tom",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67202955
+  },
+  "fr_FR-upmc-medium": {
+   "lang": "fr",
+   "country": "France",
+   "name": "upmc",
+   "quality": "medium",
+   "speakers": 2,
+   "bytes": 80422639
+  },
+  "hi_IN-pratham-medium": {
+   "lang": "hi",
+   "country": "India",
+   "name": "pratham",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67238438
+  },
+  "hi_IN-priyamvada-medium": {
+   "lang": "hi",
+   "country": "India",
+   "name": "priyamvada",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67240610
+  },
+  "hu_HU-anna-medium": {
+   "lang": "hu",
+   "country": "Hungary",
+   "name": "anna",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67167701
+  },
+  "hu_HU-imre-medium": {
+   "lang": "hu",
+   "country": "Hungary",
+   "name": "imre",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67218203
+  },
+  "id_ID-news_tts-medium": {
+   "lang": "id",
+   "country": "Indonesia",
+   "name": "news_tts",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67243848
+  },
+  "is_IS-bui-medium": {
+   "lang": "is",
+   "country": "Iceland",
+   "name": "bui",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67271654
+  },
+  "is_IS-salka-medium": {
+   "lang": "is",
+   "country": "Iceland",
+   "name": "salka",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67359734
+  },
+  "it_IT-paola-medium": {
+   "lang": "it",
+   "country": "Italy",
+   "name": "paola",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67221173
+  },
+  "ka_GE-natia-medium": {
+   "lang": "ka",
+   "country": "Georgia",
+   "name": "natia",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67209457
+  },
+  "kk_KZ-issai-high": {
+   "lang": "kk",
+   "country": "Kazakhstan",
+   "name": "issai",
+   "quality": "high",
+   "speakers": 1,
+   "bytes": 129278805
+  },
+  "lb_LU-marylux-medium": {
+   "lang": "lb",
+   "country": "Luxembourg",
+   "name": "marylux",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67184319
+  },
+  "lv_LV-aivars-medium": {
+   "lang": "lv",
+   "country": "Latvia",
+   "name": "aivars",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67196173
+  },
+  "ml_IN-arjun-medium": {
+   "lang": "ml",
+   "country": "India",
+   "name": "arjun",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67222458
+  },
+  "ml_IN-meera-medium": {
+   "lang": "ml",
+   "country": "India",
+   "name": "meera",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67195010
+  },
+  "ne_NP-google-medium": {
+   "lang": "ne",
+   "country": "Nepal",
+   "name": "google",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 80242801
+  },
+  "nl_BE-nathalie-medium": {
+   "lang": "nl",
+   "country": "Belgium",
+   "name": "nathalie",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67226472
+  },
+  "nl_BE-rdh-medium": {
+   "lang": "nl",
+   "country": "Belgium",
+   "name": "rdh",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67047636
+  },
+  "nl_NL-pim-medium": {
+   "lang": "nl",
+   "country": "Netherlands",
+   "name": "pim",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67240538
+  },
+  "no_NO-talesyntese-medium": {
+   "lang": "no",
+   "country": "Norway",
+   "name": "talesyntese",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67194829
+  },
+  "pl_PL-darkman-medium": {
+   "lang": "pl",
+   "country": "Poland",
+   "name": "darkman",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67215635
+  },
+  "pl_PL-gosia-medium": {
+   "lang": "pl",
+   "country": "Poland",
+   "name": "gosia",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67211182
+  },
+  "pt_BR-cadu-medium": {
+   "lang": "pt",
+   "country": "Brazil",
+   "name": "cadu",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67207562
+  },
+  "pt_BR-faber-medium": {
+   "lang": "pt",
+   "country": "Brazil",
+   "name": "faber",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67183065
+  },
+  "pt_PT-tugao-medium": {
+   "lang": "pt",
+   "country": "Portugal",
+   "name": "tugao",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67195014
+  },
+  "ro_RO-mihai-medium": {
+   "lang": "ro",
+   "country": "Romania",
+   "name": "mihai",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67182137
+  },
+  "ru_RU-denis-medium": {
+   "lang": "ru",
+   "country": "Russia",
+   "name": "denis",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67190991
+  },
+  "ru_RU-dmitri-medium": {
+   "lang": "ru",
+   "country": "Russia",
+   "name": "dmitri",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67188551
+  },
+  "ru_RU-irina-medium": {
+   "lang": "ru",
+   "country": "Russia",
+   "name": "irina",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67153308
+  },
+  "ru_RU-ruslan-medium": {
+   "lang": "ru",
+   "country": "Russia",
+   "name": "ruslan",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67210684
+  },
+  "sk_SK-lili-medium": {
+   "lang": "sk",
+   "country": "Slovakia",
+   "name": "lili",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67183092
+  },
+  "sl_SI-artur-medium": {
+   "lang": "sl",
+   "country": "Slovenia",
+   "name": "artur",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67025668
+  },
+  "sr_RS-serbski_institut-medium": {
+   "lang": "sr",
+   "country": "Serbia",
+   "name": "serbski_institut",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 80298557
+  },
+  "sv_SE-lisa-medium": {
+   "lang": "sv",
+   "country": "Sweden",
+   "name": "lisa",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67223955
+  },
+  "sv_SE-nst-medium": {
+   "lang": "sv",
+   "country": "Sweden",
+   "name": "nst",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67144884
+  },
+  "sw_CD-lanfrica-medium": {
+   "lang": "sw",
+   "country": "DR Congo",
+   "name": "lanfrica",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67217230
+  },
+  "tr_TR-dfki-medium": {
+   "lang": "tr",
+   "country": "Turkey",
+   "name": "dfki",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67201221
+  },
+  "tr_TR-fahrettin-medium": {
+   "lang": "tr",
+   "country": "Turkey",
+   "name": "fahrettin",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67212827
+  },
+  "tr_TR-fettah-medium": {
+   "lang": "tr",
+   "country": "Turkey",
+   "name": "fettah",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67174342
+  },
+  "uk_UA-ukrainian_tts-medium": {
+   "lang": "uk",
+   "country": "Ukraine",
+   "name": "ukrainian_tts",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 80355083
+  },
+  "ur_PK-fasih-medium": {
+   "lang": "ur",
+   "country": "Pakistan",
+   "name": "fasih",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67227718
+  },
+  "vi_VN-vais1000-medium": {
+   "lang": "vi",
+   "country": "Vietnam",
+   "name": "vais1000",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67154040
+  },
+  "zh_CN-huayan-medium": {
+   "lang": "zh",
+   "country": "China",
+   "name": "huayan",
+   "quality": "medium",
+   "speakers": 1,
+   "bytes": 67255926
+  }
+ }
+}

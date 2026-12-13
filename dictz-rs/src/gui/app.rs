@@ -29,7 +29,7 @@ use super::services::{Event as SvcEvent, Services, TrayAction};
 use super::themes;
 use super::uiicons;
 use super::window::MainWindow;
-use super::{audio, fonts, system};
+use super::{audio, fonts, system, voice};
 use crate::scantext::{clean_scan_text, DoubleCopy};
 
 mod extras;
@@ -215,6 +215,55 @@ enum Action {
     RemoveFavorite(String),
 }
 
+/// What the 🔊 beside a headword needs (0.3.8), read once per frame.
+struct SaySettings {
+    on: bool,
+    lines: Vec<String>,
+}
+
+impl SaySettings {
+    fn from_prefs(p: &Preferences) -> Self {
+        SaySettings {
+            on: p.bool("voice.enabled") && p.bool("voice.speaker") && crate::voices::available(),
+            lines: p.list("voice.voices"),
+        }
+    }
+}
+
+/// The AI voice's speaker beside a headword, in the dictionary's colour; a
+/// click is a `dictz-say:<lang>/<word>` link.
+fn say_button(
+    ui: &mut egui::Ui,
+    say: &SaySettings,
+    pair: Option<&(String, String)>,
+    word: &str,
+    size: f32,
+    tint: Color32,
+) -> Option<Click> {
+    if !say.on {
+        return None;
+    }
+    let lang = crate::voices::voice_lang(pair.map(|(a, b)| (a.as_str(), b.as_str())), word);
+    if lang.is_empty() || crate::voices::chosen(&say.lines, &lang) == "off" {
+        return None;
+    }
+    let img = uiicons::image(
+        ui.ctx(),
+        "sound",
+        (size * 0.8).max(14.0),
+        tint.gamma_multiply(0.85),
+    )?;
+    let r = ui
+        .add(egui::Button::image(img).frame(false))
+        .on_hover_text(format!(
+            "{} — {}",
+            tr("Sesli oku"),
+            crate::voices::language_name(&lang)
+        ));
+    r.clicked()
+        .then(|| Click::Link(format!("dictz-say:{lang}/{word}")))
+}
+
 /// Media cache shared by the renderer: (dictionary, file) → bytes.
 struct MediaCache<'a> {
     qm: &'a QueryManager,
@@ -342,6 +391,8 @@ pub struct DictzApp {
     status: Option<(String, Instant, u64)>,
     /// Until when to look for a message of the sound player (it plays in a thread).
     audio_note_until: Option<Instant>,
+    /// Read aloud (0.3.8): a voice not downloaded yet, asked about first: (lang, voice, text).
+    voice_ask: Option<(String, String, String)>,
     timing: String,
     error: Option<(String, String)>,
     confirm: Option<Confirm>,
@@ -482,6 +533,7 @@ impl DictzApp {
             expand_all: None,
             status,
             audio_note_until: None,
+            voice_ask: None,
             timing: String::new(),
             error: None,
             confirm: None,
@@ -579,6 +631,7 @@ impl DictzApp {
     }
 
     fn quit(&mut self, ctx: &egui::Context) {
+        voice::stop();
         self.quitting = true;
         self.allow_close = true;
         if self.win.is_hidden() {
@@ -670,9 +723,210 @@ impl DictzApp {
             };
             if let Some((d, s)) = first {
                 self.play_audio(&d, &s);
+            } else if self.voice_auto() {
+                self.popup_say_first();
             }
+        } else if found && self.voice_auto() {
+            self.popup_say_first();
         }
         ctx.request_repaint();
+    }
+
+    fn popup_say_first(&mut self) {
+        let first = match &self.popup.content {
+            Content::Articles(groups) => groups.first().and_then(|g| {
+                g.articles
+                    .first()
+                    .map(|a| (g.dict.clone(), a.headword.clone()))
+            }),
+            _ => None,
+        };
+        if let Some((d, w)) = first {
+            self.say_entry(&d, &w);
+        }
+    }
+
+    // ------------------------------------------------------------ read aloud (0.3.8)
+
+    /// Can a page with no sound of its own be read with the AI voice?
+    fn voice_ready(&self) -> bool {
+        self.prefs.bool("voice.enabled")
+            && self.prefs.bool("voice.no_sound")
+            && crate::voices::available()
+    }
+
+    fn voice_auto(&self) -> bool {
+        self.prefs.bool("voice.enabled")
+            && self.prefs.bool("voice.auto")
+            && crate::voices::available()
+    }
+
+    fn voice_folder(&self) -> PathBuf {
+        crate::voices::folder(&self.prefs.str("voice.folder"), &self.data_dir)
+    }
+
+    fn say_entry(&mut self, dict: &str, headword: &str) -> bool {
+        let pair = self.qm.langs(dict);
+        let lang = crate::voices::voice_lang(
+            pair.as_ref().map(|(a, b)| (a.as_str(), b.as_str())),
+            headword,
+        );
+        if lang.is_empty() {
+            self.set_status(
+                tr("Bu sözlüğün dili bilinmiyor; Sözlükler → Diller'den seçilebilir."),
+                5,
+            );
+            return false;
+        }
+        let w = headword.to_string();
+        self.say_text(&lang, &w, None)
+    }
+
+    /// Read `text` in `lang` (with `key` instead of the chosen voice).
+    fn say_text(&mut self, lang: &str, text: &str, key: Option<String>) -> bool {
+        use crate::voices;
+        let text = voices::spoken_text(text, 300);
+        if text.is_empty() {
+            return false;
+        }
+        if !voices::available() {
+            self.set_status(tr("Bu dictz derlemesinde yapay zekâ sesi yok."), 6);
+            return false;
+        }
+        let key = key.unwrap_or_else(|| voices::chosen(&self.prefs.list("voice.voices"), lang));
+        if key.is_empty() || key == "off" {
+            self.set_status(
+                tr_args(
+                    "{lang} için ses kapalı (Tercihler → Sesli okuma)",
+                    &[("lang", &voices::language_name(lang))],
+                ),
+                6,
+            );
+            return false;
+        }
+        let folder = self.voice_folder();
+        let reading = voice::Reading {
+            key: key.clone(),
+            folder: folder.clone(),
+            text: text.clone(),
+            speed: self.prefs.float("voice.speed"),
+            cache: self.data_dir.join("media-cache"),
+        };
+        if voices::installed(&key, &folder) {
+            voice::say(reading);
+            return true;
+        }
+        if voice::downloading(&key) {
+            self.set_status(
+                tr_args(
+                    "Ses indiriliyor: {voice}",
+                    &[("voice", &voices::describe(&key))],
+                ),
+                4,
+            );
+            return false;
+        }
+        if self.prefs.bool("voice.ask") {
+            self.voice_ask = Some((lang.to_string(), key, text));
+            return true;
+        }
+        voice::download(&key, &folder, Some(reading));
+        true
+    }
+
+    /// The voice threads' news: play what is ready, say what happened.
+    fn voice_events(&mut self, ctx: &egui::Context) {
+        for ev in voice::take() {
+            match ev {
+                voice::Event::Ready(wav, text) => {
+                    if let Ok(bytes) = std::fs::read(&wav) {
+                        let name = wav
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| "voice.wav".into());
+                        self.set_status(
+                            tr_args("Çalınıyor: {name}", &[("name", &format!("🔊 {text}"))]),
+                            3,
+                        );
+                        self.audio_note_until =
+                            Some(Instant::now() + std::time::Duration::from_millis(2500));
+                        audio::play(audio::Request {
+                            bytes,
+                            name,
+                            cache_dir: self.data_dir.join("media-cache"),
+                            volume: self.prefs.int("audio.volume"),
+                            speed: 1.0,
+                            player: self.prefs.str("audio.player"),
+                            command: self.prefs.str("audio.command"),
+                        });
+                    }
+                }
+                voice::Event::Failed(m) => self.set_status(m, 6),
+                voice::Event::Progress(key, done, total) => {
+                    let msg = if total > 0 && done >= total {
+                        tr_args("Ses hazırlanıyor: {voice}", &[("voice", &key)])
+                    } else {
+                        format!(
+                            "{} · {}%",
+                            tr_args("Ses indiriliyor: {voice}", &[("voice", &key)]),
+                            done * 100 / total.max(1)
+                        )
+                    };
+                    self.set_status(msg, 30);
+                }
+                voice::Event::Downloaded(key) => {
+                    self.set_status(tr_args("Ses indirildi: {voice}", &[("voice", &key)]), 4);
+                }
+            }
+        }
+        if voice::busy() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
+        if let Some((lang, key, text)) = self.voice_ask.clone() {
+            let mut answer: Option<bool> = None;
+            egui::Window::new(tr("Sesli okuma"))
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+                .show(ctx, |ui| {
+                    ui.set_max_width(420.0);
+                    ui.label(tr_args(
+                        "{lang} sesi bu bilgisayarda yok. İndirilsin mi?",
+                        &[("lang", &crate::voices::language_name(&lang))],
+                    ));
+                    ui.add_space(4.0);
+                    ui.strong(crate::voices::describe(&key));
+                    ui.label(
+                        RichText::new(tr("Bir kez indirilir; sonra internetsiz okur.")).weak(),
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if ui.button(tr("İndir")).clicked() {
+                            answer = Some(true);
+                        }
+                        if ui.button(tr("İptal")).clicked() {
+                            answer = Some(false);
+                        }
+                    });
+                });
+            if let Some(yes) = answer {
+                self.voice_ask = None;
+                if yes {
+                    let folder = self.voice_folder();
+                    voice::download(
+                        &key,
+                        &folder,
+                        Some(voice::Reading {
+                            key: key.clone(),
+                            folder: folder.clone(),
+                            text,
+                            speed: self.prefs.float("voice.speed"),
+                            cache: self.data_dir.join("media-cache"),
+                        }),
+                    );
+                }
+            }
+        }
     }
 
     fn handle_services(&mut self, ctx: &egui::Context) {
@@ -1012,6 +1266,7 @@ impl DictzApp {
                     let opts = self.article_opts(ui, false);
                     let size = opts.size;
                     let head_scale = self.prefs.float("article.headword_scale") as f32;
+                    let say = SaySettings::from_prefs(&self.prefs);
                     let mut find = render::Find::default();
                     let scroll_to = self.popup.scroll_to.take();
                     egui::ScrollArea::vertical()
@@ -1077,15 +1332,29 @@ impl DictzApp {
                                         })
                                         .show(ui, |ui| {
                                             for a in &g.articles {
-                                                ui.label(
-                                                    RichText::new(&a.headword)
-                                                        .font(egui::FontId::new(
-                                                            size * head_scale,
-                                                            FontFamily::Name(fonts::BOLD.into()),
-                                                        ))
-                                                        .color(ui.visuals().hyperlink_color),
-                                                );
                                                 let mut local = Vec::new();
+                                                ui.horizontal_wrapped(|ui| {
+                                                    ui.label(
+                                                        RichText::new(&a.headword)
+                                                            .font(egui::FontId::new(
+                                                                size * head_scale,
+                                                                FontFamily::Name(
+                                                                    fonts::BOLD.into(),
+                                                                ),
+                                                            ))
+                                                            .color(ui.visuals().hyperlink_color),
+                                                    );
+                                                    if let Some(c) = say_button(
+                                                        ui,
+                                                        &say,
+                                                        look.langs.as_ref(),
+                                                        &a.headword,
+                                                        size * head_scale,
+                                                        look.ink(dark),
+                                                    ) {
+                                                        local.push(c);
+                                                    }
+                                                });
                                                 let mut media = MediaCache {
                                                     qm: &self.qm,
                                                     dict: &g.dict,
@@ -1207,6 +1476,19 @@ impl DictzApp {
                 Content::Articles(groups) => Self::page_sounds(groups),
                 _ => Vec::new(),
             };
+            if sounds.is_empty() && self.voice_ready() {
+                let first = match &self.popup.content {
+                    Content::Articles(groups) => groups.first().and_then(|g| {
+                        g.articles
+                            .first()
+                            .map(|a| (g.dict.clone(), a.headword.clone()))
+                    }),
+                    _ => None,
+                };
+                if let Some((d, w)) = first {
+                    self.say_entry(&d, &w);
+                }
+            }
             if !sounds.is_empty() {
                 let word = self.popup.word.clone();
                 let i = match &self.popup_sound_pos {
@@ -1793,6 +2075,19 @@ impl DictzApp {
     fn play_sound_at(&mut self, i: usize) {
         let sounds = self.tab_sounds();
         if sounds.is_empty() {
+            // no sound of the dictionaries: the AI voice reads the first word (0.3.8)
+            if self.voice_ready() {
+                let first = self.tabs.get(self.current).and_then(|t| {
+                    t.groups().first().and_then(|g| {
+                        g.articles
+                            .first()
+                            .map(|a| (g.dict.clone(), a.headword.clone()))
+                    })
+                });
+                if let Some((d, w)) = first {
+                    self.say_entry(&d, &w);
+                }
+            }
             return;
         }
         let i = i % sounds.len();
@@ -2047,6 +2342,7 @@ impl DictzApp {
                 }
                 self.refresh_lists();
             }
+            let mut played = false;
             if self.prefs.bool("audio.auto_play") {
                 let first = self.tabs[idx].groups().iter().find_map(|g| {
                     g.articles.iter().find_map(|a| {
@@ -2055,6 +2351,17 @@ impl DictzApp {
                 });
                 if let Some((d, s)) = first {
                     self.play_audio(&d, &s);
+                    played = true;
+                }
+            }
+            if !played && self.voice_auto() {
+                let first = self.tabs[idx].groups().first().and_then(|g| {
+                    g.articles
+                        .first()
+                        .map(|a| (g.dict.clone(), a.headword.clone()))
+                });
+                if let Some((d, w)) = first {
+                    self.say_entry(&d, &w);
                 }
             }
         }
@@ -2504,6 +2811,13 @@ impl DictzApp {
     }
 
     fn handle_link(&mut self, dict: &str, href: &str) {
+        if let Some(rest) = href.strip_prefix("dictz-say:") {
+            if let Some((lang, word)) = rest.split_once('/') {
+                let (lang, word) = (lang.to_string(), word.to_string());
+                self.say_text(&lang, &word, None);
+            }
+            return;
+        }
         if let Some(rest) = href
             .strip_prefix("bword:")
             .or_else(|| href.strip_prefix("dict:"))
@@ -3522,7 +3836,16 @@ impl DictzApp {
                     .response
                     .on_hover_text(tr("Ok: sayfadaki bütün sesler"));
                 });
-                if uiicons::button(ui, "sound", &tip, false, !sounds.is_empty()).clicked() {
+                let can_say = sounds.is_empty()
+                    && self.voice_ready()
+                    && self
+                        .tabs
+                        .get(self.current)
+                        .is_some_and(|t| !t.groups().is_empty());
+                if can_say {
+                    tip = format!("{tip}\n{}", tr("Sözlükte ses yok: yapay zekâ sesiyle okunur"));
+                }
+                if uiicons::button(ui, "sound", &tip, false, !sounds.is_empty() || can_say).clicked() {
                     actions.push(Action::PlayNextSound);
                 }
                 if uiicons::button(ui, "random", &tr("Rastgele kelime (Ctrl+R)"), false, true)
@@ -4677,6 +5000,7 @@ impl DictzApp {
                 .unwrap_or(Color32::YELLOW),
         };
         let head_scale = p.float("article.headword_scale") as f32;
+        let say = SaySettings::from_prefs(p);
         let show_headers = p.bool("article.show_dict_headers");
         let collapsed = p.bool("article.collapsed");
         let max_width = p.int("article.max_width") as f32;
@@ -4799,13 +5123,20 @@ impl DictzApp {
                                     if scroll_to == Some(gi) {
                                         state.set_open(true);
                                     }
+                                    let say_pair = looks.get(gi).and_then(|l| l.langs.clone());
+                                    let say_ink = looks.get(gi).map(|l| l.ink(dark)).unwrap_or(accent);
                                     let mut body = |ui: &mut egui::Ui, find: &mut render::Find| {
                                         for a in &g.articles {
                                             let hw_size = size * head_scale;
                                             let hw_family = FontFamily::Name(fonts::BOLD.into());
-                                            render::highlighted(ui, &a.headword, &|rt| rt.font(egui::FontId::new(hw_size, hw_family.clone())).strong(), &opts, find, None, if a.headword.chars().any(render::is_rtl_char) { render::Dir::Rtl } else { render::Dir::Ltr });
-                                            ui.add_space(2.0);
                                             let mut local = Vec::new();
+                                            ui.horizontal_wrapped(|ui| {
+                                                render::highlighted(ui, &a.headword, &|rt| rt.font(egui::FontId::new(hw_size, hw_family.clone())).strong(), &opts, find, None, if a.headword.chars().any(render::is_rtl_char) { render::Dir::Rtl } else { render::Dir::Ltr });
+                                                if let Some(c) = say_button(ui, &say, say_pair.as_ref(), &a.headword, hw_size, say_ink) {
+                                                    local.push(c);
+                                                }
+                                            });
+                                            ui.add_space(2.0);
                                             let mut media = MediaCache { qm: &self.qm, dict: &g.dict, cache: &mut self.media_cache };
                                             render::lines(ui, &a.lines, &opts, &g.dict, &mut media, find, &mut local);
                                             clicks.extend(local.into_iter().map(|c| (g.dict.clone(), c)));
@@ -5047,6 +5378,25 @@ impl DictzApp {
                         self.prefs_win = Some(w);
                         self.advanced(ctx, a);
                         w = self.prefs_win.take().unwrap();
+                    }
+                    prefs_window::Event::Voice(v) => {
+                        let folder =
+                            crate::voices::folder(&w.draft.str("voice.folder"), &self.data_dir);
+                        match v {
+                            prefs_window::VoiceAct::Download(key) => {
+                                voice::download(&key, &folder, None)
+                            }
+                            prefs_window::VoiceAct::Remove(key) => {
+                                crate::voices::remove(&key, &folder)
+                            }
+                            prefs_window::VoiceAct::Try(lang, key) => {
+                                let sample = crate::voices::sample(&lang);
+                                self.say_text(&lang, &sample, Some(key));
+                            }
+                            prefs_window::VoiceAct::OpenFolder => {
+                                let _ = system::open_external(&folder.to_string_lossy());
+                            }
+                        }
                     }
                 }
             }
@@ -5441,6 +5791,7 @@ impl eframe::App for DictzApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame_no += 1;
         self.article_menu_step(ctx);
+        self.voice_events(ctx);
         if let Some(until) = self.audio_note_until {
             if let Some(n) = audio::take_note() {
                 self.set_status(n, 6);

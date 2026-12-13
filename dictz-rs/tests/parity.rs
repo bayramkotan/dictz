@@ -978,3 +978,137 @@ fn changeable_shortcuts_match_python_edition() {
         .collect();
     assert_eq!(rows(&lines), rows_theirs);
 }
+
+// ------------------------------------------------------------------ 0.3.8
+
+#[test]
+fn voices_match_python_edition() {
+    use dictz::voices;
+    let g = golden("voices_golden.json");
+    assert_eq!(
+        std::fs::read(parity_dir().join("../../../dictz/resources/voices.json")).unwrap(),
+        voices::CATALOG_JSON.as_bytes(),
+        "dictz-rs/src/voices.json is the Python edition's catalog"
+    );
+    assert_eq!(strs(&g["languages"]), voices::languages());
+    for n in g["names"].as_array().unwrap() {
+        let l = n[0].as_str().unwrap();
+        assert_eq!(n[1].as_str().unwrap(), voices::language_name(l));
+        assert_eq!(n[2].as_str().unwrap(), voices::sample(l));
+    }
+    for n in g["voices_for"].as_array().unwrap() {
+        assert_eq!(strs(&n[1]), voices::voices_for(n[0].as_str().unwrap()));
+    }
+    for n in g["describe"].as_array().unwrap() {
+        assert_eq!(
+            n[1].as_str().unwrap(),
+            voices::describe(n[0].as_str().unwrap())
+        );
+    }
+    assert_eq!(
+        g["archive_url"].as_str().unwrap(),
+        voices::archive_url("tr_TR-dfki-medium")
+    );
+    for n in g["lang_code"].as_array().unwrap() {
+        assert_eq!(
+            n[1].as_str().unwrap(),
+            voices::lang_code(n[0].as_str().unwrap()),
+            "{n}"
+        );
+    }
+    for n in g["voice_lang"].as_array().unwrap() {
+        let pair = n[0]
+            .as_array()
+            .map(|p| (p[0].as_str().unwrap(), p[1].as_str().unwrap()));
+        assert_eq!(
+            n[2].as_str().unwrap(),
+            voices::voice_lang(pair, n[1].as_str().unwrap()),
+            "{n}"
+        );
+    }
+    for n in g["spoken"].as_array().unwrap() {
+        assert_eq!(
+            n[1].as_str().unwrap(),
+            voices::spoken_text(n[0].as_str().unwrap(), 300),
+            "{n}"
+        );
+    }
+    let lines = strs(&g["lines"]);
+    let ov: serde_json::Map<String, Value> = voices::overrides(&lines)
+        .into_iter()
+        .map(|(k, v)| (k, Value::from(v)))
+        .collect();
+    let mut want: Vec<(String, String)> = g["overrides"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+        .collect();
+    want.sort();
+    let mut got: Vec<(String, String)> = ov
+        .iter()
+        .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+        .collect();
+    got.sort();
+    assert_eq!(want, got);
+    for n in g["chosen"].as_array().unwrap() {
+        assert_eq!(
+            n[1].as_str().unwrap(),
+            voices::chosen(&lines, n[0].as_str().unwrap())
+        );
+    }
+    let sc = g["set_choice"].as_array().unwrap();
+    assert_eq!(
+        strs(&sc[0]),
+        voices::set_choice(&lines, "ru", "ru_RU-irina-medium")
+    );
+    assert_eq!(
+        strs(&sc[1]),
+        voices::set_choice(&lines, "en", "en_US-ryan-medium")
+    );
+    assert_eq!(strs(&sc[2]), voices::set_choice(&[], "tr", "off"));
+    let cn = strs(&g["cache_name"]);
+    assert_eq!(cn[0], voices::cache_name("tr_TR-dfki-medium", 1.0, "kalem"));
+    assert_eq!(cn[1], voices::cache_name("en_US-ryan-medium", 1.25, "çay"));
+    let wav = voices::wav_bytes(22050, &[1, 0, 0xff, 0x7f]);
+    let hex: String = wav.iter().map(|b| format!("{b:02x}")).collect();
+    assert_eq!(g["wav"].as_str().unwrap(), hex);
+}
+
+#[cfg(feature = "center")]
+#[test]
+fn voice_archive_unpacks_safely() {
+    use dictz::voices;
+    let dir = std::env::temp_dir().join(format!("dictz-voice-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let key = "tr_TR-dfki-medium";
+    let archive = dir.join("a.tar.bz2");
+    {
+        let f = std::fs::File::create(&archive).unwrap();
+        let bz = bzip2::write::BzEncoder::new(f, bzip2::Compression::fast());
+        let mut tar = tar::Builder::new(bz);
+        let mut add = |name: &str, data: &[u8]| {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(data.len() as u64);
+            h.set_mode(0o644);
+            h.set_cksum();
+            tar.append_data(&mut h, name, data).unwrap();
+        };
+        add(
+            &format!("vits-piper-{key}/{key}.onnx"),
+            &vec![0u8; 1_100_000],
+        );
+        add(&format!("vits-piper-{key}/tokens.txt"), b"_ 0\n");
+        add(&format!("vits-piper-{key}/espeak-ng-data/phontab"), b"x");
+        tar.into_inner().unwrap().finish().unwrap();
+    }
+    let where_ = dir.join("voices");
+    std::fs::create_dir_all(&where_).unwrap();
+    voices::unpack(&archive, key, &where_).unwrap();
+    assert!(voices::installed(key, &where_));
+    assert_eq!(voices::installed_voices(&where_), vec![key.to_string()]);
+    voices::remove(key, &where_);
+    assert!(!voices::installed(key, &where_));
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -61,6 +61,18 @@ datas = collect_data_files("pyglossary", include_py_files=True)
 # interface languages and their flags (dictz/resources/i18n, dictz/resources/flags)
 datas += collect_data_files("dictz", includes=["resources/**/*"])
 
+# the AI voice of Read aloud (0.3.8): sherpa-onnx's module and its native libraries (onnxruntime)
+binaries = []
+try:
+    from PyInstaller.utils.hooks import collect_all
+
+    _d, _b, _h = collect_all("sherpa_onnx")
+    datas += _d
+    binaries += _b
+    hidden_imports += _h
+except Exception:
+    pass
+
 # Strip imports we never use (kept small, don't trim essentials)
 excludes = [
     "tkinter",
@@ -94,7 +106,7 @@ a = Analysis(
     # fails when PyInstaller runs it as a top-level script.
     [str(SPEC_DIR / "launch_dictz.py")],
     pathex=[str(PROJECT_ROOT)],
-    binaries=[],
+    binaries=binaries,
     datas=datas,
     hiddenimports=hidden_imports,
     hookspath=[],

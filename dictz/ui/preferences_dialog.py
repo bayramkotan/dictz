@@ -73,7 +73,7 @@ class _ColorButton(QPushButton):
 
 # settings without their own row (``dictionaries.flat_folders`` is the
 # "subfolders" box of the folder list)
-HIDDEN_KEYS = {"dictionaries.flat_folders", "hotkeys.app_shortcuts"}
+HIDDEN_KEYS = {"dictionaries.flat_folders", "hotkeys.app_shortcuts", "voice.voices"}
 # list settings that are folders (the others are edited as text, one item a line)
 FOLDER_LISTS = {"morphology.folders", "sources.sound_dirs"}
 # examples shown in the empty text lists
@@ -333,6 +333,8 @@ class _SettingsEditing:
     def _reset_key(self, key: str) -> None:
         self.draft.reset(key)
         if key not in self.editors:
+            if key == "voice.voices" and hasattr(self, "_voice_rows"):
+                self._voice_refresh()
             if key == "hotkeys.app_shortcuts" and hasattr(self, "_sc_edits"):
                 from ..core import shortcuts as sc
 
@@ -383,6 +385,9 @@ class PreferencesDialog(_SettingsEditing, QDialog):
             if sec_id in PAGES_IN_DICTIONARIES_WINDOW or sec_id == "hotkeys":
                 continue  # edited in Sözlükler → Ayarlar / on the Kısayollar page
             settings = [s for s in SCHEMA if s.key.split(".")[0] == sec_id]
+            if sec_id == "voice":
+                self._add_voice_page(title, settings)
+                continue
             self._add_page(title, settings)
         self._add_shortcuts_page()
         self._add_advanced_page()
@@ -471,6 +476,182 @@ class PreferencesDialog(_SettingsEditing, QDialog):
                 first_visible = page_index
         if q and first_visible is not None:
             self.nav.setCurrentRow(first_visible)
+
+    # ------------------------------------------------------------ read aloud (0.3.8)
+    def _add_voice_page(self, title: str, settings: list[Setting]) -> None:
+        """The voice.* settings, then every language with its voice: choose,
+        download or remove, and ▶ to hear it."""
+        from ..core import voices
+
+        page, lay = self._page_container(title)
+        form, keys = self._build_form(settings)
+        lay.addLayout(form)
+        reader = self.parent()._reader() if hasattr(self.parent(), "_reader") else None
+        self._voice_reader = reader
+        head = QLabel(t("Diller ve sesler"))
+        head.setObjectName("section_title")
+        lay.addWidget(head)
+        if not voices.available():
+            warn = QLabel(t("Yapay zekâ sesi için sherpa-onnx gerekli: pip install sherpa-onnx"))
+            warn.setObjectName("hint")
+            warn.setWordWrap(True)
+            lay.addWidget(warn)
+        self._voice_info = QLabel("")
+        self._voice_info.setObjectName("hint")
+        self._voice_info.setWordWrap(True)
+        lay.addWidget(self._voice_info)
+        # the languages of the user's dictionaries first, then the others by name
+        mine: list[str] = []
+        qm = getattr(self.parent(), "query_manager", None)
+        if qm is not None:
+            for name in list(getattr(qm, "dictionaries", {})):
+                with contextlib.suppress(Exception):
+                    lang = voices.lang_code((qm.langs(name) or ("", ""))[0])
+                    if lang and lang not in mine:
+                        mine.append(lang)
+        others = sorted((x for x in voices.languages() if x not in mine), key=voices.language_name)
+        langs = sorted(mine, key=voices.language_name) + others
+        table = QTableWidget(len(langs), 4)
+        table.setHorizontalHeaderLabels([t("Dil"), t("Ses"), t("Durum"), ""])
+        table.verticalHeader().setVisible(False)
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
+        self._voice_rows: dict[str, tuple[QComboBox, QLabel, QToolButton, QToolButton]] = {}
+        for i, lang in enumerate(langs):
+            item = QTableWidgetItem(voices.language_name(lang) + (f"   ·  {lang}"))
+            if lang in mine:
+                f = item.font()
+                f.setBold(True)
+                item.setFont(f)
+                item.setToolTip(t("Sözlüklerinizden birinin dili"))
+            table.setItem(i, 0, item)
+            combo = QComboBox()
+            for key in voices.voices_for(lang):
+                combo.addItem(voices.describe(key), key)
+            combo.addItem(t("Okuma (kapalı)"), "off")
+            combo.currentIndexChanged.connect(lambda _i, lg=lang: self._voice_chosen(lg))
+            table.setCellWidget(i, 1, combo)
+            status = QLabel("")
+            status.setContentsMargins(6, 0, 6, 0)
+            table.setCellWidget(i, 2, status)
+            btns = QWidget()
+            bl = QHBoxLayout(btns)
+            bl.setContentsMargins(2, 0, 2, 0)
+            get = QToolButton()
+            get.clicked.connect(lambda _=False, lg=lang: self._voice_get(lg))
+            play = QToolButton()
+            play.setText("▶")
+            play.setToolTip(t("Dinle"))
+            play.clicked.connect(lambda _=False, lg=lang: self._voice_try(lg))
+            bl.addWidget(get)
+            bl.addWidget(play)
+            table.setCellWidget(i, 3, btns)
+            self._voice_rows[lang] = (combo, status, get, play)
+        from PySide6.QtWidgets import QHeaderView
+
+        hh = table.horizontalHeader()
+        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        hh.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        table.resizeRowsToContents()
+        table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        table.setFixedHeight(table.verticalHeader().length() + hh.height() + 4)
+        lay.addWidget(table)
+        credit = QLabel(t("Sesler: Piper (OHF-Voice/piper1-gpl), sherpa-onnx ile; her sesin lisansı klasöründeki "
+                          "MODEL_CARD dosyasında."))
+        credit.setObjectName("hint")
+        credit.setWordWrap(True)
+        lay.addWidget(credit)
+        folder_btn = QPushButton(t("Ses klasörünü aç"))
+        folder_btn.clicked.connect(lambda: self.action_requested.emit("open_voices"))
+        lay.addWidget(folder_btn, 0, Qt.AlignmentFlag.AlignLeft)
+        lay.addStretch(1)
+        if reader is not None:
+            reader.progress.connect(self._voice_progress)
+            reader.downloaded.connect(self._voice_downloaded)
+            reader.failed.connect(self._voice_failed)
+            self.finished.connect(self._voice_disconnect)
+        self.page_keys.append(keys + ["voice.voices"])
+        self.stack.addWidget(page)
+        QListWidgetItem(t(title), self.nav)
+        self._voice_refresh()
+
+    def _voice_refresh(self) -> None:
+        from ..core import voices
+
+        where = voices.folder(self.draft)
+        for lang, (combo, status, get, play) in self._voice_rows.items():
+            key = voices.chosen(self.draft["voice.voices"], lang)
+            combo.blockSignals(True)
+            combo.setCurrentIndex(max(0, combo.findData(key)))
+            combo.blockSignals(False)
+            off = key == "off"
+            have = not off and voices.installed(key, where)
+            busy = self._voice_reader is not None and not off and self._voice_reader.downloading(key)
+            if off:
+                status.setText("—")
+            elif busy:
+                status.setText(t("İndiriliyor…"))
+            elif have:
+                status.setText("✓ " + t("İndirildi"))
+            else:
+                status.setText(voices.megabytes(voices.catalog()["voices"][key]["bytes"]))
+            status.setStyleSheet("color: #2e9d5b; font-weight: 600" if have else "")
+            get.setText(t("Sil") if have else t("İndir"))
+            get.setEnabled(not off and not busy and self._voice_reader is not None)
+            play.setEnabled(not off and not busy and self._voice_reader is not None and voices.available())
+        n = voices.installed_voices(where)
+        self._voice_info.setText(
+            t("{n} ses indirildi · {size} · {folder}", n=len(n), size=voices.megabytes(voices.size_on_disk(where)),
+              folder=str(where)) if n else t("Henüz ses indirilmedi. Bir dilin ▶ düğmesi sesini indirip okur."))
+
+    def _voice_downloaded(self, _key: str) -> None:
+        self._voice_refresh()
+
+    def _voice_failed(self, message: str) -> None:
+        self._voice_info.setText(message)
+        self._voice_refresh()
+
+    def _voice_disconnect(self, *_a) -> None:
+        r = self._voice_reader
+        if r is not None:
+            for sig, slot in ((r.progress, self._voice_progress), (r.downloaded, self._voice_downloaded),
+                              (r.failed, self._voice_failed)):
+                with contextlib.suppress(RuntimeError, TypeError):
+                    sig.disconnect(slot)
+            self._voice_reader = None
+
+    def _voice_chosen(self, lang: str) -> None:
+        from ..core import voices
+
+        combo = self._voice_rows[lang][0]
+        self.draft.set("voice.voices", voices.set_choice(self.draft["voice.voices"], lang, combo.currentData()))
+        self._voice_refresh()
+
+    def _voice_get(self, lang: str) -> None:
+        from ..core import voices
+
+        key = voices.chosen(self.draft["voice.voices"], lang)
+        where = voices.folder(self.draft)
+        if voices.installed(key, where):
+            voices.remove(key, where)
+        elif self._voice_reader is not None:
+            self._voice_reader.download(key)
+        self._voice_refresh()
+
+    def _voice_try(self, lang: str) -> None:
+        from ..core import voices
+
+        if self._voice_reader is not None:
+            key = voices.chosen(self.draft["voice.voices"], lang)
+            self._voice_reader.say(lang, voices.sample(lang), self, key=key)
+            self._voice_refresh()
+
+    def _voice_progress(self, key: str, done: int, total: int) -> None:
+        for combo, status, _g, _p in self._voice_rows.values():
+            if combo.currentData() == key:
+                status.setText(t("Hazırlanıyor…") if total and done >= total else f"{done * 100 // max(1, total)}%")
 
     def _add_shortcuts_page(self) -> None:
         """Global hotkeys and Ctrl+C+C on top, then every shortcut of the

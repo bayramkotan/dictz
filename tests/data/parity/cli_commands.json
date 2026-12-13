@@ -72,6 +72,10 @@
   "base forms of a word (morphology, transliteration)"
  ],
  [
+  "voice",
+  "read words aloud with an AI voice: list, download, remove, set, say"
+ ],
+ [
   "history",
   "lookup history (--export / --import FILE)"
  ],

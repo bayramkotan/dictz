@@ -57,6 +57,7 @@ The Windows binary is a GUI program, but it attaches to the console when you sta
 - **Multi-dictionary search** in your own order. Change the order by dragging in the Sözlüklerim tab, the dictionary bar, the found-in panel or the left pane.
 - **Fuzzy search:** "did you mean" suggestions, worked out on their own thread (`suggest.rs`) so typing never freezes. The scores are identical to RapidFuzz `fuzz.ratio`, which the Python edition uses.
 - **DSL pictures and sounds** are read from `X.dsl.dz.files.zip`, `X.dsl.files.zip`, `X.files.zip` or the same names as folders (any letter case), StarDict's from `res/`. Pictures show inline; sounds play with one click (WAV, MP3, Ogg, FLAC).
+- **Read aloud with an AI voice:** a 🔊 beside every headword reads the word in the dictionary's language (Piper voices run by sherpa-onnx, 38 languages, downloaded once per language, then offline); `dictz voice list | download | set | say`. Same voices folder and settings as the Python edition.
 - **SQLite FTS5 index:** instant, diacritic-insensitive prefix suggestions.
 - **Interface:**
   - search box fixed on top of the side pane with an Enter button (⏎), also while Dictionaries, Favourites or History is open
@@ -160,6 +161,7 @@ for (word, score) in qm.fuzzy("aple", 5, 60.0) {
 | `audio` | on | rodio (needs ALSA headers on Linux) |
 | `update` | on | ureq, tar (`dictz update`) |
 | `center` | on | ureq, tar, regex, sha2, md-5, lzma-rs, bzip2 (pure-Rust backend) — the Dictionary Center; `cli` and `gui` turn it on |
+| `voice` | on | sherpa-onnx (its build downloads sherpa-onnx's prebuilt static library from GitHub, or uses `SHERPA_ONNX_LIB_DIR` / `SHERPA_ONNX_ARCHIVE_DIR`) — read aloud with an AI voice |
 | `scan` | on | arboard, clipboard-master, x11rb, global-hotkey, mouse_position, ksni (Linux tray) / tray-icon (Windows, macOS) — scan popup, global hotkeys, tray icon |
 
 ## License

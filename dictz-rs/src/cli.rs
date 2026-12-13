@@ -41,6 +41,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("scan", "find dictionary files in folders"),
     ("dump", "export a dictionary as tsv / json / txt"),
     ("stem", "base forms of a word (morphology, transliteration)"),
+    (
+        "voice",
+        "read words aloud with an AI voice: list, download, remove, set, say",
+    ),
     ("history", "lookup history (--export / --import FILE)"),
     ("favorites", "favorite words (export / import FILE)"),
     ("config", "show and change settings"),
@@ -366,6 +370,27 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
+    /// read words aloud with an AI voice: list, download, remove, set, say
+    Voice {
+        #[arg(value_enum)]
+        action: Option<VoiceAction>,
+        #[arg(value_name = "LANG|VOICE|WORD")]
+        args: Vec<String>,
+        /// say: the language (default: the dictionary's, or the script's)
+        #[arg(short = 'l', long, value_name = "LANG")]
+        lang: Option<String>,
+        /// say: write the WAV instead of playing it
+        #[arg(short = 'o', long, value_name = "FILE")]
+        output: Option<PathBuf>,
+        /// say: 0.5–2 (default: the voice.speed setting)
+        #[arg(long, value_name = "X")]
+        speed: Option<f64>,
+        /// list: every voice of each language
+        #[arg(long)]
+        all: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// lookup history
     History {
         #[arg(short = 'n', long, default_value_t = 50, value_name = "N")]
@@ -521,6 +546,15 @@ enum FavAction {
     Clear,
     Export,
     Import,
+}
+
+#[derive(Clone, Copy, ValueEnum, PartialEq)]
+enum VoiceAction {
+    List,
+    Download,
+    Remove,
+    Set,
+    Say,
 }
 
 #[derive(Clone, Copy, ValueEnum, PartialEq)]
@@ -956,6 +990,299 @@ fn entry_json(e: &DictionaryEntry) -> Value {
 // ------------------------------------------------------------------ commands
 
 /// Base forms and other alphabets of `word` the settings ask for (0.3.6).
+/// LANG or VOICE → (lang, voice).
+fn voice_key(arg: &str, lines: &[String]) -> (String, String) {
+    use crate::voices;
+    let l = voices::voice_lang_of(arg);
+    if !l.is_empty() {
+        return (l, arg.to_string());
+    }
+    let lang = voices::lang_code(arg);
+    if lang.is_empty() {
+        die(format!(
+            "error: {} is neither a language with a voice nor a voice (see `dictz voice list`)",
+            repr(arg)
+        ));
+    }
+    let key = voices::chosen(lines, &lang);
+    (lang, key)
+}
+
+/// Play a WAV with an external player (the CLI has no player of its own).
+fn play_wav(p: &crate::settings::Preferences, wav: &Path) -> bool {
+    use crate::audioplay;
+    let file = wav.to_string_lossy().into_owned();
+    let chosen = p.str("audio.player");
+    let mut names: Vec<&str> = Vec::new();
+    if audioplay::EXTERNAL.contains(&chosen.as_str()) {
+        names.push(chosen.as_str());
+    }
+    names.extend(audioplay::EXTERNAL);
+    for name in names {
+        if let Some(program) = audioplay::find_program(name) {
+            let cmd = audioplay::player_command(
+                name,
+                &program.to_string_lossy(),
+                &file,
+                p.int("audio.volume"),
+                1.0,
+                "",
+            );
+            if let Some((prog, rest)) = cmd.split_first() {
+                return std::process::Command::new(prog)
+                    .args(rest)
+                    .status()
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+            }
+        }
+    }
+    for (name, extra) in [
+        ("paplay", vec![]),
+        ("aplay", vec!["-q"]),
+        ("afplay", vec![]),
+    ] {
+        if let Some(program) = audioplay::find_program(name) {
+            return std::process::Command::new(program)
+                .args(extra)
+                .arg(&file)
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+        }
+    }
+    #[cfg(windows)]
+    {
+        let ps = format!(
+            "(New-Object Media.SoundPlayer '{}').PlaySync()",
+            file.replace('\'', "''")
+        );
+        return std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command", &ps])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+    }
+    #[allow(unreachable_code)]
+    false
+}
+
+#[allow(clippy::too_many_arguments)]
+fn cmd_voice(
+    ctx: &mut Ctx,
+    action: VoiceAction,
+    args: &[String],
+    lang: Option<String>,
+    output: Option<PathBuf>,
+    speed: Option<f64>,
+    all: bool,
+    json: bool,
+) -> i32 {
+    use crate::voices;
+    let data_dir = ctx.data_dir.clone();
+    let p = ctx.prefs().clone();
+    let where_ = voices::folder(&p.str("voice.folder"), &data_dir);
+    let lines = p.list("voice.voices");
+    match action {
+        VoiceAction::List => {
+            let rows: Vec<Value> = voices::languages()
+                .into_iter()
+                .map(|l| {
+                    let key = voices::chosen(&lines, &l);
+                    json!({
+                        "lang": l,
+                        "name": voices::language_name(&l),
+                        "voice": key,
+                        "installed": key != "off" && voices::installed(&key, &where_),
+                        "voices": voices::voices_for(&l),
+                    })
+                })
+                .collect();
+            if json {
+                print_json(&json!({
+                    "engine": voices::available(),
+                    "folder": where_.to_string_lossy(),
+                    "languages": rows,
+                }));
+                return 0;
+            }
+            println!(
+                "engine: {}",
+                if voices::available() {
+                    "sherpa-onnx"
+                } else {
+                    "not in this build (the `voice` feature)"
+                }
+            );
+            println!("folder: {}", where_.display());
+            for r in &rows {
+                let key = r["voice"].as_str().unwrap_or("");
+                let mark = if r["installed"].as_bool() == Some(true) {
+                    "✓"
+                } else {
+                    " "
+                };
+                let desc = if key == "off" {
+                    "off".to_string()
+                } else {
+                    format!("{key}  ({})", voices::describe(key))
+                };
+                let name = r["name"].as_str().unwrap_or("");
+                let pad = 18usize.saturating_sub(name.chars().count());
+                println!(
+                    " {mark} {:3} {name}{} {desc}",
+                    r["lang"].as_str().unwrap_or(""),
+                    " ".repeat(pad)
+                );
+                if all {
+                    for k in r["voices"].as_array().into_iter().flatten() {
+                        let k = k.as_str().unwrap_or("");
+                        println!("          {k}  ({})", voices::describe(k));
+                    }
+                }
+            }
+            0
+        }
+        VoiceAction::Download | VoiceAction::Remove => {
+            let verb = if action == VoiceAction::Remove {
+                "remove"
+            } else {
+                "download"
+            };
+            if args.is_empty() {
+                die(format!("error: usage: dictz voice {verb} LANG|VOICE …"));
+            }
+            for a in args {
+                let (_l, key) = voice_key(a, &lines);
+                if key == "off" {
+                    continue;
+                }
+                if action == VoiceAction::Remove {
+                    voices::remove(&key, &where_);
+                    println!("removed {key}");
+                    continue;
+                }
+                if voices::installed(&key, &where_) {
+                    println!("{key}: already downloaded");
+                    continue;
+                }
+                eprintln!("downloading {key} ({}) …", voices::describe(&key));
+                let mut last = u64::MAX;
+                let r = voices::download(
+                    &key,
+                    &where_,
+                    |d, t| {
+                        let pct = d * 100 / t.max(1);
+                        if pct != last {
+                            last = pct;
+                            eprint!("\r{key}: {pct}%");
+                        }
+                    },
+                    || false,
+                );
+                if let Err(e) = r {
+                    eprintln!();
+                    die(format!("error: {e}"));
+                }
+                eprintln!("\r{key}: downloaded to {}", where_.join(&key).display());
+            }
+            0
+        }
+        VoiceAction::Set => {
+            if args.len() != 2 {
+                die("error: usage: dictz voice set LANG VOICE|off|default");
+            }
+            let l = voices::lang_code(&args[0]);
+            if l.is_empty() {
+                die(format!("error: no voice reads {}", repr(&args[0])));
+            }
+            let mut key = args[1].clone();
+            if key == "default" {
+                key = voices::default_voice(&l);
+            }
+            if key != "off" && voices::voice_lang_of(&key) != l {
+                die(format!(
+                    "error: {} is not a voice of {l} (see `dictz voice list --all`)",
+                    repr(&key)
+                ));
+            }
+            let new = voices::set_choice(&lines, &l, &key);
+            let prefs = ctx.prefs();
+            let _ = prefs.set("voice.voices", json!(new));
+            if let Err(e) = prefs.save() {
+                die(format!("error: {e}"));
+            }
+            println!("{l} = {key}");
+            0
+        }
+        VoiceAction::Say => {
+            let text = voices::spoken_text(&args.join(" "), 300);
+            if text.is_empty() {
+                die("error: usage: dictz voice say WORD … [-l LANG] [-o FILE.wav]");
+            }
+            let mut l = match &lang {
+                Some(x) => {
+                    let c = voices::lang_code(x);
+                    if c.is_empty() {
+                        die(format!("error: no voice reads {}", repr(x)));
+                    }
+                    c
+                }
+                None => String::new(),
+            };
+            if l.is_empty() {
+                let qm = ctx.qm(None, true);
+                let entries = qm.search(&text, true);
+                l = match entries.first() {
+                    Some(e) => {
+                        let pair = qm.langs(&e.dictionary_id);
+                        voices::voice_lang(
+                            pair.as_ref().map(|(a, b)| (a.as_str(), b.as_str())),
+                            &text,
+                        )
+                    }
+                    None => voices::guess_lang(&text),
+                };
+            }
+            if l.is_empty() {
+                die("error: the language is not known; give it with -l (e.g. -l en)");
+            }
+            let key = voices::chosen(&lines, &l);
+            if key == "off" {
+                die(format!(
+                    "error: {l} is switched off (dictz voice set {l} default)"
+                ));
+            }
+            if !voices::available() {
+                die("error: this build of dictz has no AI voice (the `voice` feature)");
+            }
+            if !voices::installed(&key, &where_) {
+                eprintln!("downloading {key} ({}) …", voices::describe(&key));
+                if let Err(e) = voices::download(&key, &where_, |_, _| {}, || false) {
+                    die(format!("error: {e}"));
+                }
+            }
+            let sp = speed.unwrap_or_else(|| p.float("voice.speed"));
+            let wav =
+                match voices::speak_file(&key, &where_, &text, sp, &data_dir.join("media-cache")) {
+                    Ok(w) => w,
+                    Err(e) => die(format!("error: {e}")),
+                };
+            if let Some(out) = output {
+                if let Err(e) = std::fs::copy(&wav, &out) {
+                    die(format!("error: {e}"));
+                }
+                eprintln!("wrote {} ({l}, {key})", out.display());
+                return 0;
+            }
+            if !play_wav(&p, &wav) {
+                eprintln!("no player found; the sound is {}", wav.display());
+            }
+            0
+        }
+    }
+}
+
 fn cli_forms(p: &crate::settings::Preferences, word: &str) -> Vec<String> {
     let codes: Vec<String> = p
         .list("morphology.transliteration")
@@ -2357,6 +2684,24 @@ pub fn run(args: Vec<String>) -> Outcome {
                 0
             }
         }
+        Some(Cmd::Voice {
+            action,
+            args,
+            lang,
+            output,
+            speed,
+            all,
+            json,
+        }) => cmd_voice(
+            &mut ctx,
+            action.unwrap_or(VoiceAction::List),
+            &args,
+            lang,
+            output,
+            speed,
+            all,
+            json,
+        ),
         Some(Cmd::History {
             limit,
             json,

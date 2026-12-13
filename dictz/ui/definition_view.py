@@ -257,19 +257,39 @@ class DefinitionView(QWidget):
                 f'<span class="chev">▾</span></summary><div class="dbody">'
             )
             for e in items:
-                parts.append(self._article(e, dark))
+                parts.append(self._article(e, dark, say=self._say_lang(lk.langs, e.headword)))
             parts.append("</div></details>")
         self.set_html("\n".join(parts))
 
+    def _say_lang(self, pair, word: str) -> str:
+        """The language the 🔊 beside the headword reads in ("" = no speaker, 0.3.8)."""
+        p = self.prefs
+        if not (p["voice.enabled"] and p["voice.speaker"]):
+            return ""
+        from ..core import voices
+
+        if not voices.available():
+            return ""
+        lang = voices.voice_lang(pair, word)
+        return lang if lang and voices.chosen(p["voice.voices"], lang) != "off" else ""
+
     @staticmethod
-    def _article(e: DictionaryEntry, dark: bool, plain: bool = False) -> str:
+    def _article(e: DictionaryEntry, dark: bool, plain: bool = False, say: str = "") -> str:
         definition = plainview.readable_colors(e.definition, dark)
         if htmltext.looks_like_html(definition):
             body = f'<div class="definition">{definition}</div>'
         else:
             # plain text gets its parts marked and coloured (0.3.1)
             body = f'<div class="definition dz-plain">{prettytext.pretty_text(definition)}</div>'
-        return f'<div class="article"><div class="headword">{html.escape(e.headword)}</div>{body}</div>'
+        speaker = ""
+        if say:
+            from ..core import voices
+            from ..core.media import SPEAKER_SVG
+
+            tip = html.escape(f"{t('Sesli oku')} — {voices.language_name(say)}")
+            speaker = (f'<a class="dz-audio dz-say" href="dictz-say:{say}/{quote(e.headword, safe="")}" '
+                       f'title="{tip}">{SPEAKER_SVG}</a>')
+        return f'<div class="article"><div class="headword">{html.escape(e.headword)}{speaker}</div>{body}</div>'
 
     def _plain_entries(self, entries: list[DictionaryEntry], dark: bool) -> str:
         """The articles as HTML that ``QTextBrowser`` can draw (see ``plainview``)."""
@@ -296,7 +316,8 @@ class DefinitionView(QWidget):
             for j, e in enumerate(items):
                 if j:
                     parts.append(sep)
-                parts.append(plainview.plain_body(self._article(e, dark, plain=True), speaker, max_w, max_h))
+                parts.append(plainview.plain_body(
+                    self._article(e, dark, plain=True, say=self._say_lang(lk.langs, e.headword)), speaker, max_w, max_h))
             parts.append("</div>")
         return "\n".join(parts)
 

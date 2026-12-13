@@ -244,6 +244,10 @@ a.dz-audio {{ display: inline-block; padding: 0 2px; margin: 0 1px; border-radiu
         vertical-align: -0.25em; line-height: 1; text-decoration: none; }}
 a.dz-audio:hover {{ background: {card}; }}
 a.dz-audio svg.dz-speaker {{ width: 1.3em; height: 1.3em; display: block; }}
+/* the AI voice beside the headword (0.3.8): the dictionary's own colour, quiet until pointed at */
+.headword a.dz-say {{ font-size: .62em; color: var(--dk, {muted}); opacity: .7; margin-left: .35em;
+        vertical-align: .05em; padding: 2px 3px; border-radius: 6px; }}
+.headword a.dz-say:hover {{ opacity: 1; background: var(--dt, {card}); }}
 ul.did-you-mean {{ list-style: none; padding-left: 0; }}
 ul.did-you-mean li {{ margin: 3px 0; }}
 .score {{ color: {muted}; font-size: 0.8em; margin-left: 6px; }}

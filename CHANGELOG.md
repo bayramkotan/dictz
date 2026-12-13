@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.8] — 2026-12-13
+
+His words: "isnady desktop ve isnady mobile için kullanılan yapay zekâ ses teknolojisini buraya da uygula. İlla ses dosyası olmasına gerek yok. İngilizce kelimeler için İngilizce, Türkçe için Türkçe … olacak şekilde."
+
+### Added
+- **Read aloud with an AI voice.** A 🔊 beside every headword reads the word in the dictionary's own language — an English headword with an English voice, a Turkish one with a Turkish voice — whether or not the dictionary has sound files. The language is the dictionary's pair (set by hand, from the file or from the name); when that is not known, the word's letters (Arabic / Persian / Urdu, Cyrillic, Georgian, Chinese, Devanagari, Malayalam, Turkish letters). The speaker has the dictionary's colour. Both editions.
+- **The voices are isnady's:** Piper (OHF-Voice/piper1-gpl), run on this computer by sherpa-onnx — 38 languages, 77 voices (medium and high quality). A language's voice (70–130 MB, the sherpa-onnx `tts-models` release on GitHub) is downloaded once — after asking, with its size — and then reads with no internet. Voices live in `<data folder>/voices` (or `voice.folder`), shared by both editions; a word read once is kept in the media cache.
+- **“Sesi çal” (Alt+S) and the scan popup's sound button** read the word with the AI voice when the page has no sound file; the arrow menu lists *Sesli oku: word* for the words of the page.
+- **Tercihler → Sesli okuma:** on / off, the speaker beside the word, the AI voice when there is no sound file, read the word when it opens (`voice.auto`, after the dictionary's own first sound), speed (0.5–2×), ask before downloading, the voices folder; and a table of every language (yours first) with its voice to choose, Download / Delete and ▶ to hear it ("Merhaba! Türkçe.").
+- **`dct voice`:** `list [--all] [--json]`, `download LANG|VOICE…`, `remove`, `set LANG VOICE|off|default`, `say WORD… [-l LANG] [-o FILE.wav] [--speed X]` (the language from the dictionary that has the word, else from its letters). Both editions.
+- Settings `voice.enabled`, `voice.speaker`, `voice.no_sound`, `voice.auto`, `voice.speed`, `voice.ask`, `voice.voices` (`en = en_GB-alan-medium`, `tr = off`), `voice.folder`.
+- Python: `sherpa-onnx` (>= 1.12.26, < 2) is a dependency; the Windows / macOS / Linux builds carry it. Rust: the new default feature `voice` (sherpa-onnx 1.13.8, static; its build downloads the prebuilt library from GitHub). 43 new interface texts in all 24 languages.
+
 ## [0.3.7] — 2026-12-13
 
 His words: "Dict desktop'u da geliştir, yeni versiyonlarını çıkaralım" — the speed job promised with the phone app ("GoldenDict gibi hızlı çalışmıyor desktopta").

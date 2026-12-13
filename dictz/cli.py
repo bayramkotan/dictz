@@ -42,6 +42,7 @@ COMMANDS = [
     ("scan", "find dictionary files in folders"),
     ("dump", "export a dictionary as tsv / json / txt"),
     ("stem", "base forms of a word (morphology, transliteration)"),
+    ("voice", "read words aloud with an AI voice: list, download, remove, set, say"),
     ("history", "lookup history (--export / --import FILE)"),
     ("favorites", "favorite words (export / import FILE)"),
     ("config", "show and change settings"),
@@ -699,6 +700,155 @@ def cmd_stem(ctx: Ctx, args) -> int:
     return 0 if forms else 1
 
 
+def _voice_key(arg: str, lines: list[str]) -> tuple[str, str]:
+    """LANG or VOICE → (lang, voice)."""
+    from .core import voices
+
+    v = voices.catalog()["voices"].get(arg)
+    if v is not None:
+        return v["lang"], arg
+    lang = voices.lang_code(arg)
+    if not lang:
+        raise SystemExit(f"error: {arg!r} is neither a language with a voice nor a voice (see `dictz voice list`)")
+    return lang, voices.chosen(lines, lang)
+
+
+def _play_wav(ctx: Ctx, wav: Path) -> bool:
+    """Play a WAV with an external player (the CLI has no player of its own)."""
+    import subprocess
+
+    from .core import audio
+
+    p = ctx.prefs
+    for name in ([p["audio.player"]] if p["audio.player"] in audio.EXTERNAL else []) + list(audio.EXTERNAL):
+        program = audio.find_program(name)
+        if program:
+            cmd = audio.player_command(name, program, str(wav), int(p["audio.volume"]), 1.0)
+            return subprocess.run(cmd, check=False).returncode == 0
+    for name, extra in (("paplay", []), ("aplay", ["-q"]), ("afplay", [])):
+        program = audio.find_program(name)
+        if program:
+            return subprocess.run([program, *extra, str(wav)], check=False).returncode == 0
+    if sys.platform == "win32":
+        import winsound
+
+        winsound.PlaySound(str(wav), winsound.SND_FILENAME)
+        return True
+    return False
+
+
+def cmd_voice(ctx: Ctx, args) -> int:
+    from .core import voices
+
+    p = ctx.prefs
+    where = voices.folder(p)
+    action = args.action or "list"
+    lines = list(p["voice.voices"])
+    if action == "list":
+        rows = []
+        for lang in voices.languages():
+            key = voices.chosen(lines, lang)
+            rows.append({"lang": lang, "name": voices.language_name(lang), "voice": key,
+                         "installed": key != "off" and voices.installed(key, where),
+                         "voices": voices.voices_for(lang)})
+        if args.json:
+            _print_json({"engine": voices.available(), "folder": str(where), "languages": rows})
+            return 0
+        print(f"engine: {'sherpa-onnx' if voices.available() else 'not installed (pip install sherpa-onnx)'}")
+        print(f"folder: {where}")
+        for r in rows:
+            mark = "✓" if r["installed"] else " "
+            desc = "off" if r["voice"] == "off" else f"{r['voice']}  ({voices.describe(r['voice'])})"
+            print(f" {mark} {r['lang']:3} {r['name']:18} {desc}")
+            if args.all:
+                for k in r["voices"]:
+                    print(f"          {k}  ({voices.describe(k)})")
+        return 0
+    if action in ("download", "remove"):
+        if not args.args:
+            raise SystemExit(f"error: usage: dictz voice {action} LANG|VOICE …")
+        for a in args.args:
+            _lang, key = _voice_key(a, lines)
+            if key == "off":
+                continue
+            if action == "remove":
+                voices.remove(key, where)
+                print(f"removed {key}")
+                continue
+            if voices.installed(key, where):
+                print(f"{key}: already downloaded")
+                continue
+            print(f"downloading {key} ({voices.describe(key)}) …", file=sys.stderr)
+
+            last = [-1]
+
+            def show(done: int, total: int, key=key, last=last) -> None:
+                pct = done * 100 // max(1, total)
+                if pct != last[0]:
+                    last[0] = pct
+                    print(f"\r{key}: {pct}%", end="", file=sys.stderr, flush=True)
+
+            try:
+                voices.download(key, where, progress=show)
+            except voices.VoiceError as exc:
+                print(file=sys.stderr)
+                raise SystemExit(f"error: {exc}") from None
+            print(f"\r{key}: downloaded to {where / key}", file=sys.stderr)
+        return 0
+    if action == "set":
+        if len(args.args) != 2:
+            raise SystemExit("error: usage: dictz voice set LANG VOICE|off|default")
+        lang = voices.lang_code(args.args[0])
+        key = args.args[1]
+        if not lang:
+            raise SystemExit(f"error: no voice reads {args.args[0]!r}")
+        if key == "default":
+            key = voices.default_voice(lang)
+        if key != "off" and voices.catalog()["voices"].get(key, {}).get("lang") != lang:
+            raise SystemExit(f"error: {key!r} is not a voice of {lang} (see `dictz voice list --all`)")
+        p.set("voice.voices", voices.set_choice(lines, lang, key), save=True)
+        print(f"{lang} = {key}")
+        return 0
+    # say
+    text = voices.spoken_text(" ".join(args.args))
+    if not text:
+        raise SystemExit("error: usage: dictz voice say WORD … [-l LANG] [-o FILE.wav]")
+    lang = voices.lang_code(args.lang) if args.lang else ""
+    if not lang and args.lang:
+        raise SystemExit(f"error: no voice reads {args.lang!r}")
+    if not lang:
+        qm = ctx.qm()
+        entries = qm.search(text, exact=True, max_articles=1)
+        lang = voices.voice_lang(qm.langs(entries[0].dictionary_id), text) if entries else voices.guess_lang(text)
+    if not lang:
+        raise SystemExit("error: the language is not known; give it with -l (e.g. -l en)")
+    key = voices.chosen(lines, lang)
+    if key == "off":
+        raise SystemExit(f"error: {lang} is switched off (dictz voice set {lang} default)")
+    if not voices.available():
+        raise SystemExit("error: the AI voice needs sherpa-onnx: pip install sherpa-onnx")
+    if not voices.installed(key, where):
+        print(f"downloading {key} ({voices.describe(key)}) …", file=sys.stderr)
+        try:
+            voices.download(key, where)
+        except voices.VoiceError as exc:
+            raise SystemExit(f"error: {exc}") from None
+    speed = args.speed if args.speed else float(p["voice.speed"])
+    try:
+        wav = voices.speak_file(key, where, text, speed, ctx.data_dir / "media-cache")
+    except voices.VoiceError as exc:
+        raise SystemExit(f"error: {exc}") from None
+    if args.output:
+        import shutil
+
+        shutil.copyfile(wav, args.output)
+        print(f"wrote {args.output} ({lang}, {key})", file=sys.stderr)
+        return 0
+    if not _play_wav(ctx, wav):
+        print(f"no player found; the sound is {wav}", file=sys.stderr)
+    return 0
+
+
 def _export_import(ctx: Ctx, kind: str, export: str | None, import_: str | None, fmt: str | None) -> int:
     from .storage import exchange
 
@@ -1297,6 +1447,15 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("word", nargs="+")
     st.add_argument("--json", action="store_true")
 
+    vc = add("voice")
+    vc.add_argument("action", nargs="?", choices=["list", "download", "remove", "set", "say"])
+    vc.add_argument("args", nargs="*", metavar="LANG|VOICE|WORD")
+    vc.add_argument("-l", "--lang", metavar="LANG", help="say: the language (default: the dictionary's, or the script's)")
+    vc.add_argument("-o", "--output", metavar="FILE", help="say: write the WAV instead of playing it")
+    vc.add_argument("--speed", type=float, metavar="X", help="say: 0.5–2 (default: the voice.speed setting)")
+    vc.add_argument("--all", action="store_true", help="list: every voice of each language")
+    vc.add_argument("--json", action="store_true")
+
     hs = add("history")
     hs.add_argument("-n", "--limit", type=int, default=50, metavar="N")
     hs.add_argument("--json", action="store_true")
@@ -1364,7 +1523,7 @@ HANDLERS = {
     "dicts": cmd_dicts, "add": cmd_add, "remove": cmd_remove, "pairs": cmd_pairs, "langs": cmd_langs,
     "enable": lambda c, a: cmd_enable(c, a, True), "disable": lambda c, a: cmd_enable(c, a, False),
     "move": cmd_move, "info": cmd_info, "reindex": cmd_reindex, "scan": cmd_scan, "dump": cmd_dump,
-    "history": cmd_history, "favorites": cmd_favorites, "stem": cmd_stem, "config": cmd_config, "paths": cmd_paths,
+    "history": cmd_history, "favorites": cmd_favorites, "stem": cmd_stem, "voice": cmd_voice, "config": cmd_config, "paths": cmd_paths,
     "doctor": cmd_doctor, "selftest": cmd_selftest, "update": cmd_update, "version": cmd_version,
     "completion": cmd_completion, "shell": cmd_shell, "show": cmd_show, "popup": cmd_popup,
     "watch": cmd_watch, "shortcut": lambda c, a: cmd_shortcut(c, a),
