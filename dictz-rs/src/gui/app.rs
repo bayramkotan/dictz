@@ -1956,7 +1956,7 @@ impl DictzApp {
             entries.extend(more);
         }
         if dicts.is_none() {
-            entries.extend(self.sound_entries(q));
+            entries.extend(self.sound_entries(q, true));
         }
         if entries.is_empty() && self.prefs.bool("search.ignore_punctuation") {
             // "ice-cream" → "ice cream", "icecream" (GoldenDict: ignore punctuation / whitespace)
@@ -2157,12 +2157,9 @@ impl DictzApp {
         let found = self.timed(|s| {
             let exact = s.qm.search_in(&q, true, None, limit);
             let mut entries = s.case_filter(&q, exact);
-            if entries.is_empty() || s.prefs.bool("morphology.always") {
-                let max = limit.map_or(100, |l| l.saturating_sub(entries.len()));
-                let more = s.morph_entries(&q, None, max, &entries);
-                entries.extend(more);
-            }
-            entries.extend(s.sound_entries(&q));
+            // 0.3.7: no base forms while typing (dozens of look-ups in every
+            // dictionary on each letter); Enter / double click do it
+            entries.extend(s.sound_entries(&q, false));
             if entries.is_empty() {
                 return false;
             }

@@ -120,11 +120,11 @@ class ExtrasMixin:
                     out.append(e)
         return out
 
-    def _sound_entries(self, word: str) -> list[DictionaryEntry]:
+    def _sound_entries(self, word: str, forms: bool = True) -> list[DictionaryEntry]:
         if self._sound_folders is None:
             return []
         # the word's own file, else one of its base forms' (apples → apple.ogg)
-        for w in [word] + self._alt_forms(word):
+        for w in [word] + (self._alt_forms(word) if forms else []):
             body = self._sound_folders.lookup(w)
             if body:
                 return [DictionaryEntry(w, body, _src.SoundFolders.NAME)]

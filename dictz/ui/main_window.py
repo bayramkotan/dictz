@@ -939,9 +939,9 @@ class MainWindow(ExtrasMixin, QMainWindow):
         started = time.perf_counter()
         limit = int(p["search.max_articles"])
         entries = self._case_filter(query, self.query_manager.search(query, exact=True, max_articles=limit))
-        if not entries or p["morphology.always"]:
-            entries += self._morph_entries(query, None, limit - len(entries), entries)
-        entries += self._sound_entries(query)
+        # 0.3.7: no base forms while typing (dozens of look-ups in every
+        # dictionary on each letter made typing slow); Enter / double click do it
+        entries += self._sound_entries(query, forms=False)
         if entries:
             self._display_in_current(query, entries, None, started)
             self._push_nav(query)

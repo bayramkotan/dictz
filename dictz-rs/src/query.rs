@@ -325,10 +325,34 @@ impl QueryManager {
         reindex: bool,
     ) -> Result<String, DictzError> {
         let path = path.as_ref();
-        let mut dict = match self.data_dir() {
-            Some(dir) => crate::articles::open_cached(path, &dir, reindex)?.0,
-            None => Self::open_file(path)?,
-        };
+        let dict = Self::open_for_add(path, self.data_dir().as_deref(), reindex)?;
+        self.add_opened(path, dict, reindex)
+    }
+
+    /// The slow half of [`QueryManager::add_dictionary`] — reading the file
+    /// and building its article store — without the manager, so a caller
+    /// that shares the manager behind a lock (the phone app) can do it while
+    /// the manager keeps answering. `data_dir` = [`QueryManager::data_dir`].
+    pub fn open_for_add(
+        path: &Path,
+        data_dir: Option<&Path>,
+        reindex: bool,
+    ) -> Result<Box<dyn Dictionary>, DictzError> {
+        match data_dir {
+            Some(dir) => Ok(crate::articles::open_cached(path, dir, reindex)?.0),
+            None => Self::open_file(path),
+        }
+    }
+
+    /// The quick half of [`QueryManager::add_dictionary`]: a dictionary
+    /// opened by [`QueryManager::open_for_add`] gets its unique name, its
+    /// headword index and its place in the list.
+    pub fn add_opened(
+        &mut self,
+        path: &Path,
+        mut dict: Box<dyn Dictionary>,
+        reindex: bool,
+    ) -> Result<String, DictzError> {
         // the list gives every file a unique name ("Name (2)")
         let name = match self.index.as_mut() {
             Some(index) => {

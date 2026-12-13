@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.7] — 2026-12-13
+
+His words: "Dict desktop'u da geliştir, yeni versiyonlarını çıkaralım" — the speed job promised with the phone app ("GoldenDict gibi hızlı çalışmıyor desktopta").
+
+### Changed
+- **Typing no longer looks for base forms on every key.** The live search used Hunspell / built-in rules for each letter typed ("hou" → "ho", "hou" …), which made typing in the search box slow with many dictionaries. Base forms are now looked for only when a word is opened (Enter, a click in the list, double click, the scan popup), as GoldenDict does. Sound folders are still asked while typing, without base forms. Both editions.
+- **Adding a dictionary is split into "open" and "register"** (Rust core: `QueryManager::open_for_add` + `add_opened`; `add_dictionary` does both as before). The slow part — reading the files, building the article store — can now run without holding the dictionary list, so programs built on the core (the phone app) stay usable while a big dictionary is added.
+
 ## [0.3.6] — 2026-12-12
 
 His words: "bir kelimenin üzerine çift tıkladığımızda arasın, kalemler'e tıklayınca kalem'i arasın, books ise book … Ctrl+C+C ile tüm programların üzerinde yakalasın ve shortcuts altında özelleştirilebilsin … Anki … export ve import'u çok geliştir … resimdeki GoldenDict özelliklerinin hepsi olsun". Both editions.

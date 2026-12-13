@@ -88,13 +88,15 @@ impl DictzApp {
     }
 
     /// The sound folders' article for `word`.
-    pub(super) fn sound_entries(&self, word: &str) -> Vec<DictionaryEntry> {
+    pub(super) fn sound_entries(&self, word: &str, forms: bool) -> Vec<DictionaryEntry> {
         let Some(f) = &self.sound_folders else {
             return Vec::new();
         };
         // the word's own file, else one of its base forms' (apples → apple.ogg)
         let mut words = vec![word.to_string()];
-        words.extend(self.alt_forms(word));
+        if forms {
+            words.extend(self.alt_forms(word));
+        }
         for w in words {
             let body = f.lookup(&w);
             if !body.is_empty() {
