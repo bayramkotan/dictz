@@ -180,7 +180,7 @@ def definition_css(prefs: Preferences) -> str:
         return _mix(c, "#ffffff", 0.3) if dark else c
 
     pos, teal, violet, green = hue("#b46a08"), hue("#0b8493"), hue("#7c4ddb"), hue("#2e7d46")
-    teal_bg, green_bar = _mix(bg, teal, 0.14), _mix(bg, green, 0.45)
+    teal_bg, green_bar, pos_bg = _mix(bg, teal, 0.14), _mix(bg, green, 0.45), _mix(bg, pos, 0.14)
     return f"""
 html {{ background: {bg}; }}
 body {{ background: {bg}; color: {fg}; font-family: {family}"Segoe UI", "Inter", "Noto Sans", sans-serif;
@@ -231,10 +231,17 @@ details.dict[open] > summary .chev {{ transform: none; }}
         border-bottom: 1px solid {border}; margin: .7em 0 .3em 0; padding-bottom: 1px; }}
 .dz-src:first-child {{ margin-top: .1em; }}
 .dz-pos, i.p {{ color: {pos}; font-style: italic; font-weight: 600; }}
+/* 0.4.0: a part of speech as a small chip, like dictz-mobile */
+.definition i.p, .dz-head .dz-pos {{ background: {pos_bg}; border-radius: 6px; padding: 0 6px; }}
 .dz-ipa, .dsl_t {{ color: {teal}; background: {teal_bg}; border-radius: 6px; padding: 0 5px; }}
 .dz-num, .dz-lab {{ color: {violet}; font-weight: 700; }}
 .dz-ex {{ color: {green}; border-left: 3px solid {green_bar}; padding-left: 8px; margin: 3px 0 5px 0; }}
 span.ex {{ color: {green}; }}
+/* 0.4.0: the lines of a DSL article get some air, an example is a quote
+   with a soft bar (the DSL's own <p style="padding-left:…;margin:0">) */
+.definition p[style*="padding-left"] {{ margin-bottom: 5px !important; }}
+.definition p[style*="padding-left"] > span.ex:first-child {{ display: block; border-left: 3px solid {green_bar};
+        padding-left: 9px; margin: 1px 0 2px 0; }}
 .dz-tag, .dz-tr, .dz-forms, .dz-ety, .dz-pron, .dz-paren {{ color: {muted}; }}
 .definition.dz-plain {{ white-space: pre-wrap; }}
 .dz-tag {{ font-size: .8em; }}

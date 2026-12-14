@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-14
+
+His words: "Sözlük hâlâ hiç cazip değil. Yazı düzeni (çeviri) tuhaf duruyor. Mesela ses yanında olması gerekirken üstünde duruyor. Yazılar daha güzel durabilirdi. Düz yazı gibi."
+
+### Changed
+- **Articles are easier to read** (DSL dictionaries like Longman, Oxford, Cambridge, Multitran). The lines of a sense get a little air between them; an **example is a quote** with a soft bar on its left, its 🔊 right before its words; the **part of speech** (noun, verb …) is a small tinted chip. Both editions.
+- **Rust:** a long line wraps **under its own start** (hanging indent), not under the left margin; examples get the bar in the link colour.
+
 ### Added
 - **npm package `dictz-js`** (`npm/`; npm refused the name `dictz` as too close to `docz`): `npm install -g dictz-js` downloads the Rust edition of the same version from the GitHub release (Linux x86-64, Windows x86-64, macOS Apple Silicon) and installs `dictz` and `dct`; `DICTZ_BINARY` uses a dictz you already have. A small JavaScript API over the command line: `lookup`, `suggest`, `dictionaries`, `add`, `say`, `run` (TypeScript types included). CI checks its version with the others and publishes it after the GitHub release (secret `NPM_TOKEN`); its tests run in the lint job.
 

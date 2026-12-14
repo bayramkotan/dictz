@@ -52,6 +52,9 @@ pub struct Line {
     pub indent: f32,
     /// Content.
     pub items: Vec<Inline>,
+    /// An example line (DSL `[ex]`, `class="ex"` / `dz-ex` at the start of the
+    /// line): drawn as a quote with a coloured bar (0.4.0).
+    pub quote: bool,
 }
 
 impl Line {
@@ -191,6 +194,7 @@ pub fn plain_to_lines(text: &str) -> Vec<Line> {
     text.split('\n')
         .map(|l| Line {
             indent: 0.0,
+            quote: false,
             items: if l.is_empty() {
                 vec![]
             } else {
@@ -537,6 +541,7 @@ impl Builder {
             }
             self.lines.push(line);
         }
+        self.cur.quote = false;
         self.cur.indent = indent;
         self.pending_space = false;
     }
@@ -746,6 +751,7 @@ pub fn parse(html: &str) -> Vec<Line> {
             let self_closing = raw_trim.ends_with('/');
             let mut st = stack.last().unwrap().style.clone();
             let mut indent = cur_indent;
+            let mut quote = false;
             let block = BLOCK_TAGS.contains(&name.as_str());
             match name.as_str() {
                 "b" | "strong" | "th" => st.bold = true,
@@ -801,8 +807,12 @@ pub fn parse(html: &str) -> Vec<Line> {
                         "dz-ex" => {
                             st.color = Some([0x2E, 0x7D, 0x46]);
                             indent += 1.0;
+                            quote = true;
                         }
-                        "ex" => st.color = Some([0x2E, 0x7D, 0x46]),
+                        "ex" => {
+                            st.color = Some([0x2E, 0x7D, 0x46]);
+                            quote = true;
+                        }
                         "dz-tag" | "dz-tr" | "dz-forms" | "dz-ety" | "dz-pron" | "dz-paren"
                         | "sec" => st.color = Some([0x80, 0x80, 0x80]),
                         "dz-src" => {
@@ -848,6 +858,9 @@ pub fn parse(html: &str) -> Vec<Line> {
                     }
                 }
                 b.flush(false, indent);
+                if quote {
+                    b.cur.quote = true;
+                }
                 if name == "pre" {
                     b.pre += 1;
                 }
@@ -858,6 +871,16 @@ pub fn parse(html: &str) -> Vec<Line> {
                     };
                     b.cur.items.push(Inline::Text("• ".into(), bullet_style));
                 }
+            }
+            // an inline example at the start of its line makes the line a quote
+            if quote
+                && !block
+                && !b.cur.items.iter().any(|it| match it {
+                    Inline::Text(t, _) => !t.trim().is_empty(),
+                    _ => false,
+                })
+            {
+                b.cur.quote = true;
             }
             if name == "a" {
                 if let Some(h) = st.link.as_deref() {
@@ -1145,5 +1168,20 @@ mod tests {
         assert_eq!(l.len(), 3);
         assert!(!looks_like_html("a < b"));
         assert!(looks_like_html("<b>x</b>"));
+    }
+
+    #[test]
+    fn dsl_example_is_a_quote() {
+        // 0.4.0: an example line is drawn with a bar, the lines around it are not
+        let l = parse(
+            r#"<p style="padding-left:1em;margin:0">x</p><p style="padding-left:3em;margin:0"><span class="ex"><font color="steelblue"><object type="audio/x-wav" data="a.wav"></object> a big house</font></span></p><p style="padding-left:1em;margin:0">y</p>"#,
+        );
+        let q: Vec<(bool, String)> = l.iter().map(|x| (x.quote, x.text())).collect();
+        assert_eq!(q.len(), 3, "{q:?}");
+        assert!(!q[0].0 && q[1].0 && !q[2].0, "{q:?}");
+        assert!(q[1].1.contains("a big house"));
+        // an example in the middle of a sentence leaves the line alone
+        let l = parse(r#"<p>see <span class="ex">this</span></p>"#);
+        assert!(!l[0].quote);
     }
 }

@@ -236,142 +236,176 @@ pub fn lines(
             Dir::Ltr => egui::Layout::left_to_right(Align::Min).with_main_wrap(true),
             Dir::Rtl => egui::Layout::right_to_left(Align::Min).with_main_wrap(true),
         };
-        let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
-        ui.allocate_ui_with_layout(row, layout, |ui| {
-            let gap = if dir == Dir::Rtl { size * 0.28 } else { 0.0 };
-            ui.spacing_mut().item_spacing = egui::vec2(gap, opts.row_gap);
-            if line.indent > 0.0 {
-                ui.add_space(line.indent * size);
+        // the indent is a margin of its own, so a long line wraps under its
+        // own start and not under the margin (0.4.0, a hanging indent)
+        let lead = line.indent * size + if line.quote { size * 0.75 } else { 0.0 };
+        let outer = match dir {
+            Dir::Ltr => egui::Layout::left_to_right(Align::Min),
+            Dir::Rtl => egui::Layout::right_to_left(Align::Min),
+        };
+        let full = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let drawn = ui.allocate_ui_with_layout(full, outer, |ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            if lead > 0.0 {
+                ui.add_space(lead);
             }
-            for (ii, item) in line.items.iter().enumerate() {
-                match item {
-                    Inline::Text(text, st) => {
-                        let fsize = size * st.scale;
-                        let family = if st.monospace {
-                            FontFamily::Monospace
-                        } else if st.bold {
-                            FontFamily::Name(BOLD.into())
-                        } else {
-                            opts.family.clone()
-                        };
-                        let link = st.link.as_ref().filter(|h| !h.starts_with("sound://"));
-                        let style = |mut rt: RichText| {
-                            rt = rt.font(FontId::new(fsize, family.clone()));
-                            if st.bold {
-                                rt = rt.strong();
-                            }
-                            if st.italic {
-                                rt = rt.italics();
-                            }
-                            if st.underline || link.is_some() {
-                                rt = rt.underline();
-                            }
-                            if st.strike {
-                                rt = rt.strikethrough();
-                            }
-                            if st.sup {
-                                rt = rt.raised();
-                            }
-                            if let Some(c) = st.color {
-                                rt = rt.color(adjust(c, dark));
-                            } else if link.is_some() {
-                                rt = rt.color(link_color);
-                            }
-                            rt
-                        };
-                        let pieces: Vec<&str> = match dir {
-                            Dir::Ltr => vec![text.as_str()],
-                            Dir::Rtl => text.split_whitespace().collect(),
-                        };
-                        for piece in pieces {
-                            match link {
-                                Some(href) => {
-                                    if let Some(resp) = highlighted(
-                                        ui,
-                                        piece,
-                                        &style,
-                                        opts,
-                                        find,
-                                        Some(Sense::click()),
-                                        dir,
-                                    ) {
-                                        let resp = resp
-                                            .on_hover_cursor(CursorIcon::PointingHand)
-                                            .on_hover_text(href.as_str());
-                                        if resp.clicked() {
-                                            clicks.push(Click::Link(href.clone()));
+            let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+            ui.allocate_ui_with_layout(row, layout, |ui| {
+                let gap = if dir == Dir::Rtl { size * 0.28 } else { 0.0 };
+                ui.spacing_mut().item_spacing = egui::vec2(gap, opts.row_gap);
+                for (ii, item) in line.items.iter().enumerate() {
+                    match item {
+                        Inline::Text(text, st) => {
+                            let fsize = size * st.scale;
+                            let family = if st.monospace {
+                                FontFamily::Monospace
+                            } else if st.bold {
+                                FontFamily::Name(BOLD.into())
+                            } else {
+                                opts.family.clone()
+                            };
+                            let link = st.link.as_ref().filter(|h| !h.starts_with("sound://"));
+                            let style = |mut rt: RichText| {
+                                rt = rt.font(FontId::new(fsize, family.clone()));
+                                if st.bold {
+                                    rt = rt.strong();
+                                }
+                                if st.italic {
+                                    rt = rt.italics();
+                                }
+                                if st.underline || link.is_some() {
+                                    rt = rt.underline();
+                                }
+                                if st.strike {
+                                    rt = rt.strikethrough();
+                                }
+                                if st.sup {
+                                    rt = rt.raised();
+                                }
+                                if let Some(c) = st.color {
+                                    rt = rt.color(adjust(c, dark));
+                                } else if link.is_some() {
+                                    rt = rt.color(link_color);
+                                }
+                                rt
+                            };
+                            let pieces: Vec<&str> = match dir {
+                                Dir::Ltr => vec![text.as_str()],
+                                Dir::Rtl => text.split_whitespace().collect(),
+                            };
+                            for piece in pieces {
+                                match link {
+                                    Some(href) => {
+                                        if let Some(resp) = highlighted(
+                                            ui,
+                                            piece,
+                                            &style,
+                                            opts,
+                                            find,
+                                            Some(Sense::click()),
+                                            dir,
+                                        ) {
+                                            let resp = resp
+                                                .on_hover_cursor(CursorIcon::PointingHand)
+                                                .on_hover_text(href.as_str());
+                                            if resp.clicked() {
+                                                clicks.push(Click::Link(href.clone()));
+                                            }
                                         }
                                     }
+                                    None => {
+                                        highlighted(ui, piece, &style, opts, find, None, dir);
+                                    }
+                                }
+                            }
+                        }
+                        Inline::Image(src) => {
+                            let bytes = if opts.show_images {
+                                media.image(src)
+                            } else {
+                                None
+                            };
+                            match bytes {
+                                Some(bytes) => {
+                                    let uri = format!("bytes://dictz/{}/{}", dict_key, src);
+                                    // the picture's own size, only as wide as the
+                                    // article (like GoldenDict); a height limit
+                                    // only when one is set (0 = none, 0.2.5a)
+                                    let mut img = egui::Image::from_bytes(
+                                        uri,
+                                        egui::load::Bytes::Shared(bytes),
+                                    )
+                                    .fit_to_original_size(1.0)
+                                    .max_width(ui.available_width().max(64.0));
+                                    if opts.max_image_height > 0.0 {
+                                        img = img.max_height(opts.max_image_height);
+                                    }
+                                    ui.add(img).on_hover_text(src.as_str());
                                 }
                                 None => {
-                                    highlighted(ui, piece, &style, opts, find, None, dir);
+                                    ui.label(
+                                        RichText::new(format!("[{}]", src))
+                                            .weak()
+                                            .size(size * 0.85),
+                                    )
+                                    .on_hover_text(
+                                        if opts.show_images {
+                                            tr("resim bulunamadı")
+                                        } else {
+                                            tr("resimler kapalı (Tercihler → Makale)")
+                                        },
+                                    );
                                 }
                             }
                         }
-                    }
-                    Inline::Image(src) => {
-                        let bytes = if opts.show_images {
-                            media.image(src)
-                        } else {
-                            None
-                        };
-                        match bytes {
-                            Some(bytes) => {
-                                let uri = format!("bytes://dictz/{}/{}", dict_key, src);
-                                // the picture's own size, only as wide as the
-                                // article (like GoldenDict); a height limit
-                                // only when one is set (0 = none, 0.2.5a)
-                                let mut img =
-                                    egui::Image::from_bytes(uri, egui::load::Bytes::Shared(bytes))
-                                        .fit_to_original_size(1.0)
-                                        .max_width(ui.available_width().max(64.0));
-                                if opts.max_image_height > 0.0 {
-                                    img = img.max_height(opts.max_image_height);
-                                }
-                                ui.add(img).on_hover_text(src.as_str());
+                        Inline::Audio(src) => {
+                            let id = egui::Id::new(("audio", dict_key, li, ii, src));
+                            // only the speaker; the file name is in the tooltip
+                            let tint = ui.visuals().hyperlink_color;
+                            let tip = format!("{} — {}", tr("Sesi çal"), short(src));
+                            let resp = ui
+                                .push_id(id, |ui| {
+                                    match super::uiicons::image(ui.ctx(), "sound", size * 1.3, tint)
+                                    {
+                                        Some(img) => ui.add(
+                                            egui::Button::image(img)
+                                                .frame(false)
+                                                .min_size(egui::vec2(size * 1.4, size)),
+                                        ),
+                                        None => ui.add(egui::Button::new("🔊").small()),
+                                    }
+                                })
+                                .inner;
+                            if resp
+                                .on_hover_cursor(CursorIcon::PointingHand)
+                                .on_hover_text(tip)
+                                .clicked()
+                            {
+                                clicks.push(Click::Audio(src.clone()));
                             }
-                            None => {
-                                ui.label(
-                                    RichText::new(format!("[{}]", src)).weak().size(size * 0.85),
-                                )
-                                .on_hover_text(
-                                    if opts.show_images {
-                                        tr("resim bulunamadı")
-                                    } else {
-                                        tr("resimler kapalı (Tercihler → Makale)")
-                                    },
-                                );
-                            }
-                        }
-                    }
-                    Inline::Audio(src) => {
-                        let id = egui::Id::new(("audio", dict_key, li, ii, src));
-                        // only the speaker; the file name is in the tooltip
-                        let tint = ui.visuals().hyperlink_color;
-                        let tip = format!("{} — {}", tr("Sesi çal"), short(src));
-                        let resp = ui
-                            .push_id(id, |ui| {
-                                match super::uiicons::image(ui.ctx(), "sound", size * 1.3, tint) {
-                                    Some(img) => ui.add(
-                                        egui::Button::image(img)
-                                            .frame(false)
-                                            .min_size(egui::vec2(size * 1.4, size)),
-                                    ),
-                                    None => ui.add(egui::Button::new("🔊").small()),
-                                }
-                            })
-                            .inner;
-                        if resp
-                            .on_hover_cursor(CursorIcon::PointingHand)
-                            .on_hover_text(tip)
-                            .clicked()
-                        {
-                            clicks.push(Click::Audio(src.clone()));
                         }
                     }
                 }
-            }
+            });
         });
+        if line.quote {
+            // an example: a quote with a soft bar in the link colour (0.4.0)
+            let r = drawn.response.rect;
+            let x = match dir {
+                Dir::Ltr => r.left() + line.indent * size + size * 0.2,
+                Dir::Rtl => r.right() - line.indent * size - size * 0.2,
+            };
+            let bar = link_color.gamma_multiply(0.55);
+            ui.painter().line_segment(
+                [
+                    egui::pos2(x, r.top() + 2.0),
+                    egui::pos2(x, r.bottom() - 2.0),
+                ],
+                egui::Stroke::new((size * 0.16).max(2.0), bar),
+            );
+        }
+        // a little air between the lines of an article (0.4.0: "düz yazı gibi")
+        ui.add_space(size * 0.14);
     }
 }
 

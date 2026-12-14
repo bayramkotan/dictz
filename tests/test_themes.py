@@ -44,3 +44,13 @@ def test_palette_and_accent(tmp_path: Path) -> None:
     p.set("appearance.theme", "light")
     assert "#ffffff" in ui.definition_css(p)
     assert themes.resolve("nope") == "light" and themes.resolve("auto", True) == "dark"
+
+
+def test_dsl_lines_have_air_and_examples_a_bar(tmp_path: Path) -> None:
+    """0.4.0: a DSL article is not plain text: spacing, quoted examples, POS chips."""
+    from dictz.ui import themes as ui
+
+    css = ui.definition_css(Preferences.load(tmp_path / "settings.json"))
+    assert 'p[style*="padding-left"]' in css
+    assert "span.ex:first-child" in css and "border-left: 3px" in css
+    assert ".definition i.p" in css
