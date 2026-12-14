@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **npm:** releases publish `dictz-js` with npm Trusted Publishing (GitHub OIDC, with provenance) instead of a token, which kept asking for a one-time password.
+
 ## [0.4.1] — 2026-12-14
 
 His words: "Bir kelime bulunmadığı zaman yakın kelimeler verilmesi lazım … solisitation gibi bir şey aramıştım, solicitation olması gerekiyordu. Fully yerine yanlışlıkla fuly yazmış olabiliriz."

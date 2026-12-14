@@ -137,13 +137,18 @@ def test_ci_workflow_selftests_every_binary() -> None:
 
 
 def test_ci_workflow_uses_token_secrets_not_oidc_environments() -> None:
-    """Publishing uses API-token secrets; no GitHub environments / PyPI OIDC
-    publisher setup is required (that setup caused invalid-publisher errors)."""
+    """PyPI and crates.io publish with API-token secrets; no GitHub
+    environments / PyPI OIDC publisher setup is required (that setup caused
+    invalid-publisher errors). Only npm uses Trusted Publishing (OIDC): its
+    token kept asking for a one-time password (0.4.1)."""
     text = CI_YML.read_text(encoding="utf-8")
     assert "secrets.PYPI_API_TOKEN" in text
     assert "secrets.CARGO_REGISTRY_TOKEN" in text
     assert "environment:" not in text
-    assert "id-token: write" not in text
+    jobs = _load_yaml(CI_YML)["jobs"]
+    with_oidc = [n for n, j in jobs.items() if (j.get("permissions") or {}).get("id-token") == "write"]
+    assert with_oidc == ["publish-npm"]
+    assert text.count("id-token: write") == 1
 
 
 def test_ci_workflow_preflight_fails_fast_on_missing_secrets() -> None:

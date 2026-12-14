@@ -558,8 +558,8 @@ jobs:
   # 8b) npm (0.3.9): the "dictz-js" package on npmjs.com (npm refused "dictz": too close to "docz") — a small wrapper that
   #     downloads this release's Rust build on install. After the GitHub
   #     release (its files must be there first); only from bayramkotan/dictz.
-  #     Token like PyPI and crates.io: NPM_TOKEN (npmjs.com → Access Tokens →
-  #     Granular, Read and write, all packages) under Settings → Secrets.
+  #     No token: npm Trusted Publishing (npmjs.com → dictz-js → Settings →
+  #     Trusted Publisher → GitHub Actions, bayramkotan / dictz / ci.yml).
   # ===================================================================
   publish-npm:
     name: Publish to npm
@@ -567,25 +567,29 @@ jobs:
     if: ${{ !cancelled() && needs.github-release.result == 'success' && github.repository_owner == 'bayramkotan' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # npm Trusted Publishing (OIDC): npmjs.com trusts this workflow, no token
+    # and no one-time password. A token kept failing with EOTP (0.4.0, 0.4.1).
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
+      - name: npm 11.5.1 or newer (Trusted Publishing)
+        run: npm install -g npm@^11.5.1 && npm --version
       - name: Publish npm/ unless npm already has this version
         working-directory: npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           DICTZ_SKIP_DOWNLOAD: '1'
         run: |
           version=$(node -p "require('./package.json').version")
           if npm view "dictz-js@${version}" version >/dev/null 2>&1; then
             echo "dictz-js ${version} is already on npm"
-          elif [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::warning::NPM_TOKEN secret is not set: npm skipped. Create a granular token (Read and write) at https://www.npmjs.com/settings/~/tokens and add it under Settings -> Secrets and variables -> Actions."
           else
-            npm publish --access public
+            npm publish --access public --provenance
           fi
 
   # ===================================================================
