@@ -1073,6 +1073,21 @@ fn voices_match_python_edition() {
     let wav = voices::wav_bytes(22050, &[1, 0, 0xff, 0x7f]);
     let hex: String = wav.iter().map(|b| format!("{b:02x}")).collect();
     assert_eq!(g["wav"].as_str().unwrap(), hex);
+    for n in g["utterance"].as_array().unwrap() {
+        assert_eq!(
+            n[1].as_str().unwrap(),
+            voices::utterance(n[0].as_str().unwrap())
+        );
+    }
+    let pd = g["padded"].as_array().unwrap();
+    assert_eq!(
+        pd[0].as_u64().unwrap() as usize,
+        voices::padded(22050, &[1, 0]).len()
+    );
+    assert_eq!(
+        pd[1].as_u64().unwrap() as usize,
+        voices::padded(16000, &[1, 0]).len()
+    );
 }
 
 #[cfg(feature = "center")]
@@ -1108,6 +1123,9 @@ fn voice_archive_unpacks_safely() {
     voices::unpack(&archive, key, &where_).unwrap();
     assert!(voices::installed(key, &where_));
     assert_eq!(voices::installed_voices(&where_), vec![key.to_string()]);
+    // one espeak-ng-data for every voice, kept when a voice is deleted (0.3.9)
+    assert!(where_.join("espeak-ng-data").is_dir());
+    assert!(!where_.join(key).join("espeak-ng-data").exists());
     voices::remove(key, &where_);
     assert!(!voices::installed(key, &where_));
     let _ = std::fs::remove_dir_all(&dir);

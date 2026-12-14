@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.9] — 2026-12-14
+
+His words (on Windows): "dictz yapay zekâ sesi fena değil ama bazen çok kısa tutuyor. Mesela house'u aratıp sese bastığımda anlaşılmıyor."
+
+### Fixed
+- **Single words are read whole and clearly.** The English voice of 0.3.8 (Ryan) says a lone word in 0.15–0.25 s ("cat", "book", "go") — too fast to understand; in a sentence it is fine. English now reads with **Lessac** (0.5–0.6 s for one word, like the other English voices); Ryan stays in the list. Every voice was checked with single words.
+- **Silence around every reading** (0.25 s before, 0.35 s after): a sound device waking up (Windows especially) swallowed the beginning of a short word.
+- **A word is given to the voice as a sentence** (`house` → `house.`), so it is said whole and with a falling tone.
+- **Deleting one voice no longer breaks the others:** espeak-ng (which turns letters into sounds) is opened once per run with the first voice's folder; voices now share one `espeak-ng-data` in the voices folder (17 MB saved per voice), and voices downloaded with 0.3.8 move to it by themselves.
+- **Ukrainian reads again:** the 0.3.8 Ukrainian voice (ukrainian_tts) does not know espeak's Ukrainian sounds and said almost nothing; it is replaced by **Lada** (the only other Ukrainian Piper voice, 27 MB).
+- Readings made by 0.3.8 are not reused (new cache names). Both editions.
+
 ## [0.3.8] — 2026-12-13
 
 His words: "isnady desktop ve isnady mobile için kullanılan yapay zekâ ses teknolojisini buraya da uygula. İlla ses dosyası olmasına gerek yok. İngilizce kelimeler için İngilizce, Türkçe için Türkçe … olacak şekilde."

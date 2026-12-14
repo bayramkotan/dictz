@@ -48,7 +48,7 @@ def test_catalog_is_whole() -> None:
         assert entry["name"] and entry["hello"]
     for key, v in cat["voices"].items():
         assert key.startswith(f"{v['lang']}_") and v["bytes"] > 10_000_000
-        assert v["quality"] in ("medium", "high")
+        assert v["quality"] in ("x_low", "medium", "high")
 
 
 def test_golden_answers() -> None:
@@ -58,6 +58,7 @@ def test_golden_answers() -> None:
     assert dict(g["chosen"])["tr"] == "off"
     assert voices.chosen([], "tr") == "tr_TR-dfki-medium"
     assert voices.spoken_text("go (went, gone) [ɡəʊ]") == "go"
+    assert dict(g["utterance"])["house"] == "house."
 
 
 def test_settings_exist() -> None:
@@ -91,6 +92,13 @@ def test_unpack_install_remove(tmp_path) -> None:
     voices.unpack(_archive(tmp_path, key), key, where)
     assert voices.installed(key, where)
     assert voices.installed_voices(where) == [key]
+    # one espeak-ng-data for every voice, kept when a voice is deleted (0.3.9)
+    assert (where / "espeak-ng-data").is_dir() and not (where / key / "espeak-ng-data").exists()
+    other = "en_US-lessac-medium"
+    voices.unpack(_archive(tmp_path, other), other, where)
+    assert not (where / other / "espeak-ng-data").exists()
+    voices.remove(other, where)
+    assert (where / "espeak-ng-data" / "phontab").is_file()
     assert not (tmp_path / "evil.txt").exists() and not (where / "evil2.txt").exists()
     voices.remove(key, where)
     assert not voices.installed(key, where)

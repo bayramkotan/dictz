@@ -748,6 +748,8 @@ def write_038_golden() -> None:
                        voices.set_choice([], "tr", "off")],
         "cache_name": [voices.cache_name("tr_TR-dfki-medium", 1.0, "kalem"), voices.cache_name("en_US-ryan-medium", 1.25, "çay")],
         "wav": voices.wav_bytes(22050, b"\x01\x00\xff\x7f").hex(),
+        "utterance": [[x, voices.utterance(x)] for x in ("house", "house.", "Ne?", "kalem ", "", "قلم؟", "go!")],
+        "padded": [len(voices.padded(r, b"\x01\x00")) for r in (22050, 16000)],
     }
     (HERE / "voices_golden.json").write_text(json.dumps(g, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     import shutil

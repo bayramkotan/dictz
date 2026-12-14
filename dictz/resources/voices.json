@@ -34,7 +34,7 @@
   },
   "en": {
    "name": "English",
-   "default": "en_US-ryan-medium",
+   "default": "en_US-lessac-medium",
    "hello": "Hello"
   },
   "es": {
@@ -174,7 +174,7 @@
   },
   "uk": {
    "name": "Українська",
-   "default": "uk_UA-ukrainian_tts-medium",
+   "default": "uk_UA-lada-x_low",
    "hello": "Привіт"
   },
   "ur": {
@@ -202,7 +202,6 @@
   "upc_ona": "UPC Ona",
   "news_tts": "News TTS",
   "jenny_dioco": "Jenny",
-  "ukrainian_tts": "Ukrainian TTS",
   "vais1000": "VAIS-1000",
   "issai": "ISSAI",
   "nst": "NST",
@@ -794,13 +793,13 @@
    "speakers": 1,
    "bytes": 67174342
   },
-  "uk_UA-ukrainian_tts-medium": {
+  "uk_UA-lada-x_low": {
    "lang": "uk",
    "country": "Ukraine",
-   "name": "ukrainian_tts",
-   "quality": "medium",
+   "name": "lada",
+   "quality": "x_low",
    "speakers": 1,
-   "bytes": 80355083
+   "bytes": 26520908
   },
   "ur_PK-fasih-medium": {
    "lang": "ur",

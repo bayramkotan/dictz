@@ -65,7 +65,7 @@
   [
    "en",
    [
-    "en_US-ryan-medium",
+    "en_US-lessac-medium",
     "en_GB-alan-medium",
     "en_GB-alba-medium",
     "en_GB-cori-medium",
@@ -78,9 +78,9 @@
     "en_US-joe-medium",
     "en_US-john-medium",
     "en_US-lessac-high",
-    "en_US-lessac-medium",
     "en_US-libritts_r-medium",
-    "en_US-ryan-high"
+    "en_US-ryan-high",
+    "en_US-ryan-medium"
    ]
   ],
   [
@@ -365,6 +365,7 @@
    "tr = off"
   ],
   [
+   "en = en_US-ryan-medium",
    "fr = fr_FR-siwis-medium",
    "tr = off"
   ],
@@ -373,8 +374,42 @@
   ]
  ],
  "cache_name": [
-  "voice-6c2f8e6e44fdc3c2.wav",
-  "voice-663499ef2272217e.wav"
+  "voice-32d8723a179de514.wav",
+  "voice-6e0bbeb7a5146f04.wav"
  ],
- "wav": "524946462800000057415645666d742010000000010001002256000044ac00000200100064617461040000000100ff7f"
+ "wav": "524946462800000057415645666d742010000000010001002256000044ac00000200100064617461040000000100ff7f",
+ "utterance": [
+  [
+   "house",
+   "house."
+  ],
+  [
+   "house.",
+   "house."
+  ],
+  [
+   "Ne?",
+   "Ne?"
+  ],
+  [
+   "kalem ",
+   "kalem."
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "قلم؟",
+   "قلم؟"
+  ],
+  [
+   "go!",
+   "go!"
+  ]
+ ],
+ "padded": [
+  26460,
+  19202
+ ]
 }

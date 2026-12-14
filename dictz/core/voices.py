@@ -214,11 +214,34 @@ def _model(key: str, where: Path) -> Path:
     return where / key / f"{key}.onnx"
 
 
+ESPEAK = "espeak-ng-data"
+
+
 def installed(key: str, where: Path) -> bool:
     d = where / key
     m = _model(key, where)
     return m.is_file() and m.stat().st_size > 1_000_000 and (d / "tokens.txt").is_file() \
-        and (d / "espeak-ng-data").is_dir()
+        and ((where / ESPEAK).is_dir() or (d / ESPEAK).is_dir())
+
+
+def share_espeak(key: str, where: Path) -> Path:
+    """One ``espeak-ng-data`` for every voice, in the voices folder (0.3.9).
+
+    espeak-ng (which turns letters into sounds) is opened once per program
+    with the folder of the first voice read; when that voice was deleted, every
+    other voice went wrong. Every archive carries the same copy, so the first
+    becomes the folder's and the others are dropped (17 MB each)."""
+    shared = where / ESPEAK
+    own = where / key / ESPEAK
+    if own.is_dir():
+        if shared.is_dir():
+            shutil.rmtree(own, ignore_errors=True)
+        else:
+            try:
+                own.rename(shared)
+            except OSError:
+                return own
+    return shared
 
 
 def installed_voices(where: Path) -> list[str]:
@@ -299,6 +322,7 @@ def unpack(archive: Path, key: str, where: Path) -> None:
         _loaded.pop(str(final), None)
     shutil.rmtree(final, ignore_errors=True)
     tmp.rename(final)
+    share_espeak(key, where)
 
 
 def remove(key: str, where: Path) -> None:
@@ -331,9 +355,10 @@ def _load(key: str, where: Path):
         if tts is None:
             if not installed(key, where):
                 raise VoiceError(f"{key}: not downloaded")
+            espeak = share_espeak(key, where)
             cfg = so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(
                 vits=so.OfflineTtsVitsModelConfig(model=str(_model(key, where)), tokens=str(d / "tokens.txt"),
-                                                  data_dir=str(d / "espeak-ng-data")),
+                                                  data_dir=str(espeak)),
                 num_threads=2))
             tts = so.OfflineTts(cfg)
             _loaded[str(d)] = tts
@@ -365,11 +390,31 @@ def wav_bytes(rate: int, pcm: bytes) -> bytes:
             + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm)
 
 
+# Silence around a reading (0.3.9): a sound device waking up swallows the first
+# tenth of a second, and a single word is gone before it is heard.
+LEAD_SECONDS = 0.25
+TAIL_SECONDS = 0.35
+_ENDS = ".!?…。！？؟।"
+
+
+def utterance(text: str) -> str:
+    """What the voice is given: a word or phrase ends like a sentence (``house`` →
+    ``house.``), so the voice says it whole and with a falling tone (0.3.9)."""
+    text = text.strip()
+    return text if not text or text[-1] in _ENDS else text + "."
+
+
+def padded(rate: int, pcm: bytes) -> bytes:
+    """``pcm`` with :data:`LEAD_SECONDS` of silence before and :data:`TAIL_SECONDS` after."""
+    return b"\0\0" * int(rate * LEAD_SECONDS) + pcm + b"\0\0" * int(rate * TAIL_SECONDS)
+
+
 def cache_name(key: str, speed: float, text: str) -> str:
-    """The WAV's name in the media cache (the same text read again is not made again)."""
+    """The WAV's name in the media cache (the same text read again is not made
+    again; ``2|`` = the padded readings of 0.3.9, not the bare ones of 0.3.8)."""
     from ..storage.registry import fnv1a64
 
-    return f"voice-{fnv1a64(f'{key}|{float(speed):.2f}|{text}'.encode()):016x}.wav"
+    return f"voice-{fnv1a64(f'2|{key}|{float(speed):.2f}|{text}'.encode()):016x}.wav"
 
 
 def speak_file(key: str, where: Path, text: str, speed: float, cache: Path) -> Path:
@@ -377,9 +422,9 @@ def speak_file(key: str, where: Path, text: str, speed: float, cache: Path) -> P
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / cache_name(key, speed, text)
     if not target.is_file():
-        rate, pcm = synthesize(key, where, text, speed)
+        rate, pcm = synthesize(key, where, utterance(text), speed)
         tmp = target.with_suffix(".part")
-        tmp.write_bytes(wav_bytes(rate, pcm))
+        tmp.write_bytes(wav_bytes(rate, padded(rate, pcm)))
         tmp.replace(target)
     return target
 

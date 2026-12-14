@@ -392,7 +392,29 @@ pub fn installed(key: &str, where_: &Path) -> bool {
     let m = model(key, where_);
     m.metadata().map(|x| x.len() > 1_000_000).unwrap_or(false)
         && d.join("tokens.txt").is_file()
-        && d.join("espeak-ng-data").is_dir()
+        && (where_.join(ESPEAK).is_dir() || d.join(ESPEAK).is_dir())
+}
+
+/// The folder of espeak-ng's data, shared by every voice.
+pub const ESPEAK: &str = "espeak-ng-data";
+
+/// One `espeak-ng-data` for every voice, in the voices folder (0.3.9).
+///
+/// espeak-ng (which turns letters into sounds) is opened once per program
+/// with the folder of the first voice read; when that voice was deleted,
+/// every other voice went wrong. Every archive carries the same copy, so the
+/// first becomes the folder's and the others are dropped (17 MB each).
+pub fn share_espeak(key: &str, where_: &Path) -> PathBuf {
+    let shared = where_.join(ESPEAK);
+    let own = where_.join(key).join(ESPEAK);
+    if own.is_dir() {
+        if shared.is_dir() {
+            let _ = std::fs::remove_dir_all(&own);
+        } else if std::fs::rename(&own, &shared).is_err() {
+            return own;
+        }
+    }
+    shared
 }
 
 /// The downloaded voices.
@@ -494,7 +516,9 @@ pub fn unpack(archive: &Path, key: &str, where_: &Path) -> Result<(), VoiceError
     #[cfg(feature = "voice")]
     engine::forget(&fin);
     let _ = std::fs::remove_dir_all(&fin);
-    std::fs::rename(&tmp, &fin).map_err(|e| err(e.to_string()))
+    std::fs::rename(&tmp, &fin).map_err(|e| err(e.to_string()))?;
+    share_espeak(key, where_);
+    Ok(())
 }
 
 /// Download and unpack a voice; `progress(done, total)` as it comes,
@@ -582,11 +606,40 @@ pub fn wav_bytes(rate: u32, pcm: &[u8]) -> Vec<u8> {
     w
 }
 
-/// The WAV's name in the media cache (the same text read again is not made again).
+/// Silence before a reading (0.3.9): a sound device waking up swallows the
+/// first tenth of a second, and a single word is gone before it is heard.
+pub const LEAD_SECONDS: f64 = 0.25;
+/// Silence after a reading.
+pub const TAIL_SECONDS: f64 = 0.35;
+const ENDS: &str = ".!?…。！？؟।";
+
+/// What the voice is given: a word or phrase ends like a sentence (`house` →
+/// `house.`), so the voice says it whole and with a falling tone (0.3.9).
+pub fn utterance(text: &str) -> String {
+    let t = text.trim();
+    match t.chars().last() {
+        None => String::new(),
+        Some(c) if ENDS.contains(c) => t.to_string(),
+        Some(_) => format!("{t}."),
+    }
+}
+
+/// `pcm` with [`LEAD_SECONDS`] of silence before and [`TAIL_SECONDS`] after.
+pub fn padded(rate: u32, pcm: &[u8]) -> Vec<u8> {
+    let lead = (rate as f64 * LEAD_SECONDS) as usize * 2;
+    let tail = (rate as f64 * TAIL_SECONDS) as usize * 2;
+    let mut v = vec![0u8; lead];
+    v.extend_from_slice(pcm);
+    v.resize(v.len() + tail, 0);
+    v
+}
+
+/// The WAV's name in the media cache (the same text read again is not made
+/// again; `2|` = the padded readings of 0.3.9, not the bare ones of 0.3.8).
 pub fn cache_name(key: &str, speed: f64, text: &str) -> String {
     format!(
         "voice-{:016x}.wav",
-        crate::dictident::fnv1a64(format!("{key}|{speed:.2}|{text}").as_bytes())
+        crate::dictident::fnv1a64(format!("2|{key}|{speed:.2}|{text}").as_bytes())
     )
 }
 
@@ -606,9 +659,10 @@ pub fn speak_file(
     let _ = std::fs::create_dir_all(cache);
     let target = cache.join(cache_name(key, speed, text));
     if !target.is_file() {
-        let (rate, pcm) = synthesize(key, where_, text, speed)?;
+        let (rate, pcm) = synthesize(key, where_, &utterance(text), speed)?;
         let tmp = target.with_extension("part");
-        std::fs::write(&tmp, wav_bytes(rate, &pcm)).map_err(|e| err(e.to_string()))?;
+        std::fs::write(&tmp, wav_bytes(rate, &padded(rate, &pcm)))
+            .map_err(|e| err(e.to_string()))?;
         std::fs::rename(&tmp, &target).map_err(|e| err(e.to_string()))?;
     }
     Ok(target)
@@ -649,7 +703,7 @@ mod engine {
         OfflineTtsVitsModelConfig,
     };
 
-    use super::{err, installed, model, VoiceError};
+    use super::{err, installed, model, share_espeak, VoiceError};
 
     static LOADED: Mutex<Option<HashMap<PathBuf, Arc<OfflineTts>>>> = Mutex::new(None);
     static RUN: Mutex<()> = Mutex::new(());
@@ -678,7 +732,7 @@ mod engine {
                 vits: OfflineTtsVitsModelConfig {
                     model: s(model(key, where_)),
                     tokens: s(dir.join("tokens.txt")),
-                    data_dir: s(dir.join("espeak-ng-data")),
+                    data_dir: s(share_espeak(key, where_)),
                     ..Default::default()
                 },
                 num_threads: 2,
