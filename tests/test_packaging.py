@@ -215,7 +215,7 @@ def test_npm_version_matches_python() -> None:
 
     from dictz import __version__
     pkg = json.loads((ROOT / "npm" / "package.json").read_text(encoding="utf-8"))
-    assert pkg["name"] == "dictz" and pkg["version"] == __version__
+    assert pkg["name"] == "dictz-js" and pkg["version"] == __version__
     assert set(pkg["bin"]) == {"dictz", "dct"}
 
 

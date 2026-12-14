@@ -200,7 +200,7 @@ Global hotkeys on macOS need **System Settings → Privacy & Security → Access
 ### With npm (Node.js)
 
 ```bash
-npm install -g dictz               # downloads the Rust edition for your computer → dictz, dct
+npm install -g dictz-js            # downloads the Rust edition for your computer → dictz, dct
 ```
 
 The package also has a small JavaScript API (`lookup`, `suggest`, `dictionaries`, `add`, `say`): see [npm/README.md](npm/README.md).

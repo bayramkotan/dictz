@@ -3,7 +3,7 @@
 [dictz](https://github.com/bayramkotan/dictz) — an offline dictionary for StarDict, ABBYY Lingvo DSL, Babylon, MDict, XDXF and DictD files, like GoldenDict — on the command line and in JavaScript.
 
 ```sh
-npm install -g dictz
+npm install -g dictz-js
 dictz lookup house
 dct suggest hou
 dictz voice say house          # read aloud with an AI voice of the word's language
@@ -15,7 +15,7 @@ Installing downloads the **Rust edition** of dictz for your computer from the Gi
 ## In JavaScript
 
 ```js
-import { lookup, suggest, dictionaries, add, say } from "dictz";
+import { lookup, suggest, dictionaries, add, say } from "dictz-js";
 
 await add("/path/to/dictionaries");                 // a file or a folder
 const articles = await lookup("house");             // [{ dictionary, headword, definition (HTML), text }]

@@ -555,7 +555,7 @@ jobs:
             See [CHANGELOG.md](https://github.com/bayramkotan/dictz/blob/main/CHANGELOG.md).
 
   # ===================================================================
-  # 8b) npm (0.3.9): the "dictz" package on npmjs.com — a small wrapper that
+  # 8b) npm (0.3.9): the "dictz-js" package on npmjs.com (npm refused "dictz": too close to "docz") — a small wrapper that
   #     downloads this release's Rust build on install. After the GitHub
   #     release (its files must be there first); only from bayramkotan/dictz.
   #     Token like PyPI and crates.io: NPM_TOKEN (npmjs.com → Access Tokens →
@@ -580,8 +580,8 @@ jobs:
           DICTZ_SKIP_DOWNLOAD: '1'
         run: |
           version=$(node -p "require('./package.json').version")
-          if npm view "dictz@${version}" version >/dev/null 2>&1; then
-            echo "dictz ${version} is already on npm"
+          if npm view "dictz-js@${version}" version >/dev/null 2>&1; then
+            echo "dictz-js ${version} is already on npm"
           elif [ -z "$NODE_AUTH_TOKEN" ]; then
             echo "::warning::NPM_TOKEN secret is not set: npm skipped. Create a granular token (Read and write) at https://www.npmjs.com/settings/~/tokens and add it under Settings -> Secrets and variables -> Actions."
           else
