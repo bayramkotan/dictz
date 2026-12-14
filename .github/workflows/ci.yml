@@ -98,9 +98,10 @@ jobs:
           py=$(sed -nE 's/^version = "([^"]+)"/\1/p' pyproject.toml | head -n1)
           init=$(sed -nE 's/^__version__ = "([^"]+)"/\1/p' dictz/__init__.py)
           rs=$(sed -nE 's/^version = "([^"]+)"/\1/p' dictz-rs/Cargo.toml | head -n1)
-          echo "tag=$tag pyproject=$py __init__=$init Cargo=$rs"
-          if [ "$tag" != "$py" ] || [ "$tag" != "$init" ] || [ "$tag" != "$rs" ]; then
-            echo "::error::Tag v$tag does not match pyproject ($py), dictz/__init__.py ($init) and dictz-rs/Cargo.toml ($rs)."
+          npm=$(sed -nE 's/^  "version": "([^"]+)",/\1/p' npm/package.json | head -n1)
+          echo "tag=$tag pyproject=$py __init__=$init Cargo=$rs npm=$npm"
+          if [ "$tag" != "$py" ] || [ "$tag" != "$init" ] || [ "$tag" != "$rs" ] || [ "$tag" != "$npm" ]; then
+            echo "::error::Tag v$tag does not match pyproject ($py), dictz/__init__.py ($init), dictz-rs/Cargo.toml ($rs) and npm/package.json ($npm)."
             exit 1
           fi
       - name: Check the tagged commit is the release commit
@@ -133,6 +134,12 @@ jobs:
           cache: pip
       - run: pip install "ruff>=0.3.0"
       - run: ruff check .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: npm package tests (the parts that need no program)
+        working-directory: npm
+        run: node --test test/*.test.js
 
   # ===================================================================
   # 2) Python test matrix
@@ -546,6 +553,40 @@ jobs:
             Both editions share the dictionary list, history and favorites (same data folder).
 
             See [CHANGELOG.md](https://github.com/bayramkotan/dictz/blob/main/CHANGELOG.md).
+
+  # ===================================================================
+  # 8b) npm (0.3.9): the "dictz" package on npmjs.com — a small wrapper that
+  #     downloads this release's Rust build on install. After the GitHub
+  #     release (its files must be there first); only from bayramkotan/dictz.
+  #     Token like PyPI and crates.io: NPM_TOKEN (npmjs.com → Access Tokens →
+  #     Granular, Read and write, all packages) under Settings → Secrets.
+  # ===================================================================
+  publish-npm:
+    name: Publish to npm
+    needs: [preflight, github-release]
+    if: ${{ !cancelled() && needs.github-release.result == 'success' && github.repository_owner == 'bayramkotan' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Publish npm/ unless npm already has this version
+        working-directory: npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DICTZ_SKIP_DOWNLOAD: '1'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if npm view "dictz@${version}" version >/dev/null 2>&1; then
+            echo "dictz ${version} is already on npm"
+          elif [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::warning::NPM_TOKEN secret is not set: npm skipped. Create a granular token (Read and write) at https://www.npmjs.com/settings/~/tokens and add it under Settings -> Secrets and variables -> Actions."
+          else
+            npm publish --access public
+          fi
 
   # ===================================================================
   # 9) dictz-data — data-* tags only (0.2.9). Every Wiktionary edition of

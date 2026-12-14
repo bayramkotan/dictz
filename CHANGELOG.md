@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **npm package `dictz`** (`npm/`): `npm install -g dictz` downloads the Rust edition of the same version from the GitHub release (Linux x86-64, Windows x86-64, macOS Apple Silicon) and installs `dictz` and `dct`; `DICTZ_BINARY` uses a dictz you already have. A small JavaScript API over the command line: `lookup`, `suggest`, `dictionaries`, `add`, `say`, `run` (TypeScript types included). CI checks its version with the others and publishes it after the GitHub release (secret `NPM_TOKEN`); its tests run in the lint job.
+
 ## [0.3.9] — 2026-12-14
 
 His words (on Windows): "dictz yapay zekâ sesi fena değil ama bazen çok kısa tutuyor. Mesela house'u aratıp sese bastığımda anlaşılmıyor."

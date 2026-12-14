@@ -57,3 +57,9 @@ dictz-rs/target/
 # Private notes: never committed (kept locally and on Yandex.Disk only)
 TODO.md
 docs/dictz_Handoff.md
+
+# npm package: the downloaded program
+npm/vendor/
+npm/vendor.part-*/
+npm/node_modules/
+npm/*.tgz

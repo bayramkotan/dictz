@@ -209,6 +209,16 @@ def test_rust_src_lib_exists() -> None:
     assert (ROOT / "dictz-rs" / "src" / "lib.rs").is_file()
 
 
+def test_npm_version_matches_python() -> None:
+    """npm/package.json downloads the release of its own version: it must be dictz's (0.3.9)."""
+    import json
+
+    from dictz import __version__
+    pkg = json.loads((ROOT / "npm" / "package.json").read_text(encoding="utf-8"))
+    assert pkg["name"] == "dictz" and pkg["version"] == __version__
+    assert set(pkg["bin"]) == {"dictz", "dct"}
+
+
 def test_rust_version_matches_python() -> None:
     """Python __version__ and Cargo.toml version must stay in sync."""
     from dictz import __version__

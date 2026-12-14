@@ -197,6 +197,14 @@ dct shortcut                             # ~/Applications/dictz.app (Launchpad, 
 
 Global hotkeys on macOS need **System Settings → Privacy & Security → Accessibility** permission for dictz (or for your terminal, when started from one).
 
+### With npm (Node.js)
+
+```bash
+npm install -g dictz               # downloads the Rust edition for your computer → dictz, dct
+```
+
+The package also has a small JavaScript API (`lookup`, `suggest`, `dictionaries`, `add`, `say`): see [npm/README.md](npm/README.md).
+
 ### From source
 
 ```bash
