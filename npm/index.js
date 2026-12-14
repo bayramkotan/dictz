@@ -26,7 +26,14 @@ export async function run(args, options = {}) {
 }
 
 async function json(args, options) {
-  const { stdout } = await run([...args, "--json"], options);
+  let stdout;
+  try {
+    ({ stdout } = await run([...args, "--json"], options));
+  } catch (err) {
+    // "nothing found" ends with code 1 and an empty JSON list (0.4.1)
+    if (err?.code !== 1 || typeof err.stdout !== "string") throw err;
+    stdout = err.stdout;
+  }
   const text = stdout.trim();
   return text ? JSON.parse(text) : [];
 }
@@ -52,6 +59,17 @@ export function lookup(word, { dict, limit, prefix = false, fuzzy = false, histo
 export function suggest(prefix, { limit = 30, fuzzy = true, ...options } = {}) {
   const args = ["suggest", prefix, "--limit", String(limit)];
   if (!fuzzy) args.push("--no-fuzzy");
+  return json(args, options);
+}
+
+/**
+ * "Did you mean" words for a word no dictionary has, the likeliest first
+ * (fewest typing mistakes, then the closest): `near("fuly")` → fully, fly …
+ * @returns {Promise<Array<{word: string, score: number}>>}
+ */
+export function near(word, { limit = 10, cutoff, ...options } = {}) {
+  const args = ["fuzzy", word, "--limit", String(limit)];
+  if (cutoff !== undefined) args.push("--cutoff", String(cutoff));
   return json(args, options);
 }
 

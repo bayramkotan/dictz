@@ -52,6 +52,26 @@ def test_extract_and_rank() -> None:
 
 # ------------------------------------------------------------ media
 
+def test_typing_slips_come_first() -> None:
+    """0.4.1: a swapped or doubled letter beats a longer word sharing more
+    letters ("recieve" gave "reachieve" first); same order as the Rust edition."""
+    words = ["reachieve", "receive", "relieve", "fly", "fully", "July", "fulyie"]
+    assert fuzzy.extract("recieve", words, 3)[0][0] == "receive"
+    assert fuzzy.extract("fuly", words, 3)[0][0] == "fully"
+    assert fuzzy.osa("solisitation", "solicitation") == 1
+    assert fuzzy.osa("ca", "abc") == 3
+
+
+def test_suggestion_over_a_far_prefix_hit() -> None:
+    assert fuzzy.prefer_suggestion("fuly", ["fulyie"], "fully")
+    assert not fuzzy.prefer_suggestion("hous", ["house", "household"], "house")
+    assert not fuzzy.prefer_suggestion("categ", ["category"], "cage")
+    assert not fuzzy.prefer_suggestion("categ", ["categorematic"], "cate")
+    assert not fuzzy.prefer_suggestion("abcdefgh", ["abcdefghij"], "zzzdefgh")
+    got = fuzzy.closest_first("hous", ["housage", "housal", "house", "houseboat", "house"])
+    assert got == ["house", "house", "housal", "housage", "houseboat"]
+
+
 def test_media_kind() -> None:
     assert media_kind("a.PNG") == "image"
     assert media_kind("x/y.wav") == "audio"

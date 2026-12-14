@@ -2124,6 +2124,19 @@ impl DictzApp {
         entries
     }
 
+    /// "Did you mean" for `q` only when the candidate list is ready (empty
+    /// otherwise; nothing is asked from the suggestion thread).
+    fn ready_fuzzy(&mut self, q: &str) -> Vec<(String, f64)> {
+        let p = self.suggest_params();
+        let Some(w) = self.suggester.as_ref() else {
+            return self.qm.fuzzy(q, p.fuzzy_limit, p.fuzzy_cutoff);
+        };
+        match w.ready(&self.qm.enabled_snapshot()) {
+            Some(c) => crate::fuzzy::extract_prepared(q.trim(), &c, p.fuzzy_limit, p.fuzzy_cutoff),
+            None => Vec::new(),
+        }
+    }
+
     /// "Did you mean" for `q` when the candidate list is ready; otherwise
     /// the suggestion thread works it out and the page is filled in when it
     /// answers (`suggest_answers`).
@@ -2265,6 +2278,17 @@ impl DictzApp {
         }
         if entries.is_empty() && self.prefs.bool("search.prefix_fallback") {
             entries = self.qm.search_in(q, false, dicts, limit);
+            crate::fuzzy::closest_first(q, &mut entries, |e| e.headword.as_str());
+            // "fuly" starts no real word: "did you mean fully" beats "fulyie"
+            // (0.4.1; only when the candidate list is ready, never waits)
+            if !entries.is_empty() && self.prefs.bool("search.fuzzy") {
+                if let Some(best) = self.ready_fuzzy(q).into_iter().next() {
+                    let heads: Vec<&str> = entries.iter().map(|e| e.headword.as_str()).collect();
+                    if crate::fuzzy::prefer_suggestion(q, &heads, &best.0) {
+                        entries.clear();
+                    }
+                }
+            }
         }
         let fz = if entries.is_empty() {
             self.fuzzy(q)

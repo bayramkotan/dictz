@@ -890,7 +890,17 @@ class MainWindow(ExtrasMixin, QMainWindow):
                 if len(entries) >= limit:
                     break
         if not entries and p["search.prefix_fallback"]:
-            entries = self.query_manager.search(query, exact=False, dictionaries=dictionaries, max_articles=limit)
+            from ..core import fuzzy as _fz
+
+            entries = _fz.closest_first(
+                query, self.query_manager.search(query, exact=False, dictionaries=dictionaries, max_articles=limit),
+                lambda e: e.headword)
+            # "fuly" starts no real word: "did you mean fully" beats "fulyie"
+            # (0.4.1; only when the candidate list is ready, never waits)
+            if entries and p["search.fuzzy"]:
+                near = qm.fuzzy(query, 1, float(p["search.fuzzy_cutoff"]), wait=False)
+                if near and _fz.prefer_suggestion(query, [e.headword for e in entries], near[0][0]):
+                    entries = []
         fuzzy = self._fuzzy(query) if not entries else []
         return entries, fuzzy
 

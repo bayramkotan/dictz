@@ -245,7 +245,15 @@ def cmd_lookup(ctx: Ctx, args) -> int:
             if len(entries) >= limit:
                 break
     if not entries and not args.prefix and p["search.prefix_fallback"]:
-        entries = qm.search(word, exact=False, dictionaries=names, max_articles=limit)
+        from .core import fuzzy as _fz
+
+        entries = _fz.closest_first(word, qm.search(word, exact=False, dictionaries=names, max_articles=limit),
+                                    lambda e: e.headword)
+        # "fuly" starts no real word: "did you mean fully" beats "fulyie" (0.4.1)
+        if entries and args.fuzzy is not False and p["search.fuzzy"]:
+            near = qm.fuzzy(word, 1, float(p["search.fuzzy_cutoff"]))
+            if near and _fz.prefer_suggestion(word, [e.headword for e in entries], near[0][0]):
+                entries = []
     if not entries and args.fuzzy is not False and p["search.fuzzy"]:
         cands = qm.fuzzy(word, int(p["search.fuzzy_limit"]), float(p["search.fuzzy_cutoff"]))
         if args.fuzzy and cands:

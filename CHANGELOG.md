@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-14
+
+His words: "Bir kelime bulunmadığı zaman yakın kelimeler verilmesi lazım … solisitation gibi bir şey aramıştım, solicitation olması gerekiyordu. Fully yerine yanlışlıkla fuly yazmış olabiliriz."
+
+### Fixed
+- **"Did you mean" puts typing slips first.** The near words are ordered by the number of mistakes (a wrong, missing, extra or swapped letter counts one), then by how close they are: "recieve" → *receive* (was *reachieve*), "solisitation" → *solicitation*, "definately" → *definitely*. Same order in both editions, in the window, the popup and the command line.
+- **A far "starts with" hit no longer hides the near words.** "fuly" opened the article of the rare word *fulyie*; now it says nothing was found and offers *fully*, *fly* … An unfinished word still opens what it starts ("categ" → *category*), and the closest one first ("hous" → *house*, not *housage*).
+- **npm:** `lookup()` returns `[]` when nothing is found (it threw an error); new `near(word)` gives the "did you mean" words with their scores.
+
 ## [0.4.0] — 2026-12-14
 
 His words: "Sözlük hâlâ hiç cazip değil. Yazı düzeni (çeviri) tuhaf duruyor. Mesela ses yanında olması gerekirken üstünde duruyor. Yazılar daha güzel durabilirdi. Düz yazı gibi."

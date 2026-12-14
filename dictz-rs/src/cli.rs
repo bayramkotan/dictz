@@ -1427,6 +1427,18 @@ fn cmd_lookup(ctx: &mut Ctx, a: LookupArgs, out: &Out) -> i32 {
     }
     if entries.is_empty() && !a.prefix && prefix_fallback {
         entries = qm.search_in(&word, false, names.as_deref(), Some(limit));
+        fuzzy::closest_first(&word, &mut entries, |e| e.headword.as_str());
+        // "fuly" starts no real word: "did you mean fully" beats "fulyie" (0.4.1)
+        if !entries.is_empty() && !a.no_fuzzy && use_fuzzy {
+            let near = qm.fuzzy(&word, 1, fz_cutoff);
+            let heads: Vec<&str> = entries.iter().map(|e| e.headword.as_str()).collect();
+            if near
+                .first()
+                .is_some_and(|(b, _)| fuzzy::prefer_suggestion(&word, &heads, b))
+            {
+                entries.clear();
+            }
+        }
     }
     let mut cands = Vec::new();
     if entries.is_empty() && !a.no_fuzzy && use_fuzzy {

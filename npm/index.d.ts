@@ -46,6 +46,12 @@ export function suggest(
   options?: RunOptions & { limit?: number; fuzzy?: boolean },
 ): Promise<Suggestion[]>;
 
+/** "Did you mean" words for a word no dictionary has, the likeliest first. */
+export function near(
+  word: string,
+  options?: RunOptions & { limit?: number; cutoff?: number },
+): Promise<Array<{ word: string; score: number }>>;
+
 export function dictionaries(options?: RunOptions): Promise<Array<Record<string, unknown>>>;
 
 export function add(path: string, options?: RunOptions): Promise<string>;

@@ -15,11 +15,13 @@ Installing downloads the **Rust edition** of dictz for your computer from the Gi
 ## In JavaScript
 
 ```js
-import { lookup, suggest, dictionaries, add, say } from "dictz-js";
+import { lookup, suggest, near, dictionaries, add, say } from "dictz-js";
 
 await add("/path/to/dictionaries");                 // a file or a folder
 const articles = await lookup("house");             // [{ dictionary, headword, definition (HTML), text }]
 const words = await suggest("hou", { limit: 10 });  // [{ word, fuzzy }]
+const none = await lookup("fuly");                    // [] — nothing found
+const close = await near("fuly");                     // [{ word: "fully", score }, { word: "fly", … }, …]
 await say("house", { output: "house.wav" });        // the AI voice, written to a WAV
 ```
 
