@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] — 2026-12-15
+
+His words (a screenshot of "English Kurdish v1.1 by Galip" without a speaker): "bazılarında böyle ses olmuyor".
+
+### Fixed
+- **🔊 beside every headword again when a dictionary's name gives its languages with a space only** ("English Kurdish v1.1 by Galip"): the name was not read as a language pair, so the AI voice did not know the language of a Latin-letter word and showed no speaker. Two language names in a row are now a pair (never two short codes like "en de"), and "Turkisch" is Turkish too. Both editions, the pair label (EN → KU) included.
+
 ### Changed
 - **npm:** releases publish `dictz-js` with npm Trusted Publishing (GitHub OIDC, with provenance) instead of a token, which kept asking for a one-time password.
 

@@ -209,6 +209,39 @@
    "TD",
    "#b52639",
    []
+  ],
+  [
+   "English Kurdish v1.1 by Galip",
+   "BG",
+   "#5eac39",
+   [
+    "EN",
+    "KU"
+   ]
+  ],
+  [
+   "Arabic English Lexicon",
+   "AE",
+   "#ad3462",
+   [
+    "AR",
+    "EN"
+   ]
+  ],
+  [
+   "en de dict",
+   "ED",
+   "#3898b7",
+   []
+  ],
+  [
+   "Deutsch - Turkisch Wörterbuch v0",
+   "Wö",
+   "#b53058",
+   [
+    "DE",
+    "TR"
+   ]
   ]
  ],
  "language_code": [

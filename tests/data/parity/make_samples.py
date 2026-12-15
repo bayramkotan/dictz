@@ -462,6 +462,8 @@ IDENT_NAMES = [
     "İngilizce → Türkçe", "dictz parity BGL — Türkçe", "Oxford", "x", "123", "", "de-en", "En > Fr", "Ar2Tr",
     "Osmanlıca-Türkçe Lügat", "日本語-English", "Русский - English", "sample", "WordNet 3.0", "fr/de",
     "Collins Cobuild 5", "Kubbealtı Lugatı", "ıspanak", "Ölçü", "the dictionary",
+    # 0.4.2: two language names with only a space; never two short codes
+    "English Kurdish v1.1 by Galip", "Arabic English Lexicon", "en de dict", "Deutsch - Turkisch Wörterbuch v0",
 ]
 LANG_CASES = ["English", "en", "ENG", "Türkçe", "TÜRKÇE", "İngilizce", "Turkish", "Deutsch", "fr", "Klingon", "",
               " russian ", "Farsi", "中文", "osmanlıca", "OSMANLICA"]

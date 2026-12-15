@@ -27,7 +27,7 @@ ICON_EXTENSIONS = (".ico", ".png", ".bmp", ".jpg", ".jpeg", ".gif")
 # folded name / code → short code shown on the badge
 _LANGS: dict[str, tuple[str, ...]] = {
     "EN": ("english", "en", "eng", "ingilizce", "ing", "englisch", "anglais"),
-    "TR": ("turkish", "tr", "tur", "türkçe", "turkce", "türk", "turk", "türkisch", "turc"),
+    "TR": ("turkish", "tr", "tur", "türkçe", "turkce", "türk", "turk", "türkisch", "turkisch", "turc"),
     "DE": ("german", "de", "deu", "ger", "deutsch", "almanca", "alm", "allemand"),
     "FR": ("french", "fr", "fra", "fre", "français", "francais", "fransızca", "fransizca"),
     "ES": ("spanish", "es", "spa", "español", "espanol", "ispanyolca"),
@@ -112,7 +112,10 @@ def languages_from_name(name: str) -> tuple[str, str] | None:
             gap = gap + "to" + toks[j + 1][0]
             j += 1
         sep = "".join(gap.split())
-        if sep in _SEPARATORS or fold(sep) in _SEPARATORS:
+        # 0.4.2: two language names with only a space between them
+        # ("English Kurdish v1.1 by Galip"), never two short codes ("en de")
+        named = not sep and bool(gap) and len(a) > 3 and len(toks[j][1]) > 3
+        if named or sep in _SEPARATORS or fold(sep) in _SEPARATORS:
             src, dst = language_code(a), language_code(toks[j][1])
             if src and dst:
                 return src, dst

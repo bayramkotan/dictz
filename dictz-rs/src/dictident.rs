@@ -43,6 +43,7 @@ const LANGS: &[(&str, &[&str])] = &[
             "türk",
             "turk",
             "türkisch",
+            "turkisch",
             "turc",
         ],
     ),
@@ -201,7 +202,14 @@ pub fn languages_from_name(name: &str) -> Option<(String, String)> {
             j += 1;
         }
         let sep: String = gap.split_whitespace().collect();
-        if SEPARATORS.contains(&sep.as_str()) || SEPARATORS.contains(&fold(&sep).as_str()) {
+        // 0.4.2: two language names with only a space between them
+        // ("English Kurdish v1.1 by Galip"), never two short codes ("en de")
+        let named = sep.is_empty()
+            && !gap.is_empty()
+            && a.chars().count() > 3
+            && toks[j].1.chars().count() > 3;
+        if named || SEPARATORS.contains(&sep.as_str()) || SEPARATORS.contains(&fold(&sep).as_str())
+        {
             let (src, dst) = (language_code(a), language_code(&toks[j].1));
             if !src.is_empty() && !dst.is_empty() {
                 return Some((src.to_string(), dst.to_string()));
