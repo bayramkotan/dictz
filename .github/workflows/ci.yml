@@ -567,6 +567,9 @@ jobs:
     if: ${{ !cancelled() && needs.github-release.result == 'success' && github.repository_owner == 'bayramkotan' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # npm is the last step: the release is already out when it runs, so a
+    # failed npm upload shows as a warning, not as a failed release (0.4.2)
+    continue-on-error: true
     # npm Trusted Publishing (OIDC): npmjs.com trusts this workflow, no token
     # and no one-time password. A token kept failing with EOTP (0.4.0, 0.4.1).
     permissions:
@@ -574,22 +577,25 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v4
+      # no registry-url: setup-node would write an .npmrc with a placeholder
+      # token, and npm sent that instead of the OIDC token → E404 (0.4.2)
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
       - name: npm 11.5.1 or newer (Trusted Publishing)
         run: npm install -g npm@^11.5.1 && npm --version
       - name: Publish npm/ unless npm already has this version
         working-directory: npm
         env:
           DICTZ_SKIP_DOWNLOAD: '1'
+          NODE_AUTH_TOKEN: ''
         run: |
           version=$(node -p "require('./package.json').version")
           if npm view "dictz-js@${version}" version >/dev/null 2>&1; then
             echo "dictz-js ${version} is already on npm"
-          else
-            npm publish --access public --provenance
+          elif ! npm publish --access public --provenance; then
+            echo "::warning title=npm::dictz-js ${version} was not published (Trusted Publisher on npmjs.com: bayramkotan / dictz / ci.yml). The release itself is out."
+            exit 1
           fi
 
   # ===================================================================

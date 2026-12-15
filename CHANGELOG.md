@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **npm:** the release job no longer fails on npm: `setup-node` wrote an `.npmrc` with a placeholder token that npm sent instead of the Trusted Publishing (OIDC) token (E404); and an npm problem now shows as a warning, because the release is already out when npm runs.
+
 ## [0.4.2] — 2026-12-15
 
 His words (a screenshot of "English Kurdish v1.1 by Galip" without a speaker): "bazılarında böyle ses olmuyor".
