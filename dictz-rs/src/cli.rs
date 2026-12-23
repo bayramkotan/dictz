@@ -49,7 +49,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("favorites", "favorite words (export / import FILE)"),
     ("config", "show and change settings"),
     ("paths", "where dictz keeps its files"),
-    ("doctor", "check the installation"),
+    (
+        "doctor",
+        "check the installation and the dictionaries, repair them (--fix)",
+    ),
     ("selftest", "headless self-test (exit 0 = OK)"),
     ("update", "update this copy of dictz"),
     ("version", "print the version"),
@@ -87,11 +90,27 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "setup",
         "export / import the whole setup (list, settings, sources, history, files)",
     ),
+    ("search", "find words inside the articles (full text)"),
+    ("words", "list headwords by wildcard or regular expression"),
+    (
+        "convert",
+        "convert, merge, filter or turn around dictionaries; make one from a word list",
+    ),
+    (
+        "groups",
+        "named sets of dictionaries: list, show, set, add, drop, rename, delete, use",
+    ),
+    (
+        "serve",
+        "the dictionaries as a local web page and JSON service",
+    ),
     ("help", "show help"),
 ];
 
 #[path = "cli_center.rs"]
 mod center_cli;
+#[path = "cli_tools.rs"]
+mod tools_cli;
 
 /// Command aliases.
 pub const ALIASES: &[(&str, &str)] = &[
@@ -158,8 +177,28 @@ pub fn is_cli_invocation(args: &[String]) -> bool {
             first.starts_with('-')
                 || COMMANDS.iter().any(|(c, _)| c == first)
                 || ALIASES.iter().any(|(a, _)| a == first)
+                || is_bare_word(first)
         }
     }
+}
+
+/// `dct apple` is `dct lookup apple` (0.4.3): the first argument is no
+/// command, no option and no file.
+pub fn is_bare_word(first: &str) -> bool {
+    if first.trim().is_empty()
+        || first.starts_with('-')
+        || COMMANDS.iter().any(|(c, _)| *c == first)
+        || ALIASES.iter().any(|(a, _)| *a == first)
+    {
+        return false;
+    }
+    let low = first.to_lowercase();
+    let file = [
+        ".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".index", ".zip",
+    ]
+    .iter()
+    .any(|e| low.ends_with(e));
+    !file && !first.contains(['/', '\\']) && !Path::new(first).exists()
 }
 
 #[derive(Parser)]
@@ -444,8 +483,18 @@ enum Cmd {
         #[arg(long)]
         json: bool,
     },
-    /// check the installation
-    Doctor,
+    /// check the installation and the dictionaries, repair them (--fix)
+    Doctor {
+        /// put right what can be put right
+        #[arg(long)]
+        fix: bool,
+        /// only say what --fix would do
+        #[arg(long)]
+        dry_run: bool,
+        /// the problems as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// headless self-test (exit 0 = OK)
     Selftest,
     /// update this copy of dictz
@@ -496,6 +545,8 @@ enum Cmd {
     },
     #[command(flatten)]
     Center(center_cli::CenterCmd),
+    #[command(flatten)]
+    Tools(tools_cli::ToolCmd),
 }
 
 #[derive(Args)]
@@ -505,6 +556,9 @@ struct LookupArgs {
     /// only this dictionary (repeatable)
     #[arg(short = 'd', long = "dict", value_name = "NAME")]
     dict: Vec<String>,
+    /// only the dictionaries of this group
+    #[arg(short = 'g', long, value_name = "GROUP")]
+    group: Option<String>,
     /// all headwords starting with WORD
     #[arg(short = 'p', long)]
     prefix: bool,
@@ -1394,11 +1448,7 @@ fn export_import(
 
 fn cmd_lookup(ctx: &mut Ctx, a: LookupArgs, out: &Out) -> i32 {
     let word = a.word.join(" ").trim().to_string();
-    let names = if a.dict.is_empty() {
-        None
-    } else {
-        Some(ctx.resolve_names(&a.dict))
-    };
+    let names = tools_cli::chosen(ctx, &a.dict, a.group.as_deref());
     let (prefix_fallback, use_fuzzy, fz_limit, fz_cutoff, max_articles, record) = {
         let p = ctx.prefs();
         (
@@ -1448,6 +1498,11 @@ fn cmd_lookup(ctx: &mut Ctx, a: LookupArgs, out: &Out) -> i32 {
         }
     }
     let elapsed = started.elapsed().as_secs_f64() * 1000.0;
+    let mut parts = Vec::new(); // a phrase: its words (0.4.3)
+    if entries.is_empty() && !a.json {
+        let p = ctx.prefs().clone();
+        parts = qm.phrase_parts(&word, Some(&|w: &str| cli_forms(&p, w)));
+    }
     ctx.index = qm.index.take();
     if record && !entries.is_empty() && !a.no_history {
         let _ = ctx.history().record(&word, "");
@@ -1458,7 +1513,9 @@ fn cmd_lookup(ctx: &mut Ctx, a: LookupArgs, out: &Out) -> i32 {
     }
     if entries.is_empty() {
         eprintln!("{}", out.err(&format!("No results for '{}'.", word)));
-        if !cands.is_empty() {
+        if !parts.is_empty() {
+            eprintln!("Words in it: {}", parts.join(", "));
+        } else if !cands.is_empty() {
             eprintln!(
                 "Did you mean: {}",
                 cands
@@ -2367,7 +2424,40 @@ fn paths_json(ctx: &Ctx) -> Value {
            "executable": std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default()})
 }
 
-fn cmd_doctor(ctx: &mut Ctx, out: &Out) -> i32 {
+fn cmd_doctor(ctx: &mut Ctx, fix: bool, dry_run: bool, as_json: bool, out: &Out) -> i32 {
+    if fix || dry_run || as_json {
+        let problems = tools_cli::doctor_problems(ctx);
+        if as_json {
+            let a: Vec<Value> = problems
+                .iter()
+                .map(|p| json!({"kind": p.kind, "name": p.name, "detail": p.detail, "fix": p.fix}))
+                .collect();
+            print_json(&Value::Array(a));
+            return i32::from(!problems.is_empty());
+        }
+        for p in &problems {
+            let todo = if p.fix.is_empty() {
+                String::new()
+            } else {
+                format!("  → {}", p.fix)
+            };
+            println!("{}: {} — {}{todo}", p.kind, p.name, p.detail);
+        }
+        if problems.is_empty() {
+            println!("nothing to fix");
+            return 0;
+        }
+        if dry_run {
+            return 1;
+        }
+        let left = tools_cli::fix_problems(ctx, &problems, out);
+        if left == 0 {
+            println!("everything is fixed");
+        } else {
+            println!("{left} left");
+        }
+        return i32::from(left > 0);
+    }
     println!("{}", out.head("dictz doctor"));
     println!("  version      {} ({})", VERSION, EDITION);
     #[cfg(feature = "update")]
@@ -2413,23 +2503,22 @@ fn cmd_doctor(ctx: &mut Ctx, out: &Out) -> i32 {
         group(lookups),
         favs
     );
-    let mut problems = 0;
-    for r in ctx.rows() {
-        if !r.path.exists() {
-            problems += 1;
-            println!(
-                "{}",
-                out.err(&format!(
-                    "  missing file: {} -> {}",
-                    r.name,
-                    r.path.display()
-                ))
-            );
-        }
+    let problems = tools_cli::doctor_problems(ctx);
+    println!("{}", out.head("problems"));
+    for p in &problems {
+        println!(
+            "{}",
+            out.err(&format!("  {}: {} — {}", p.kind, p.name, p.detail))
+        );
+    }
+    if problems.iter().any(|p| !p.fix.is_empty()) {
+        println!("  put right with: dictz doctor --fix");
+    } else if problems.is_empty() {
+        println!("  none");
     }
     println!("{}", out.head("selftest"));
     let rc = crate::selftest::run();
-    if rc != 0 || problems > 0 {
+    if rc != 0 || !problems.is_empty() {
         1
     } else {
         0
@@ -2542,7 +2631,11 @@ pub fn run(args: Vec<String>) -> Outcome {
     use clap::{CommandFactory, FromArgMatches};
     let prog = program_name();
     let mut full = vec![prog.to_string()];
-    full.extend(normalize_args(args));
+    let args = normalize_args(args);
+    if args.first().is_some_and(|a| is_bare_word(a)) {
+        full.push("lookup".into());
+    }
+    full.extend(args);
     let parsed = Cli::command()
         .name(prog)
         .bin_name(prog)
@@ -2640,6 +2733,7 @@ pub fn run(args: Vec<String>) -> Outcome {
             json,
         }) => cmd_langs(&mut ctx, &name, lang_from, lang_to, kind, clear, json),
         Some(Cmd::Center(c)) => center_cli::run(&mut ctx, c),
+        Some(Cmd::Tools(c)) => tools_cli::run(&mut ctx, c, &out),
         Some(Cmd::Add {
             paths,
             recursive,
@@ -2824,7 +2918,7 @@ pub fn run(args: Vec<String>) -> Outcome {
             }
             0
         }
-        Some(Cmd::Doctor) => cmd_doctor(&mut ctx, &out),
+        Some(Cmd::Doctor { fix, dry_run, json }) => cmd_doctor(&mut ctx, fix, dry_run, json, &out),
         Some(Cmd::Selftest) => crate::selftest::run(),
         Some(Cmd::Update { check, yes }) => {
             #[cfg(feature = "update")]

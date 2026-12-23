@@ -50,6 +50,8 @@ pub mod babylon;
 pub mod center;
 #[cfg(feature = "cli")]
 pub mod cli;
+#[cfg(feature = "center")]
+pub mod convert;
 pub mod desktop;
 pub mod dictdata;
 pub mod dictident;
@@ -58,7 +60,10 @@ pub mod dsl;
 pub mod entry;
 #[cfg(feature = "center")]
 pub mod exchange;
+#[cfg(feature = "center")]
+pub mod fulltext;
 pub mod fuzzy;
+pub mod groups;
 pub mod history;
 pub mod hotkeys;
 pub mod html;
@@ -75,9 +80,13 @@ pub mod paths;
 pub mod pretty;
 pub mod query;
 pub mod registry;
+#[cfg(feature = "center")]
+pub mod repair;
 pub mod scancache;
 pub mod scantext;
 pub mod selftest;
+#[cfg(feature = "center")]
+pub mod serve;
 pub mod settings;
 pub mod shortcuts;
 pub mod simple;

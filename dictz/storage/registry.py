@@ -292,6 +292,11 @@ class Registry:
                     self.save()
                     return
 
+    def relocate(self, name: str, path: Path | str) -> None:
+        """The dictionary's file moved to ``path`` (0.4.3): same name, place,
+        title and languages; its article store is built again from there."""
+        self._edit(name, path=norm_path(path), id=path_id(path), stamp="", icon="", indexed=False)
+
     def set_icon(self, name: str, icon: str) -> None:
         self._edit(name, icon=str(icon))
 

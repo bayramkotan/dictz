@@ -191,6 +191,10 @@ class SuggestWorker(threading.Thread):
         from . import matching
         from .query_manager import Suggestion
 
+        rx = matching.regex_of(prefix)
+        if rx is not None:
+            got = self.candidates.get(dicts)
+            return [Suggestion(w) for w in matching.regex_matches(rx, got[0], limit)] if got else []
         if params.get("wildcards", True) and matching.has_wildcard(prefix):
             got = self.candidates.get(dicts)
             return [Suggestion(w) for w in matching.wildcard_matches(prefix, got[0], got[1], limit)] if got else []

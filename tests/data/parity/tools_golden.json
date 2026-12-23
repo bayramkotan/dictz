@@ -1,0 +1,595 @@
+{
+ "match": {
+  "all|apple": "\"apple\"",
+  "any|apple": "\"apple\"",
+  "phrase|apple": "\"apple\"",
+  "near|apple": "\"apple\"",
+  "all|elm*": "\"elm\"*",
+  "any|elm*": "\"elm\"*",
+  "phrase|elm*": "\"elm*\"",
+  "near|elm*": "\"elm\"*",
+  "all|an apple": "\"an\" AND \"apple\"",
+  "any|an apple": "\"an\" OR \"apple\"",
+  "phrase|an apple": "\"an apple\"",
+  "near|an apple": "NEAR(\"an\" \"apple\", 10)",
+  "all|\"an apple\" day": "\"an apple\" AND \"day\"",
+  "any|\"an apple\" day": "\"an apple\" OR \"day\"",
+  "phrase|\"an apple\" day": "\"an apple  day\"",
+  "near|\"an apple\" day": "NEAR(\"an apple\" \"day\", 10)",
+  "all|elma -apples": "(\"elma\") NOT \"apples\"",
+  "any|elma -apples": "(\"elma\") NOT \"apples\"",
+  "phrase|elma -apples": "\"elma -apples\"",
+  "near|elma -apples": "(\"elma\") NOT \"apples\"",
+  "all|-\"an apple\" elma": "(\"elma\") NOT \"an apple\"",
+  "any|-\"an apple\" elma": "(\"elma\") NOT \"an apple\"",
+  "phrase|-\"an apple\" elma": "\"- an apple  elma\"",
+  "near|-\"an apple\" elma": "(\"elma\") NOT \"an apple\"",
+  "all|-apple": "",
+  "any|-apple": "",
+  "phrase|-apple": "\"-apple\"",
+  "near|-apple": "",
+  "all|*": "",
+  "any|*": "",
+  "phrase|*": "",
+  "near|*": "",
+  "all|": "",
+  "any|": "",
+  "phrase|": "",
+  "near|": "",
+  "all|a\"b": "\"ab\"",
+  "any|a\"b": "\"ab\"",
+  "phrase|a\"b": "\"a b\"",
+  "near|a\"b": "\"ab\"",
+  "all|x -": "\"x\"",
+  "any|x -": "\"x\"",
+  "phrase|x -": "\"x -\"",
+  "near|x -": "\"x\"",
+  "all|日本語": "\"日  本  語\"",
+  "any|日本語": "\"日  本  語\"",
+  "phrase|日本語": "\"日  本  語\"",
+  "near|日本語": "\"日  本  語\"",
+  "all|C++ dili": "\"C++\" AND \"dili\"",
+  "any|C++ dili": "\"C++\" OR \"dili\"",
+  "phrase|C++ dili": "\"C++ dili\"",
+  "near|C++ dili": "NEAR(\"C++\" \"dili\", 10)",
+  "all|kırmızı yeşil": "\"kırmızı\" AND \"yeşil\"",
+  "any|kırmızı yeşil": "\"kırmızı\" OR \"yeşil\"",
+  "phrase|kırmızı yeşil": "\"kırmızı yeşil\"",
+  "near|kırmızı yeşil": "NEAR(\"kırmızı\" \"yeşil\", 10)",
+  "all|it's": "\"it's\"",
+  "any|it's": "\"it's\"",
+  "phrase|it's": "\"it's\"",
+  "near|it's": "\"it's\""
+ },
+ "index_text": {
+  "<b>el</b>ma &amp; <i>x</i><br>y": "elma & x y",
+  "<style>p{}</style>a<script>1<2</script>b": " a b",
+  "日本語の本": " 日  本  語  の  本 ",
+  "a < b": "a < b",
+  "düz": "düz"
+ },
+ "lists": {
+  "tsv": {
+   "text": "## name = Deneme\n## from = en\n## to = tr\n# not\ncolor|colour\trenk\\nton\ncat\t<b>kedi</b>\ncat\tpisi\nboş\n日本\tJaponya, ülke; ad\n",
+   "name": "Deneme",
+   "from": "en",
+   "to": "tr",
+   "entries": [
+    [
+     "color",
+     "renk\nton"
+    ],
+    [
+     "cat",
+     "<b>kedi</b><hr>pisi"
+    ],
+    [
+     "日本",
+     "Japonya, ülke; ad"
+    ]
+   ],
+   "synonyms": [
+    [
+     "colour",
+     "color"
+    ]
+   ]
+  },
+  "csv": {
+   "text": "﻿word,definition\r\napple,\"elma, \"\"meyve\"\"\"\r\nzoo,1. hayvanat bahçesi; park [ad]\r\n",
+   "name": "list",
+   "from": "",
+   "to": "",
+   "entries": [
+    [
+     "apple",
+     "elma, \"meyve\""
+    ],
+    [
+     "zoo",
+     "1. hayvanat bahçesi; park [ad]"
+    ]
+   ],
+   "synonyms": []
+  },
+  "json": {
+   "text": "{\"name\": \"J\", \"to\": \"tr\", \"entries\": [{\"headword\": \"go\", \"definition\": \"gitmek\", \"synonyms\": [\"went\", \"go\"]}, [\"run\", \"koşmak\"], 5]}",
+   "name": "J",
+   "from": "",
+   "to": "tr",
+   "entries": [
+    [
+     "go",
+     "gitmek"
+    ],
+    [
+     "run",
+     "koşmak"
+    ]
+   ],
+   "synonyms": [
+    [
+     "went",
+     "go"
+    ]
+   ]
+  },
+  "txt": {
+   "text": "bir\tone (number)\niki\tn. two, pair n.\n",
+   "name": "list",
+   "from": "",
+   "to": "",
+   "entries": [
+    [
+     "bir",
+     "one (number)"
+    ],
+    [
+     "iki",
+     "n. two, pair n."
+    ]
+   ],
+   "synonyms": []
+  }
+ },
+ "meanings": [
+  [
+   "<p style=\"padding-left:1em;margin:0\"><b>elma</b> <i class=\"p\"><font color=\"green\">i.</font></i> </p><p style=\"padding-left:2em;margin:0\">meyve, <i>kırmızı</i> <font color=\"green\">yeşil</font> <font color=\"red\">kırmızı</font></p><p style=\"padding-left:3em;margin:0\"><span class=\"ex\"><font color=\"steelblue\">An apple a day.</font></span></p><p style=\"padding-left:2em;margin:0\">see <a href=\"bword://pear\">pear</a> and <a href=\"bword://orange juice\">orange juice</a></p><br/><img align=\"top\" src=\"apple.png\" alt=\"apple.png\" /> <object type=\"audio/x-wav\" data=\"apple.wav\" width=\"40\" height=\"40\"><param name=\"autoplay\" value=\"false\" /></object><br/><object type=\"audio/x-wav\" data=\"Apple.OGG\" width=\"40\" height=\"40\"><param name=\"autoplay\" value=\"false\" /></object> <object type=\"audio/x-wav\" data=\"apple.spx\" width=\"40\" height=\"40\"><param name=\"autoplay\" value=\"false\" /></object> <img align=\"top\" src=\"leaf.WEBP\" alt=\"leaf.WEBP\" />",
+   [
+    "elma",
+    "meyve",
+    "kırmızı yeşil kırmızı",
+    "An apple a"
+   ]
+  ],
+  [
+   "<p style=\"padding-left:1em;margin:0\"><b>elma</b> <i class=\"p\"><font color=\"green\">i.</font></i> </p><p style=\"padding-left:2em;margin:0\">meyve, <i>kırmızı</i> <font color=\"green\">yeşil</font> <font color=\"red\">kırmızı</font></p><p style=\"padding-left:3em;margin:0\"><span class=\"ex\"><font color=\"steelblue\">An apple a day.</font></span></p><p style=\"padding-left:2em;margin:0\">see <a href=\"bword://pear\">pear</a> and <a href=\"bword://orange juice\">orange juice</a></p><br/><img align=\"top\" src=\"apple.png\" alt=\"apple.png\" /> <object type=\"audio/x-wav\" data=\"apple.wav\" width=\"40\" height=\"40\"><param name=\"autoplay\" value=\"false\" /></object><br/><object type=\"audio/x-wav\" data=\"Apple.OGG\" width=\"40\" height=\"40\"><param name=\"autoplay\" value=\"false\" /></object> <object type=\"audio/x-wav\" data=\"apple.spx\" width=\"40\" height=\"40\"><param name=\"autoplay\" value=\"false\" /></object> <img align=\"top\" src=\"leaf.WEBP\" alt=\"leaf.WEBP\" />",
+   [
+    "elma",
+    "meyve",
+    "kırmızı yeşil kırmızı",
+    "An apple a"
+   ]
+  ],
+  [
+   "<b>go to <u class=\"accent\">x</u></b><br/><p style=\"padding-left:1em;margin:0\">gitmek</p><p style=\"padding-left:1em;margin:0\">informal <span class=\"sec\">extra</span></p>",
+   [
+    "go to x",
+    "gitmek",
+    "informal extra"
+   ]
+  ],
+  [
+   "<b>go to <u class=\"accent\">x</u></b><br/><p style=\"padding-left:1em;margin:0\">gitmek</p><p style=\"padding-left:1em;margin:0\">informal <span class=\"sec\">extra</span></p>",
+   [
+    "go to x",
+    "gitmek",
+    "informal extra"
+   ]
+  ],
+  [
+   "su, x<sup>2</sup> <font face=\"Helvetica\" class=\"dsl_t\">wɔːtə</font>",
+   [
+    "su",
+    "x2 wɔːtə"
+   ]
+  ],
+  [
+   "armut",
+   [
+    "armut"
+   ]
+  ],
+  [
+   "<p style=\"padding-left:0.3em;margin:0\">müzik türü [not a tag] a&nbsp;b</p><br/><a href=\"http://example.org\">example.org</a> <a href=\"https://dictz.example/\">site</a>",
+   [
+    "example.org site"
+   ]
+  ]
+ ],
+ "dsl_lines": [
+  [
+   "plain [x] text\nsecond",
+   [
+    "[m1]plain \\[x\\] text[/m]",
+    "[m1]second[/m]"
+   ]
+  ],
+  [
+   "<p>a <b>b <i>c</b> d</i></p>",
+   [
+    "[m1]a [b]b [i]c[/i][/b][i] d[/i][/m]"
+   ]
+  ],
+  [
+   "<ul><li>x<li>y</ul>z",
+   [
+    "[m2]x[/m]",
+    "[m2]y[/m]",
+    "[m1]z[/m]"
+   ]
+  ],
+  [
+   "<b>a<br>b</b>",
+   [
+    "[m1][b]a[/b][/m]",
+    "[m1][b]b[/b][/m]"
+   ]
+  ],
+  [
+   "<div style=\"margin-left:2em\">q<div>r</div></div>",
+   [
+    "[m2]q[/m]",
+    "[m2]r[/m]"
+   ]
+  ],
+  [
+   "<span style=\"color: Red\">s</span><hr>t",
+   [
+    "[m1][c red]s[/c][/m]",
+    "[m1]t[/m]"
+   ]
+  ],
+  [
+   "<a href='sound://a b.wav'>play</a> <a href=\"entry://x\">x</a>",
+   [
+    "[m1][s]a b.wav[/s] [ref]x[/ref][/m]"
+   ]
+  ],
+  [
+   "<table><tr><td>1</td><td>2</td></tr></table>",
+   [
+    "[m1]1 2[/m]"
+   ]
+  ]
+ ],
+ "files": {
+  "sample/stardict/res/apple.png": "ee76702403cd15dbc71587365494cbe5",
+  "sample/stardict/res/apple.wav": "c98210cabf6f4249f585cf1ce84b31a4",
+  "sample/stardict/x.dict": "3ad95da91621634ae5baf5ade9ea6b51",
+  "sample/stardict/x.idx": "c15d1e741c72dadcb169cd1780bb99de",
+  "sample/stardict/x.ifo": "41a10195451ceea1dbdba630a329f862",
+  "sample/dsl/x.dsl": "700a509302da1d1848cf97817bbc90f1",
+  "sample/dsl/x.dsl.files/apple.png": "ee76702403cd15dbc71587365494cbe5",
+  "sample/dsl/x.dsl.files/apple.wav": "c98210cabf6f4249f585cf1ce84b31a4",
+  "sample/tsv/x.tsv": "4e8bb83a46747def5efbda5e01a40c5d",
+  "sample/csv/x.csv": "04afa4808529979581ba6d4cf72fe883",
+  "sample/json/x.json": "40914c62f2ee1c49ae90ebce9415e9b6",
+  "sample/html/apple.png": "ee76702403cd15dbc71587365494cbe5",
+  "sample/html/apple.wav": "c98210cabf6f4249f585cf1ce84b31a4",
+  "sample/html/x.html": "eaf0838c8a323cbd673b742695115c5b",
+  "sample/txt/x.txt": "8ed9ebf0170064a56e05df701db94126",
+  "merged/stardict/res/apple.png": "ee76702403cd15dbc71587365494cbe5",
+  "merged/stardict/res/apple.wav": "c98210cabf6f4249f585cf1ce84b31a4",
+  "merged/stardict/x.dict": "6f6eb0b87343cc64b94b54070a628920",
+  "merged/stardict/x.idx": "440c3fe6859d1dc7b50515fbea65e014",
+  "merged/stardict/x.ifo": "bdfdcd4bdf3d07382a738a24fa328c97",
+  "merged/stardict/x.syn": "70aa1708afb2efa175e7c6219e4acb5f",
+  "merged/dsl/x.dsl": "4c579e05300d8908d6cae55a18afa5ad",
+  "merged/dsl/x.dsl.files/apple.png": "ee76702403cd15dbc71587365494cbe5",
+  "merged/dsl/x.dsl.files/apple.wav": "c98210cabf6f4249f585cf1ce84b31a4",
+  "merged/tsv/x.tsv": "ae6192c37254709debbad333a3b49e25",
+  "merged/csv/x.csv": "4562c6ef50f161e6e8c9dfa95fff8364",
+  "merged/json/x.json": "4f28fa45971960ee7954072f26cfefc5",
+  "merged/html/apple.png": "ee76702403cd15dbc71587365494cbe5",
+  "merged/html/apple.wav": "c98210cabf6f4249f585cf1ce84b31a4",
+  "merged/html/x.html": "8cd77b3a643a34de9a3cd2d858822486",
+  "merged/txt/x.txt": "f8d2fefc56f14ce4cf353037dc773c56",
+  "kept/stardict/res/apple.png": "ee76702403cd15dbc71587365494cbe5",
+  "kept/stardict/res/apple.wav": "c98210cabf6f4249f585cf1ce84b31a4",
+  "kept/stardict/x.dict": "852fd84149a1ce3f13c77b757074e5f6",
+  "kept/stardict/x.idx": "e3e3c86a0a1d0bd4a2e39e6f91a0c79d",
+  "kept/stardict/x.ifo": "9032a2fcf58f94dda20e88384f3c683d",
+  "kept/dsl/x.dsl": "e8359c8a124d014a7920a41a64a85676",
+  "kept/dsl/x.dsl.files/apple.png": "ee76702403cd15dbc71587365494cbe5",
+  "kept/dsl/x.dsl.files/apple.wav": "c98210cabf6f4249f585cf1ce84b31a4",
+  "kept/tsv/x.tsv": "8876d0cdff9e59d52c0f9823a4e775c5",
+  "kept/csv/x.csv": "169fc5e677b345e8598ccd51320e01e6",
+  "kept/json/x.json": "d8f0b130b66e429c2e780d938154938e",
+  "kept/html/apple.png": "ee76702403cd15dbc71587365494cbe5",
+  "kept/html/apple.wav": "c98210cabf6f4249f585cf1ce84b31a4",
+  "kept/html/x.html": "ecc7480a69629dac8131fcdb2728861b",
+  "kept/txt/x.txt": "1dbc5221e2970984e184f6f3d2062bd1",
+  "reversed/stardict/x.dict": "25643c6b9741f60fc58d3f7a5342ac7d",
+  "reversed/stardict/x.idx": "c6700aa80fadeeae7eee6bc9348bcbf3",
+  "reversed/stardict/x.ifo": "ada65c6e0a6cd2fc3eab84689603ffc3",
+  "reversed/dsl/x.dsl": "1b8bc248b9c51bc9219fcd6f905e492e",
+  "reversed/tsv/x.tsv": "0b848d9ce76eab48b324931c689a91ca",
+  "reversed/csv/x.csv": "f6189f9883e2ee32a03de14bf3747d9b",
+  "reversed/json/x.json": "098f0d9c1e126431fc0739c73bcc560c",
+  "reversed/html/x.html": "7e765eec36c73ace5ae8469adf95b78f",
+  "reversed/txt/x.txt": "78dc0d21cf27864ccab2b457b9a4e398"
+ },
+ "search": {
+  "all|elma": [
+   [
+    "dictz parity sample",
+    "apple",
+    "\u0002elma\u0003 i. meyve, kırmızı yeşil kırmızı An apple a day. see pear and orange juice"
+   ],
+   [
+    "dictz parity sample",
+    "apples",
+    "\u0002elma\u0003 i. meyve, kırmızı yeşil kırmızı An apple a day. see pear and orange juice"
+   ],
+   [
+    "dictz parity BGL — Türkçe",
+    "apple",
+    "noun \u0002elma\u0003, meyve"
+   ],
+   [
+    "dictz parity BGL — Türkçe",
+    "apples",
+    "noun \u0002elma\u0003, meyve"
+   ]
+  ],
+  "all|ELM* -noun": [
+   [
+    "dictz parity sample",
+    "apple",
+    "\u0002elma\u0003 i. meyve, kırmızı yeşil kırmızı An apple a day. see pear and orange juice"
+   ],
+   [
+    "dictz parity sample",
+    "apples",
+    "\u0002elma\u0003 i. meyve, kırmızı yeşil kırmızı An apple a day. see pear and orange juice"
+   ]
+  ],
+  "any|armut gitmek": [
+   [
+    "dictz parity sample",
+    "pear",
+    "\u0002armut\u0003"
+   ],
+   [
+    "dictz parity sample",
+    "go  x",
+    "go to x \u0002gitmek\u0003 informal extra"
+   ],
+   [
+    "dictz parity sample",
+    "go to x",
+    "go to x \u0002gitmek\u0003 informal extra"
+   ],
+   [
+    "Synonym Test",
+    "go",
+    "\u0002gitmek\u0003"
+   ]
+  ],
+  "near|apple day": [
+   [
+    "dictz parity sample",
+    "apple",
+    "elma i. meyve, kırmızı yeşil kırmızı An \u0002apple\u0003 a \u0002day\u0003. see pear and orange juice"
+   ],
+   [
+    "dictz parity sample",
+    "apples",
+    "elma i. meyve, kırmızı yeşil kırmızı An \u0002apple\u0003 a \u0002day\u0003. see pear and orange juice"
+   ]
+  ],
+  "phrase|an apple": [
+   [
+    "dictz parity sample",
+    "apple",
+    "elma i. meyve, kırmızı yeşil kırmızı \u0002An apple\u0003 a day. see pear and orange juice"
+   ],
+   [
+    "dictz parity sample",
+    "apples",
+    "elma i. meyve, kırmızı yeşil kırmızı \u0002An apple\u0003 a day. see pear and orange juice"
+   ]
+  ],
+  "all|müzik turu": [
+   [
+    "dictz parity sample",
+    "rock & roll",
+    "\u0002müzik\u0003 \u0002türü\u0003 [not a tag] a b example.org site"
+   ]
+  ]
+ },
+ "phrases": {
+  "the apple, pear!": [
+   "apple",
+   "pear"
+  ],
+  "go to x apple": [
+   "go to x",
+   "apple"
+  ],
+  "apple": [],
+  "zz qq": []
+ },
+ "regex": {
+  "^A": [
+   "apple",
+   "apples",
+   "A & B"
+  ],
+  "o+": [
+   "go  x",
+   "go to x",
+   "H[sub]2[/sub]O",
+   "rock & roll",
+   "book"
+  ],
+  "(": [],
+  "e$": [
+   "apple",
+   "geese",
+   "gone",
+   "goose",
+   "Mice"
+  ]
+ },
+ "regex_of": {
+  "/a/": "a",
+  " /^x$/ ": "^x$",
+  "//": null,
+  "/a": null,
+  "a/b": null
+ },
+ "groups": "{\n \"version\": 1,\n \"active\": \"Tıp\",\n \"groups\": [\n  {\n   \"name\": \"Tıp\",\n   \"dictionaries\": [\n    \"ID0\",\n    \"ID1\"\n   ]\n  },\n  {\n   \"name\": \"B\",\n   \"dictionaries\": [\n    \"ID2\"\n   ]\n  }\n ]\n}\n",
+ "group_words": [
+  "go  x",
+  "go to x"
+ ],
+ "serve": {
+  "/api/lookup?q=pear": [
+   200,
+   "application/json; charset=utf-8",
+   {
+    "query": "pear",
+    "entries": [
+     {
+      "dictionary": "dictz parity sample",
+      "headword": "pear",
+      "html": "armut",
+      "text": "armut"
+     }
+    ],
+    "suggestions": []
+   }
+  ],
+  "/api/lookup?q=appel": [
+   200,
+   "application/json; charset=utf-8",
+   {
+    "query": "appel",
+    "entries": [],
+    "suggestions": [
+     "apple",
+     "apples"
+    ]
+   }
+  ],
+  "/api/lookup?q=apple+pear": [
+   200,
+   "application/json; charset=utf-8",
+   {
+    "query": "apple pear",
+    "entries": [],
+    "suggestions": [
+     "apple",
+     "pear"
+    ]
+   }
+  ],
+  "/api/suggest?q=ap&limit=1": [
+   200,
+   "application/json; charset=utf-8",
+   {
+    "query": "ap",
+    "words": [
+     "apple"
+    ]
+   }
+  ],
+  "/api/search?q=armut": [
+   200,
+   "application/json; charset=utf-8",
+   {
+    "query": "armut",
+    "hits": [
+     {
+      "dictionary": "dictz parity sample",
+      "headword": "pear",
+      "snippet": "\u0002armut\u0003"
+     }
+    ]
+   }
+  ],
+  "/api/dicts": [
+   200,
+   "application/json; charset=utf-8",
+   {
+    "dictionaries": [
+     {
+      "name": "dictz parity sample",
+      "from": "EN",
+      "to": "TR",
+      "words": 7
+     },
+     {
+      "name": "dictz parity BGL — Türkçe",
+      "from": "EN",
+      "to": "TR",
+      "words": 9
+     },
+     {
+      "name": "Synonym Test",
+      "from": "",
+      "to": "",
+      "words": 5
+     }
+    ]
+   }
+  ],
+  "/nothing": [
+   404,
+   "application/json; charset=utf-8",
+   {
+    "error": "not found"
+   }
+  ],
+  "/": [
+   200,
+   "text/html; charset=utf-8",
+   "c32cdfd7e3edd5bba2ee7cc03b2968f3"
+  ],
+  "/media/dictz%20parity%20sample/apple.png": [
+   200,
+   "image/png",
+   "ee76702403cd15dbc71587365494cbe5"
+  ],
+  "/media/dictz%20parity%20sample/none.png": [
+   404,
+   "application/json; charset=utf-8",
+   {
+    "error": "not found"
+   }
+  ],
+  "/media/dictz%20parity%20sample/notes.txt": [
+   404,
+   "application/json; charset=utf-8",
+   {
+    "error": "not found"
+   }
+  ]
+ },
+ "hosts": {
+  "127.0.0.1:8765|127.0.0.1": true,
+  "127.0.0.1:8765|0.0.0.0": true,
+  "localhost|127.0.0.1": true,
+  "localhost|0.0.0.0": true,
+  "[::1]:80|127.0.0.1": true,
+  "[::1]:80|0.0.0.0": true,
+  "evil.com|127.0.0.1": false,
+  "evil.com|0.0.0.0": false,
+  "192.168.1.5:80|127.0.0.1": false,
+  "192.168.1.5:80|0.0.0.0": true,
+  "|127.0.0.1": false,
+  "|0.0.0.0": false
+ }
+}

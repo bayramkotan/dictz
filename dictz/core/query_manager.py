@@ -171,6 +171,9 @@ class QueryManager:
         self.enabled_names: set[str] = set()
         # the From / To filter (0.3.3): (from, to, both directions); "" = any
         self.pair_filter: tuple[str, str, bool] = ("", "", False)
+        # the dictionary group (0.4.3): only these ids are searched; None = all
+        self.group_ids: set[str] | None = None
+        self._ids: dict[str, str] = {}
         self.index_store = index_store
         self._order: list[str] = []
         self._media: dict[str, MediaResolver] = {}
@@ -328,6 +331,7 @@ class QueryManager:
         if old is not None and old is not dictionary:
             old.close()
         self.dictionaries[name] = dictionary
+        self._ids.pop(name, None)
         if name not in self._order:
             self._order.append(name)
         self._media[name] = MediaResolver(path)
@@ -340,6 +344,7 @@ class QueryManager:
         if name in self.dictionaries:
             self.dictionaries[name].close()
             del self.dictionaries[name]
+        self._ids.pop(name, None)
         if name in self._order:
             self._order.remove(name)
         old_media = self._media.pop(name, None)
@@ -517,7 +522,24 @@ class QueryManager:
     def _active(self, name: str) -> bool:
         if name not in self.enabled_names:
             return False
+        if not self.in_group(name):
+            return False
         return self.pair_filter[:2] == ("", "") or self.passes_filter(name)
+
+    def dict_id(self, name: str) -> str:
+        """The dictionary's id in ``dictionaries.json`` (from its path)."""
+        from ..storage.registry import path_id
+
+        if name not in self._ids and name in self.dictionaries:
+            self._ids[name] = path_id(self.dictionaries[name].metadata.file_path)
+        return self._ids.get(name, "")
+
+    def in_group(self, name: str) -> bool:
+        return self.group_ids is None or self.dict_id(name) in self.group_ids
+
+    def set_group(self, ids: list[str] | None) -> None:
+        """Search only the dictionaries of a group (``None`` = every one)."""
+        self.group_ids = None if ids is None else set(ids)
 
     def pair_counts(self, enabled_only: bool = False) -> dict[tuple[str, str], int]:
         """How many dictionaries each pair has (``("?", "?")`` = unknown)."""
@@ -619,6 +641,39 @@ class QueryManager:
         got = self.candidates.get(self.enabled_snapshot())
         return matching.loose_matches(word, got[0], limit) if got else []
 
+    def regex_matches(self, pattern: str, limit: int = 100) -> list[str]:
+        """Headwords in which a regular expression is found (0.4.3)."""
+        from . import matching
+
+        got = self.candidates.get(self.enabled_snapshot())
+        return matching.regex_matches(pattern, got[0], limit) if got else []
+
+    def phrase_parts(self, text: str, forms=None) -> list[str]:
+        """The headwords a searched phrase is made of (0.4.3): from the left,
+        always the longest run of words (up to five) some dictionary has;
+        ``forms(word)`` gives a single word's base forms. A word nothing is
+        found for is left out."""
+        words = [w.strip(".,;:!?\"'()[]{}«»“”‘’…،؛؟。、") for w in text.split()]
+        words = [w for w in words if w]
+        if len(words) < 2:
+            return []
+        out: list[str] = []
+        i = 0
+        while i < len(words):
+            for n in range(min(5, len(words) - i), 0, -1):
+                part = " ".join(words[i:i + n])
+                hit = part if n < len(words) and self.found_in(part) else None
+                if hit is None and n == 1 and forms is not None:
+                    hit = next((f for f in forms(part) if self.found_in(f)), None)
+                if hit is not None:
+                    if hit not in out:
+                        out.append(hit)
+                    i += n
+                    break
+            else:
+                i += 1
+        return out
+
     def suggest(self, prefix: str, limit: int = 30, fuzzy_fill_below: int = FUZZY_FILL_BELOW,
                 fuzzy_limit: int = _fuzzy.DEFAULT_LIMIT,
                 fuzzy_cutoff: float = _fuzzy.DEFAULT_CUTOFF) -> list[Suggestion]:
@@ -629,9 +684,12 @@ class QueryManager:
             return []
         from . import matching
 
+        rx = matching.regex_of(prefix)
+        if rx is not None:
+            return [Suggestion(w) for w in self.regex_matches(rx, limit)]
         if matching.has_wildcard(prefix):
             return [Suggestion(w) for w in self.wildcard_matches(prefix, limit)]
-        enabled = [n for n in self._order if n in self.enabled_names]
+        enabled = [n for n in self._order if self._active(n)]
         words: list[str] = []
         if self.index_store is not None:
             words = [w for w, _ in self.index_store.search_headword(prefix, limit=limit, dictionaries=enabled)]

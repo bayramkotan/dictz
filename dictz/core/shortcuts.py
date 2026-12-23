@@ -25,6 +25,7 @@ ACTIONS: list[tuple[str, str, str]] = [
     ("save_article", "Ctrl+S", "Makaleyi HTML olarak kaydet"),
     ("print", "Ctrl+P", "Makaleyi yazdır"),
     ("find", "Ctrl+Shift+F", "Sayfada bul"),
+    ("search_articles", "Ctrl+Shift+S", "Makalelerin içinde ara…"),
     ("find_next", "F3", "Sonraki eşleşme"),
     ("find_prev", "Shift+F3", "Önceki eşleşme"),
     ("zoom_in", "Ctrl+=", "Büyüt"),

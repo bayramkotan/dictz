@@ -74,6 +74,9 @@ Both install two commands: **`dictz`** and its short name **`dct`**. They are th
 - **Fast:** SQLite FTS5 index with Unicode, diacritic-insensitive search and as-you-type suggestions.
 - **Searching like GoldenDict:** wildcards in the search box (`app*`, `c?t` — `*` any letters, `?` one letter) list every matching word; with no exact match, punctuation and spaces are ignored (`ice-cream` finds `ice cream` and `icecream`, setting `search.ignore_punctuation`).
 - **Fuzzy search:** "did you mean" suggestions when nothing matches, closest first. Suggestions are worked out on their own thread, so typing never freezes, even with dozens of dictionaries and millions of headwords.
+- **Search inside the articles:** Ctrl+Shift+S or `dct search` — every word, any word, an exact phrase or words close together, with the found words marked.
+- **Groups, conversion, your own dictionaries:** named sets of dictionaries with a chooser in the toolbar; convert, merge, filter or turn around dictionaries; make one from a table of words or a word list.
+- **Repairs itself:** *Yardım → Sorunları bul ve onar…* or `dct doctor --fix` finds moved files, damaged stores and missing parts and puts them right.
 - **Pictures and sounds:** DSL `[s]` media (sounds `.wav` — ADPCM too — `.mp3`, `.ogg`, `.spx`, `.opus`, `.flac`, `.m4a`, `.aac`, `.wma`; pictures `.png`, `.jpg`, `.gif`, `.bmp`, `.tif`, `.webp`; extensions in any letter case) and StarDict `res/`, found under every name GoldenDict uses — `X.dsl.dz.files.zip`, `X.dsl.files.zip`, `X.files.zip` or the same as folders, in any letter case. Sounds play to the very end (a short silence is added so the last syllable is never cut), at the speed you choose (0.5–1.5×), with the player you pick in **Tercihler → Ses**: built-in, mpv, FFplay, VLC, MPlayer, the system's, or a command of your own — as in GoldenDict, just typing a program (e.g. `mplayer`) into *Özel oynatıcı komutu* is enough. *Otomatik* picks the player that sounds best: mpv or FFplay when installed (on every system), on Linux then VLC / MPlayer, then the built-in player, which resamples with a high-quality filter and slows down without lowering the pitch. A player that is not installed can be installed from **Tercihler → Ses** with one button (pacman / apt / dnf / zypper, winget, Homebrew). Volume goes up to 200 % for quiet sound packs; replay / stop and a volume slider sit in the status bar.
 - **Read aloud with an AI voice (0.3.8):** a 🔊 beside every headword reads the word in the dictionary's own language — English words with an English voice, Turkish words with a Turkish voice — even when the dictionary has no sound files; “Sesi çal” (Alt+S) and the scan popup use it when a page has no sound. The voices are Piper's (the same as isnady's), run on your computer by sherpa-onnx: 38 languages, 77 voices, each language's voice (70–130 MB) downloaded once and then offline. Choose, download, remove and try them in **Tercihler → Sesli okuma**, or `dct voice list | download | set | say`.
 - **Compact, GoldenDict-like window:** a sound button next to back / forward plays the first sound of the articles shown (Alt+S); any dictionary can be renamed (right click → Yeniden adlandır…, only the name shown changes); File → Makaleyi yazdır… (Ctrl+P) prints the article; search box (always on top of the left pane, with an Enter button ⏎) and word list in the left pane (with Dictionaries, Favourites and History as icon tabs), one toolbar row with the dictionary bar as small toggles, thin article headers, no tab row while there is one tab, dictz's own line icons, and an **interface scale** setting (50–250 %) for high-resolution screens.
@@ -250,10 +253,14 @@ Both editions have the same commands, options and output. Without a command the 
 
 ```bash
 # look up
-dct lookup apple              # alias: l
+dct apple                     # any word that is no command is looked up
+dct lookup apple              # alias: l   (-g GROUP: only that group's dictionaries)
 dct suggest app               # headwords starting with "app" (+ ≈ fuzzy fill)   alias: s
 dct fuzzy aple                # "did you mean" candidates with scores           alias: f
 dct random                    # a random article
+dct search "an apple" -m phrase        # inside the articles (all / any / phrase / near; wor*, -word)
+dct words '^un.*ly$' -r       # headwords by regular expression, wildcard or part (--count, --json)
+dct serve --open              # a search page and JSON API on this computer (--port, --host, -g)
 dct shell                     # interactive prompt (:fuzzy, :suggest, :dicts, :random, :q)
 
 # dictionaries
@@ -266,6 +273,13 @@ dct reindex [NAME…]           # rebuild the search index (-j N: several at onc
 dct scan FOLDER --add         # find dictionary files, add the new ones
 dct dump NAME -F txt -o out.txt        # tsv / json / txt
 dct dicts --export list.csv   # the list with licences (csv / json / txt)
+
+# groups, conversion, your own dictionaries
+dct groups                    # list; set NAME DICT… · add · drop · show · rename · delete · use [NAME]
+dct convert NAME|FILE… -o new.ifo      # .ifo .dsl .tsv .csv .json .html .txt; several sources = merged
+dct convert words.tsv -o mine.ifo --name "My words" --add   # a dictionary from a word list
+dct convert NAME -o small.dsl --match '^a' --words keep.txt --without drop.txt
+dct convert NAME -o back.ifo --reverse                      # meanings become the headwords
 
 # Dictionary Center: servers, catalog, downloads
 dct sources                   # the servers / sources: on/off, type, entries, state (--json)
@@ -293,7 +307,8 @@ dct config get | reset | path | export FILE | import FILE
 
 # install
 dct paths                     # data folder, settings, databases
-dct doctor                    # check the installation
+dct doctor                    # check the installation and the dictionaries
+dct doctor --fix              # repair them (--dry-run only says what it would do, --json)
 dct selftest                  # headless self-test (exit 0 = OK)
 dct update [--check] [--yes]  # alias: upgrade
 dct shortcut [--remove]
@@ -470,6 +485,9 @@ To use another folder, pass `--data-dir DIR` or set `DICTZ_DATA_DIR`. **Portable
 |---|---|
 | `dictionaries.json` | your dictionary list: order, on/off, names and the names you gave (a dictionary is known by its file path; a second one with the same name is shown as `Name (2)`); `dictionaries.json.bak` is the previous copy |
 | `articles/<id>.db` | each dictionary's articles, saved once when it is added, so dictz starts at once (rebuilt by itself when the file changes) |
+| `fulltext/<id>.db` | the search index of a dictionary's articles, made the first time you search inside them |
+| `groups.json` | dictionary groups and the active one |
+| `my-dictionaries/` | the dictionaries you made (`.tsv` to go on editing, `.ifo` for dictz) |
 | `scan_cache.json` | what the dictionary folders held at the last scan (unchanged folders are not listed again) |
 | `icons/` | dictionary icons, looked for once |
 | `settings.json` | the 94 settings |
@@ -511,6 +529,7 @@ These are the same in both editions (Yardım → Kısayollar, F1):
 | Ctrl+Shift+A | Makaleyi metin olarak kopyala |
 | Ctrl+S | Makaleyi HTML olarak kaydet |
 | Ctrl+P | Makaleyi yazdır |
+| Ctrl+Shift+S | Makalelerin içinde ara |
 | Ctrl+Shift+F | Sayfada bul |
 | F3 / Shift+F3 | Sonraki / önceki eşleşme |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Büyüt / küçült / sıfırla |

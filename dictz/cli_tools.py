@@ -1,0 +1,397 @@
+"""Command line of the 0.4.3 tools (same commands and output as the Rust
+edition's ``dictz-rs/src/cli_tools.rs``):
+
+    dct search WORDS…             words inside the articles
+    dct words [PATTERN]           headwords by wildcard or regular expression
+    dct convert SOURCE… -o FILE   convert, merge, filter, turn around, make a dictionary
+    dct groups [ACTION] …         named sets of dictionaries
+    dct serve                     the dictionaries as a local web service
+    dct doctor --fix              put right what is broken
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+TOOL_COMMANDS = [
+    ("search", "find words inside the articles (full text)"),
+    ("words", "list headwords by wildcard or regular expression"),
+    ("convert", "convert, merge, filter or turn around dictionaries; make one from a word list"),
+    ("groups", "named sets of dictionaries: list, show, set, add, drop, rename, delete, use"),
+    ("serve", "the dictionaries as a local web page and JSON service"),
+]
+GROUP_ACTIONS = ("list", "show", "set", "add", "drop", "rename", "delete", "use")
+
+
+def _print_json(obj) -> None:
+    print(json.dumps(obj, ensure_ascii=False, indent=2))
+
+
+def _group(n: int) -> str:
+    return f"{n:,}"
+
+
+def add_parsers(add) -> None:
+    from .core import convert
+    from .storage import fulltext
+
+    se = add("search")
+    se.add_argument("text", nargs="*", help="words; \"a phrase\", wor* (beginning), -word (without)")
+    se.add_argument("-m", "--mode", choices=fulltext.MODES, default="all",
+                    help="every word (all), one of them (any), as typed (phrase), close together (near)")
+    se.add_argument("-d", "--dict", action="append", metavar="NAME", help="only this dictionary (repeatable)")
+    se.add_argument("-g", "--group", metavar="GROUP", help="only the dictionaries of this group")
+    se.add_argument("-n", "--limit", type=int, default=20, metavar="N", help="articles per dictionary")
+    se.add_argument("--build", action="store_true", help="only build the missing search indexes")
+    se.add_argument("--json", action="store_true")
+    se.add_argument("--no-color", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+
+    wo = add("words")
+    wo.add_argument("pattern", nargs="?", default="", help="text found in the word; * and ? are wildcards")
+    wo.add_argument("-r", "--regex", action="store_true", help="PATTERN is a regular expression")
+    wo.add_argument("-d", "--dict", action="append", metavar="NAME", help="only this dictionary (repeatable)")
+    wo.add_argument("-g", "--group", metavar="GROUP", help="only the dictionaries of this group")
+    wo.add_argument("-n", "--limit", type=int, default=0, metavar="N", help="at most N words")
+    wo.add_argument("--count", action="store_true", help="only how many")
+    wo.add_argument("--json", action="store_true")
+
+    co = add("convert")
+    co.add_argument("source", nargs="+", help="dictionary names or files; .tsv .csv .json .txt word lists too")
+    co.add_argument("-o", "--output", metavar="FILE", required=True,
+                    help="the new file: .ifo (StarDict), .dsl, .tsv, .csv, .json, .html, .txt")
+    co.add_argument("-t", "--to", choices=convert.FORMATS, help="format, when the file name does not say")
+    co.add_argument("--name", metavar="NAME", default="", help="name of the new dictionary")
+    co.add_argument("--match", metavar="REGEX", default="", help="keep only headwords that match")
+    co.add_argument("--words", metavar="FILE", help="keep only the headwords listed in FILE (one per line)")
+    co.add_argument("--without", metavar="FILE", help="leave out the headwords listed in FILE")
+    co.add_argument("--reverse", action="store_true", help="meanings become the headwords")
+    co.add_argument("--no-media", action="store_true", help="do not copy pictures and sounds")
+    co.add_argument("--add", action="store_true", help="add the new dictionary to dictz")
+
+    gr = add("groups")
+    gr.add_argument("action", nargs="?", default="list", choices=GROUP_ACTIONS)
+    gr.add_argument("args", nargs="*", metavar="GROUP / DICTIONARY")
+    gr.add_argument("--json", action="store_true")
+
+    sv = add("serve")
+    sv.add_argument("-p", "--port", type=int, default=8765, metavar="N")
+    sv.add_argument("--host", default="127.0.0.1", metavar="ADDRESS",
+                    help="0.0.0.0 opens it to your network (anyone there can read the dictionaries)")
+    sv.add_argument("-g", "--group", metavar="GROUP", help="only the dictionaries of this group")
+    sv.add_argument("--open", action="store_true", help="open the page in the browser")
+
+
+def group_names(ctx, group: str) -> list[str]:
+    """The dictionaries of a group, in list order."""
+    from .core.groups import Groups
+
+    g = Groups(ctx.data_dir)
+    name = g.find(group)
+    if name is None:
+        raise SystemExit(f"error: no group named {group!r} (see `dictz groups`)")
+    ids = set(g.ids(name))
+    return [r["name"] for r in ctx.rows() if r["id"] in ids and r["enabled"]]
+
+
+def _chosen(ctx, args) -> list[str] | None:
+    names = ctx.resolve_names(args.dict) if getattr(args, "dict", None) else None
+    if args.group:
+        inside = group_names(ctx, args.group)
+        names = inside if names is None else [n for n in names if n in inside]
+    return names
+
+
+# ------------------------------------------------------------------ search
+
+def _progress(name: str, done: int, total: int) -> None:
+    if sys.stderr.isatty():
+        end = "\n" if done >= total else ""
+        print(f"\rindexing {name}: {done * 100 // max(1, total)}%", end=end, file=sys.stderr, flush=True)
+
+
+def cmd_search(ctx, args) -> int:
+    from .cli import Out, _use_color
+    from .storage import fulltext
+
+    qm = ctx.qm(_chosen(ctx, args))
+    rows = [(qm.dict_id(n), n) for n in qm.loaded_names()]
+    if args.build:
+        n = 0
+        for i, name in rows:
+            if not fulltext.is_ready(ctx.data_dir, i):
+                n += fulltext.build(ctx.data_dir, i, lambda d, t, nm=name: _progress(nm, d, t))
+        print(f"{_group(n)} articles indexed")
+        return 0
+    text = " ".join(args.text)
+    if not text.strip():
+        print("error: search needs WORDS", file=sys.stderr)
+        return 2
+    hits = fulltext.search(ctx.data_dir, rows, text, args.mode, max(1, args.limit), _progress)
+    if args.json:
+        _print_json([{"dictionary": h.dictionary, "headword": h.headword,
+                      "snippet": h.snippet.replace(fulltext.OPEN, "").replace(fulltext.CLOSE, "")} for h in hits])
+        return 0 if hits else 1
+    out = Out(_use_color(args))
+    if not hits:
+        print(out.err(f"Nothing found for '{text}'."), file=sys.stderr)
+        return 1
+    last = None
+    for h in hits:
+        if h.dictionary != last:
+            last = h.dictionary
+            print(out.head(f"== {last} =="))
+        a, b = ("\x1b[1;33m", "\x1b[0m") if out.color else ("", "")
+        print(f"{out.bold(h.headword)}: " + h.snippet.replace(fulltext.OPEN, a).replace(fulltext.CLOSE, b))
+    return 0
+
+
+def cmd_words(ctx, args) -> int:
+    from .core import matching
+
+    qm = ctx.qm(_chosen(ctx, args))
+    words = qm.all_headwords()
+    pat = args.pattern.strip()
+    if args.regex and pat:
+        try:
+            re.compile(pat, re.IGNORECASE)
+        except re.error:
+            print(f"error: not a valid regular expression: {pat}", file=sys.stderr)
+            return 2
+        words = matching.regex_matches(pat, words, len(words))
+    elif matching.has_wildcard(pat):
+        low = pat.lower()
+        words = [w for w in words if matching.wildcard_match(low, w.lower())]
+    elif pat:
+        low = pat.lower()
+        words = [w for w in words if low in w.lower()]
+    if args.limit > 0:
+        words = words[:args.limit]
+    if args.count:
+        print(len(words))
+    elif args.json:
+        _print_json(words)
+    else:
+        for w in words:
+            print(w)
+    return 0 if words else 1
+
+
+# ------------------------------------------------------------------ convert
+
+def _book(ctx, source: str):
+    """A file, a word list or a dictionary of the list."""
+    from .cli import _open_known
+    from .core import convert
+    from .core.media import MediaResolver
+
+    path = Path(source).expanduser()
+    if path.is_file():
+        if convert.is_word_list(path):
+            text = path.read_bytes().decode("utf-8", "replace")
+            return convert.read_list(text, path.suffix[1:].lower(), path.stem)
+        path = path.absolute()
+    elif not convert.is_word_list(path):
+        (name,) = ctx.resolve_names([source])
+        path = Path(ctx.index.get_dictionary(name)["path"])
+    else:
+        raise SystemExit(f"error: no such file: {source}")
+    d = _open_known(ctx, path, ctx.index.registry.by_path(path))
+    return convert.from_dictionary(d, MediaResolver(path).read)
+
+
+def _word_set(file: str | None) -> set[str] | None:
+    if not file:
+        return None
+    try:
+        text = Path(file).expanduser().read_bytes().decode("utf-8", "replace")
+    except OSError as e:
+        raise SystemExit(f"error: {file}: {e.strerror}") from None
+    return {ln.strip().lower() for ln in text.lstrip("\ufeff").splitlines() if ln.strip()}
+
+
+def cmd_convert(ctx, args) -> int:
+    from .core import convert
+
+    fmt = args.to or convert.format_for(args.output)
+    if fmt is None:
+        print("error: which format? End the file name in .ifo .dsl .tsv .csv .json .html .txt or use --to",
+              file=sys.stderr)
+        return 2
+    try:
+        books = [_book(ctx, s) for s in args.source]
+        book = convert.merge(books, args.name)
+        if args.match or args.words or args.without:
+            book = convert.keep(book, args.match, _word_set(args.words), _word_set(args.without))
+        if args.reverse:
+            book = convert.reverse(book, args.name)
+        if not book.entries:
+            print("error: nothing to write: no entries", file=sys.stderr)
+            return 1
+        path, media = convert.write(book, Path(args.output).expanduser(), fmt, not args.no_media)
+    except re.error:
+        print(f"error: not a valid regular expression: {args.match}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    extra = f", {_group(len(book.synonyms))} synonyms" if book.synonyms else ""
+    extra += f", {_group(media)} media files" if media else ""
+    print(f"wrote {path}: {_group(len(book.entries))} entries{extra}")
+    if args.add:
+        if fmt not in ("stardict", "dsl"):
+            print("error: --add needs a .ifo or .dsl file", file=sys.stderr)
+            return 2
+        print(f"added: {convert.add_to(ctx.qm([]), book, path)}")
+    return 0
+
+
+# ------------------------------------------------------------------ groups
+
+def cmd_groups(ctx, args) -> int:
+    from .core.groups import Groups
+
+    g = Groups(ctx.data_dir)
+    names = {r["id"]: r["name"] for r in ctx.rows()}
+
+    def inside(name: str) -> list[str]:
+        ids = set(g.ids(name))
+        return [n for i, n in names.items() if i in ids]
+
+    if args.action == "list":
+        if args.json:
+            _print_json([{"name": n, "active": n == g.active, "dictionaries": inside(n)} for n in g.names()])
+        elif not g.items:
+            print("No groups. Make one: dictz groups set NAME DICTIONARY…")
+        else:
+            for n in g.names():
+                print(f"{'*' if n == g.active else ' '} {n}  ({len(inside(n))})")
+        return 0
+    if args.action == "use" and not args.args:
+        g.set_active("")
+        print("searching every dictionary")
+        return 0
+    if not args.args:
+        print(f"error: groups {args.action} needs a GROUP", file=sys.stderr)
+        return 2
+    wanted, rest = args.args[0], args.args[1:]
+    name = g.find(wanted)
+    if name is None and args.action not in ("set", "add"):
+        print(f"error: no group named {wanted!r} (see `dictz groups`)", file=sys.stderr)
+        return 1
+    name = name or wanted.strip()
+    if args.action == "show":
+        if args.json:
+            _print_json(inside(name))
+        else:
+            for n in inside(name):
+                print(n)
+        return 0
+    if args.action == "use":
+        g.set_active(name)
+        print(f"active group: {name}")
+        return 0
+    if args.action == "delete":
+        g.delete(name)
+        print(f"deleted: {name}")
+        return 0
+    if args.action == "rename":
+        if len(rest) != 1 or not g.rename(name, rest[0]):
+            print("error: groups rename needs GROUP NEW-NAME (a name not in use)", file=sys.stderr)
+            return 2
+        print(f"renamed: {name} -> {rest[0].strip()}")
+        return 0
+    by_name = {n: i for i, n in names.items()}
+    ids = [by_name[n] for n in ctx.resolve_names(rest)]
+    if not ids:
+        print(f"error: groups {args.action} needs GROUP DICTIONARY…", file=sys.stderr)
+        return 2
+    getattr(g, args.action)(name, ids)
+    print(f"{name}: {len(inside(name))} dictionaries")
+    return 0
+
+
+# ------------------------------------------------------------------ serve
+
+def cmd_serve(ctx, args) -> int:
+    from .cli import _forms
+    from .core import serve
+
+    qm = ctx.qm(group_names(ctx, args.group) if args.group else None)
+    p = ctx.prefs
+    service = serve.Service(qm, ctx.data_dir, float(p["search.fuzzy_cutoff"]), lambda w: _forms(p, w))
+    try:
+        srv = serve.make_server(service, args.host, args.port)
+    except OSError as e:
+        print(f"error: cannot listen on {args.host}:{args.port}: {e.strerror}", file=sys.stderr)
+        return 1
+    shown = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+    url = f"http://{shown}:{srv.server_address[1]}/"
+    print(f"dictz: {len(qm.loaded_names())} dictionaries at {url}  (Ctrl+C stops it)", flush=True)
+    if args.open:
+        import webbrowser
+
+        webbrowser.open(url)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print()
+    finally:
+        srv.server_close()
+    return 0
+
+
+# ------------------------------------------------------------------ doctor
+
+def doctor_problems(ctx) -> list:
+    from .core import repair
+
+    out = [repair.Problem("part", p.package.split(">")[0], p.use, "install it", p.module)
+           for p in repair.missing_parts()]
+    folders = [f for f in ctx.prefs["dictionaries.folders"] if str(f).strip()]
+    return out + repair.check_data(ctx.data_dir, ctx.rows(), folders)
+
+
+def fix_problems(ctx, problems: list, out) -> int:
+    """Fix what can be; returns how many are left."""
+    from .core import repair
+
+    left = 0
+    parts = [p for p in repair.PARTS if any(x.kind == "part" and x.target == p.module for x in problems)]
+    if parts:
+        cmd = repair.install_command(parts)
+        if cmd is None:
+            print("  this copy cannot install parts by itself: download the newest one (dictz update)")
+            left += len(parts)
+        else:
+            print("  " + " ".join(cmd))
+            ok = repair.install_parts(parts, lambda ln: print(f"    {ln}"))
+            left += 0 if ok else len(parts)
+
+    def reopen(name: str) -> None:
+        qm = ctx.qm([])
+        row = ctx.index.get_dictionary(name)
+        d, _built = qm.open_cached(row["path"], ctx.data_dir)
+        d.metadata.name = name
+        ctx.index.register_dictionary(d)
+        ctx.index.index_dictionary(d)
+        d.close()
+
+    for p in problems:
+        if p.kind == "part":
+            continue
+        try:
+            ok = bool(p.fix) and repair.fix_data(p, ctx.index, reopen)
+        except Exception as e:  # noqa: BLE001 — one that cannot be fixed must not stop the rest
+            print(out.err(f"  {p.name}: {e}"))
+            ok = False
+        left += 0 if ok else 1
+        if ok:
+            print(f"  fixed: {p.kind} {p.name}")
+    return left
+
+
+HANDLERS = {"search": cmd_search, "words": cmd_words, "convert": cmd_convert, "groups": cmd_groups,
+            "serve": cmd_serve}

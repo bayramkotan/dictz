@@ -565,6 +565,24 @@ impl Registry {
         })
     }
 
+    /// The dictionary's file moved to `path` (0.4.3): same name, place, title
+    /// and languages; its article store is built again from there.
+    pub fn relocate(&mut self, name: &str, path: &Path) {
+        let (p, id) = (norm_path(path), path_id(path));
+        self.edit(name, |e| {
+            e.path = p;
+            e.id = id;
+            e.stamp = String::new();
+            e.icon = String::new();
+            e.indexed = false;
+        });
+    }
+
+    /// Forget the stamp: the article store is checked again at the next start.
+    pub fn forget_stamp(&mut self, name: &str) {
+        self.edit(name, |e| e.stamp = String::new());
+    }
+
     /// Remember the cached icon (`"-"` = none).
     pub fn set_icon(&mut self, name: &str, icon: &str) {
         self.edit(name, |e| e.icon = icon.to_string());

@@ -365,6 +365,16 @@ impl Thread {
         if prefix.is_empty() {
             return Vec::new();
         }
+        if let Some(rx) = crate::matching::regex_of(&prefix) {
+            let c = self.candidates(dicts);
+            return crate::matching::regex_matches(rx, &c.words, p.limit)
+                .into_iter()
+                .map(|w| Suggestion {
+                    word: w,
+                    fuzzy: false,
+                })
+                .collect();
+        }
         if crate::matching::has_wildcard(&prefix) {
             let c = self.candidates(dicts);
             return crate::matching::wildcard_matches(&prefix, &c.words, c.lowered(), p.limit)

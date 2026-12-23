@@ -47,7 +47,7 @@ impl DictzApp {
         }
     }
 
-    fn alt_forms(&self, word: &str) -> Vec<String> {
+    pub(super) fn alt_forms(&self, word: &str) -> Vec<String> {
         let mut out = crate::translit::alternatives(word, &self.translit);
         if let Some(m) = &self.morph {
             out.extend(m.forms(word));
@@ -256,6 +256,7 @@ impl DictzApp {
                 "save_article" => Action::SaveArticle,
                 "print" => Action::PrintArticle,
                 "find" => Action::OpenFind,
+                "search_articles" => Action::Tool(super::tools::Tool::Articles(String::new())),
                 "find_next" => Action::FindStep(1),
                 "find_prev" => Action::FindStep(-1),
                 "zoom_in" => Action::Zoom(0.1),

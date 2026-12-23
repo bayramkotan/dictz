@@ -74,6 +74,7 @@ from .preferences_dialog import PreferencesDialog
 from .scan_popup import ScanPopup
 from .scanner import ClipboardScanner
 from .sidebar import Sidebar
+from .tools_windows import GroupButton, RepairStrip, ToolsMixin
 
 
 class DictionaryLoader(QThread):
@@ -158,7 +159,7 @@ class UpdateChecker(QThread):
             self.result.emit("", str(exc))
 
 
-class MainWindow(ExtrasMixin, QMainWindow):
+class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
     hotkey_pressed = Signal(str)
     remote_request = Signal(dict)
     _suggest_result = Signal(str, str, object)  # kind, query, result (from the suggestion thread)
@@ -243,9 +244,10 @@ class MainWindow(ExtrasMixin, QMainWindow):
             self.history.purge(int(self.prefs["history.max_entries"]))
         if self.prefs["general.check_updates_on_start"]:
             QTimer.singleShot(3000, lambda: self._check_updates(silent=True))
-        if webengine_note():  # pip install without PySide6-WebEngine: say how to add it
-            self.statusBar().showMessage(
-                t("Web görünümü yok, sade görünüm kullanılıyor:") + f" {t('Yardım')} → {t('Hakkında')}", 20000)
+        if webengine_note():  # pip install without PySide6-WebEngine: offer to add it (0.4.3)
+            self.repair_strip = RepairStrip("PySide6-WebEngine", self)
+            self.repair_strip.fix_requested.connect(self._repair_dialog)
+            self.centralWidget().layout().insertWidget(0, self.repair_strip)
 
     # ================================================================ build
     def _build_center(self) -> None:
@@ -329,6 +331,12 @@ class MainWindow(ExtrasMixin, QMainWindow):
         self.pair_button = PairButton(self.query_manager, self)
         self.pair_button.changed.connect(self._set_pair_filter)
         tb.addWidget(self.pair_button)
+        self._init_groups()  # 0.4.3
+        self.group_button = GroupButton(self.groups, self)
+        self.group_button.changed.connect(self._set_group)
+        self.group_button.edit_requested.connect(self._edit_groups)
+        self.group_button.action = tb.addWidget(self.group_button)
+        self.group_button.refresh()
         # the dictionary bar: one icon per dictionary (click = go to its
         # article, Ctrl+click = on / off, right click = menu, drag = order)
         self.dict_strip = DictionaryStrip()
@@ -405,8 +413,10 @@ class MainWindow(ExtrasMixin, QMainWindow):
 
     def _refresh_dictionary_bar(self) -> None:
         qm = self.query_manager
-        self.dict_strip.set_dictionaries([(n, qm.is_enabled(n)) for n in qm.loaded_names() if qm.passes_filter(n)],
+        self.dict_strip.set_dictionaries([(n, qm.is_enabled(n)) for n in qm.loaded_names()
+                                          if qm.passes_filter(n) and qm.in_group(n)],
                                          t("Bu dil çiftinde sözlük yok") if any(qm.pair_filter[:2])
+                                         else t("Bu grupta sözlük yok") if qm.group_ids is not None
                                          else t("Sözlük yok — Ctrl+O ile ekleyin"))
         if getattr(self, "pair_button", None) is not None:
             self.pair_button.refresh()
@@ -511,6 +521,7 @@ class MainWindow(ExtrasMixin, QMainWindow):
         e.addAction(self._act(t("Anki'ye kart olarak gönder"), lambda: self._send_to_anki(), "Ctrl+Shift+N"))
         e.addSeparator()
         e.addAction(self._act(t("Arama kutusuna odaklan"), self._focus_search, "Ctrl+F"))
+        e.addAction(self._act(t("Makalelerin içinde ara…"), lambda: self._article_search(), "Ctrl+Shift+S", "search"))
         e.addAction(self._act(t("Sayfada bul…"), self._open_find, "Ctrl+Shift+F"))
         e.addAction(self._act(t("Sonraki eşleşme"), lambda: self._find(False), "F3"))
         e.addAction(self._act(t("Önceki eşleşme"), lambda: self._find(True), "Shift+F3"))
@@ -578,6 +589,10 @@ class MainWindow(ExtrasMixin, QMainWindow):
         d.addAction(self._act(t("Kaynaklar (sunucular)…"), lambda: self.open_center(TAB_SOURCES), None, "server"))
         d.addAction(self._act(t("Kurulumu dışa / içe aktar…"), lambda: self.open_center(TAB_TRANSFER), None, "upload"))
         d.addSeparator()
+        d.addAction(self._act(t("Grupları düzenle…"), self._edit_groups))
+        d.addAction(self._act(t("Kendi sözlüğünü yap…"), self._own_dictionary, None, "new"))
+        d.addAction(self._act(t("Dönüştür veya birleştir…"), lambda: self._convert_dialog()))
+        d.addSeparator()
         d.addAction(self._act(t("Tümünü etkinleştir"), lambda: self._enable_all(True)))
         d.addAction(self._act(t("Tümünü devre dışı bırak"), lambda: self._enable_all(False)))
         d.addSeparator()
@@ -586,6 +601,7 @@ class MainWindow(ExtrasMixin, QMainWindow):
         h = mb.addMenu(t("&Yardım"))
         h.addAction(self._act(t("Kısayollar"), self._show_shortcuts, "F1", "help"))
         h.addAction(self._act(t("Komut satırı (CLI)"), self._show_cli_help))
+        h.addAction(self._act(t("Sorunları bul ve onar…"), self._repair_dialog))
         h.addAction(self._act(t("Güncellemeleri denetle…"), lambda: self._check_updates(silent=False)))
         h.addAction(self._act(t("Veri klasörünü aç"), self._open_data_dir, None, "folder"))
         h.addSeparator()
@@ -868,10 +884,11 @@ class MainWindow(ExtrasMixin, QMainWindow):
         p = self.prefs
         limit = int(p["search.max_articles"])
         qm = self.query_manager
-        if matching.has_wildcard(query):
-            # "app*", "c?t": the articles of every matching headword (the word list shows them too)
+        rx = matching.regex_of(query)
+        if rx is not None or matching.has_wildcard(query):
+            # "/^un.*ly$/" (0.4.3), "app*", "c?t": the articles of every matching headword (the word list shows them too)
             entries = []
-            for w in qm.wildcard_matches(query, limit):
+            for w in qm.regex_matches(rx, limit) if rx is not None else qm.wildcard_matches(query, limit):
                 entries += qm.search(w, exact=True, dictionaries=dictionaries, max_articles=limit - len(entries))
                 if len(entries) >= limit:
                     break
@@ -902,6 +919,9 @@ class MainWindow(ExtrasMixin, QMainWindow):
                 if near and _fz.prefer_suggestion(query, [e.headword for e in entries], near[0][0]):
                     entries = []
         fuzzy = self._fuzzy(query) if not entries else []
+        if not entries and " " in query:  # a phrase: its words, each a link (0.4.3)
+            parts = qm.phrase_parts(query, self._alt_forms)
+            fuzzy = [(w, 0.0) for w in parts] or fuzzy
         return entries, fuzzy
 
     def _case_filter(self, query: str, entries: list[DictionaryEntry]) -> list[DictionaryEntry]:
@@ -948,7 +968,7 @@ class MainWindow(ExtrasMixin, QMainWindow):
             "suggest", query, self.query_manager.enabled_snapshot(), limit=int(p["search.suggestion_limit"]),
             fuzzy_fill_below=fill, fuzzy_limit=int(p["search.fuzzy_limit"]),
             fuzzy_cutoff=float(p["search.fuzzy_cutoff"]), ignore_punctuation=bool(p["search.ignore_punctuation"]))
-        if not p["search.live"] or "*" in query or "?" in query:
+        if not p["search.live"] or "*" in query or "?" in query or query.startswith("/"):
             return
         started = time.perf_counter()
         limit = int(p["search.max_articles"])
@@ -1763,6 +1783,9 @@ class MainWindow(ExtrasMixin, QMainWindow):
                 return
             groups = group_by_dictionary(v.entries)
             i = int(idx)
+            if action == "articles":
+                self._article_search(v.word)
+                return
             if action == "copy":
                 self._copy_article(i)
             elif action == "only" and i < len(groups):

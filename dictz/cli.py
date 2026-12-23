@@ -22,6 +22,9 @@ from . import __version__
 from .cli_center import CENTER_COMMANDS
 from .cli_center import HANDLERS as CENTER_HANDLERS
 from .cli_center import add_parsers as add_center_parsers
+from .cli_tools import HANDLERS as TOOL_HANDLERS
+from .cli_tools import TOOL_COMMANDS
+from .cli_tools import add_parsers as add_tool_parsers
 
 COMMANDS = [
     ("gui", "open the window (default)"),
@@ -47,7 +50,7 @@ COMMANDS = [
     ("favorites", "favorite words (export / import FILE)"),
     ("config", "show and change settings"),
     ("paths", "where dictz keeps its files"),
-    ("doctor", "check the installation"),
+    ("doctor", "check the installation and the dictionaries, repair them (--fix)"),
     ("selftest", "headless self-test (exit 0 = OK)"),
     ("update", "update this copy of dictz"),
     ("version", "print the version"),
@@ -58,6 +61,7 @@ COMMANDS = [
     ("watch", "turn clipboard / selection scanning on or off"),
     ("shortcut", "create desktop and menu shortcuts (--remove deletes them)"),
     *CENTER_COMMANDS,
+    *TOOL_COMMANDS,
     ("help", "show help"),
 ]
 ALIASES = {"l": "lookup", "s": "suggest", "ls": "dicts", "rm": "remove", "fav": "favorites",
@@ -233,6 +237,11 @@ def print_articles(entries, out: Out) -> None:
 def cmd_lookup(ctx: Ctx, args) -> int:
     word = " ".join(args.word).strip()
     names = ctx.resolve_names(args.dict) if args.dict else None
+    if args.group:
+        from .cli_tools import group_names
+
+        inside = group_names(ctx, args.group)
+        names = inside if names is None else [n for n in names if n in inside]
     qm = ctx.qm(names)
     p = ctx.prefs
     limit = args.limit or int(p["search.max_articles"])
@@ -270,7 +279,10 @@ def cmd_lookup(ctx: Ctx, args) -> int:
         return 0 if entries else 1
     if not entries:
         print(out.err(f"No results for '{word}'."), file=sys.stderr)
-        if cands:
+        parts = qm.phrase_parts(word, lambda w: _forms(p, w))  # a phrase: its words (0.4.3)
+        if parts:
+            print("Words in it: " + ", ".join(parts), file=sys.stderr)
+        elif cands:
             print("Did you mean: " + ", ".join(f"{w} ({s:.0f}%)" for w, s in cands), file=sys.stderr)
         return 1
     if args.html:
@@ -519,9 +531,12 @@ def _open_known(ctx: Ctx, path: Path, row):
     """A dictionary in the list opens from its article store; any other file is parsed."""
     from .core.query_manager import QueryManager
 
-    if row is None:
-        return QueryManager.open_file(path)
-    d, _built = QueryManager.open_cached(path, ctx.index.db_path.parent)
+    try:
+        if row is None:
+            return QueryManager.open_file(path)
+        d, _built = QueryManager.open_cached(path, ctx.index.db_path.parent)
+    except Exception as e:  # noqa: BLE001 — a missing or broken file: one line, no traceback
+        raise SystemExit(f"error: {e}") from None
     d.metadata.name = row["name"]
     return d
 
@@ -1026,6 +1041,24 @@ def cmd_paths(ctx: Ctx, args) -> int:
 
 
 def cmd_doctor(ctx: Ctx, args) -> int:
+    from .cli_tools import doctor_problems, fix_problems
+
+    if args.json or args.fix or args.dry_run:
+        out = Out(_use_color(args))
+        problems = doctor_problems(ctx)
+        if args.json:
+            _print_json([{"kind": p.kind, "name": p.name, "detail": p.detail, "fix": p.fix} for p in problems])
+            return 1 if problems else 0
+        for p in problems:
+            print(f"{p.kind}: {p.name} — {p.detail}" + (f"  → {p.fix}" if p.fix else ""))
+        if not problems:
+            print("nothing to fix")
+            return 0
+        if args.dry_run:
+            return 1
+        left = fix_problems(ctx, problems, out)
+        print("everything is fixed" if not left else f"{left} left")
+        return 1 if left else 0
     import platform
 
     from .core.updater import detect_install
@@ -1055,11 +1088,14 @@ def cmd_doctor(ctx: Ctx, args) -> int:
     st = ctx.index.stats()
     print(f"  index        {st['dictionaries']} dictionaries, {_group(st['entries'])} headwords")
     print(f"  history      {_group(ctx.history.count())} lookups, {len(ctx.history.favorites(100000))} favorites")
-    problems = 0
-    for r in ctx.rows():
-        if not Path(r["path"]).exists():
-            problems += 1
-            print(out.err(f"  missing file: {r['name']} -> {r['path']}"))
+    problems = doctor_problems(ctx)
+    print(out.head("problems"))
+    for p in problems:
+        print(out.err(f"  {p.kind}: {p.name} — {p.detail}"))
+    if any(p.fix for p in problems):
+        print("  put right with: dictz doctor --fix")
+    elif not problems:
+        print("  none")
     print(out.head("selftest"))
     rc = selftest()
     return 1 if (rc or problems) else 0
@@ -1360,6 +1396,7 @@ def build_parser() -> argparse.ArgumentParser:
     lk = add("lookup", ["l"])
     lk.add_argument("word", nargs="+")
     lk.add_argument("-d", "--dict", action="append", metavar="NAME", help="only this dictionary (repeatable)")
+    lk.add_argument("-g", "--group", metavar="GROUP", help="only the dictionaries of this group")
     lk.add_argument("-p", "--prefix", action="store_true", help="all headwords starting with WORD")
     lk.add_argument("-f", "--fuzzy", action="store_true", default=None,
                     help="when nothing matches, show the closest headword's article")
@@ -1493,6 +1530,9 @@ def build_parser() -> argparse.ArgumentParser:
     pa.add_argument("--json", action="store_true")
 
     dr = add("doctor")
+    dr.add_argument("--fix", action="store_true", help="put right what can be put right")
+    dr.add_argument("--dry-run", action="store_true", help="only say what --fix would do")
+    dr.add_argument("--json", action="store_true", help="the problems as JSON")
     dr.add_argument("--no-color", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     add("selftest")
 
@@ -1520,6 +1560,7 @@ def build_parser() -> argparse.ArgumentParser:
     wt.add_argument("state", nargs="?", choices=["on", "off", "toggle", "status"], default="status")
 
     add_center_parsers(add)
+    add_tool_parsers(add)
 
     hp = add("help")
     hp.add_argument("topic", nargs="?", metavar="COMMAND")
@@ -1536,6 +1577,7 @@ HANDLERS = {
     "completion": cmd_completion, "shell": cmd_shell, "show": cmd_show, "popup": cmd_popup,
     "watch": cmd_watch, "shortcut": lambda c, a: cmd_shortcut(c, a),
     **CENTER_HANDLERS,
+    **TOOL_HANDLERS,
 }
 
 
@@ -1544,11 +1586,24 @@ def is_cli_invocation(argv: list[str]) -> bool:
     if not argv:
         return False
     first = argv[0]
-    return first.startswith("-") or first in COMMAND_NAMES or first in VERSION_FLAGS
+    return first.startswith("-") or first in COMMAND_NAMES or first in VERSION_FLAGS or is_bare_word(first)
+
+
+def is_bare_word(first: str) -> bool:
+    """``dct apple`` is ``dct lookup apple`` (0.4.3): the first argument is no
+    command, no option and no file."""
+    if not first.strip() or first.startswith("-") or first in COMMAND_NAMES:
+        return False
+    low = first.lower()
+    if low.endswith((".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".index", ".zip")) or "/" in first or "\\" in first:
+        return False
+    return not Path(first).exists()
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = normalize_args(sys.argv[1:] if argv is None else argv)
+    if argv and is_bare_word(argv[0]):
+        argv = ["lookup", *argv]
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.data_dir:

@@ -162,7 +162,7 @@ fn unescape(s: &str) -> String {
     crate::html::decode_entities(s)
 }
 
-fn csv_cell(s: &str) -> String {
+pub(crate) fn csv_cell(s: &str) -> String {
     if s.contains([',', '"', '\n', '\r']) {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {
@@ -308,7 +308,7 @@ li{margin:.4em 0}time{color:#888;font-size:.85em;margin-left:.6em}\
     }
 }
 
-fn csv_rows(text: &str, sep: char) -> Vec<Vec<String>> {
+pub(crate) fn csv_rows(text: &str, sep: char) -> Vec<Vec<String>> {
     let chars: Vec<char> = text.chars().collect();
     let mut rows: Vec<Vec<String>> = Vec::new();
     let mut row: Vec<String> = Vec::new();

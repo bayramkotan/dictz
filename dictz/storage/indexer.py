@@ -68,7 +68,7 @@ class IndexStore:
     def open(self) -> None:
         if self._conn is not None:
             return
-        self._conn = sqlite3.connect(str(self.db_path))
+        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(self.SCHEMA)
         with suppress(sqlite3.OperationalError):
@@ -227,9 +227,11 @@ class IndexStore:
             import contextlib
 
             from .articles import store_path
+            from .fulltext import index_path
 
-            with contextlib.suppress(OSError):
-                store_path(self.db_path.parent, row["id"]).unlink()
+            for old in (store_path(self.db_path.parent, row["id"]), index_path(self.db_path.parent, row["id"])):
+                with contextlib.suppress(OSError):
+                    old.unlink()
 
     def index_dictionary(self, dictionary: Dictionary) -> int:
         if not dictionary.loaded:

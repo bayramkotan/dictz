@@ -139,7 +139,7 @@ fn pack(text: &str) -> (i64, Vec<u8>) {
     (0, raw.to_vec())
 }
 
-fn unpack(z: i64, body: &[u8]) -> String {
+pub(crate) fn unpack(z: i64, body: &[u8]) -> String {
     if z != 0 {
         let mut out = Vec::new();
         if flate2::read::ZlibDecoder::new(body)

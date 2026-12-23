@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+His words: "şimdi senden todo'daki her şeyi bitirmeni istiyorum. Desktop ve mobil de çok güzel bir şekilde hazırlamanı istiyorum."
+
+### Added (both editions, the same files and results)
+- **Search inside the articles** — Düzen → *Makalelerin içinde ara…* (Ctrl+Shift+S), the not-found page's link and `dct search WORDS`: every word, one of them, an exact phrase or words close together; `wor*` = a beginning, `-word` = without. Each dictionary gets a small index of its own (`fulltext/<id>.db`) the first time it is searched, with a progress bar and *Durdur*; Chinese and Japanese work without spaces; accents do not matter.
+- **Dictionary groups** — *Sözlükler → Grupları düzenle…*; with at least one group a chooser stands left of the dictionary icons. `dct groups list | show | set | add | drop | rename | delete | use`, and `-g GROUP` for `lookup`, `search`, `words`, `serve`. Kept in `groups.json`.
+- **Convert, merge, filter, turn around** — *Sözlükler → Dönüştür veya birleştir…* and `dct convert`: any dictionary dictz reads, or a `.tsv` / `.csv` / `.json` / `.txt` word list, to StarDict, DSL, TSV, CSV, JSON, HTML or TXT, pictures and sounds included; `--match`, `--words`, `--without`, `--reverse`, `--add`.
+- **Make your own dictionary** — *Sözlükler → Kendi sözlüğünü yap…*: a table of words and meanings, paste from a spreadsheet, saved as a StarDict in `my-dictionaries/` and added at once; open it again to go on.
+- **Find and fix problems** — *Yardım → Sorunları bul ve onar…* and `dct doctor --fix` (`--dry-run`, `--json`): dictionaries whose file moved are found again, damaged article stores are read again, leftovers of removed dictionaries deleted, broken databases set aside. The Python edition also installs its missing parts (web article viewer, sound, AI voice …) the way it was installed itself, and shows a strip with *Onar* above the articles when the web viewer is missing.
+- **`dct serve`** — the dictionaries as a search page and a JSON service on this computer (`/api/lookup`, `suggest`, `search`, `dicts`, `/media`); `--open`, `--port`, `--host`, `-g`. Requests with a foreign host name are refused.
+- **A phrase that is not found gives its words** ("the apple pear" → *apple*, *pear*), each a link; also in the command line.
+- **Regular expressions:** `/^un.*ly$/` in the search box, `dct words -r PATTERN`; `dct words PATTERN` lists headwords by wildcard or part.
+- **`dct apple` is `dct lookup apple`:** the first word that is no command and no file is looked up.
+- 41 new interface texts in all 24 languages.
+
 ### Fixed
+- The word list follows the From / To language filter too.
+- **Rust:** the not-found page has a left margin, and its percentages are written the way of the interface language.
+- `dct info`, `dump` and others say one line instead of a Python traceback when a dictionary's file is missing.
 - **npm:** the release job no longer fails on npm: `setup-node` wrote an `.npmrc` with a placeholder token that npm sent instead of the Trusted Publishing (OIDC) token (E404); and an npm problem now shows as a warning, because the release is already out when npm runs.
 
 ## [0.4.2] — 2026-12-15

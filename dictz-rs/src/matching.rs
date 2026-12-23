@@ -22,6 +22,33 @@ pub fn loose_key(s: &str) -> String {
         .collect()
 }
 
+/// `/pattern/` typed in the search box is a regular expression (0.4.3).
+pub fn regex_of(s: &str) -> Option<&str> {
+    let s = s.trim();
+    if s.chars().count() > 2 {
+        s.strip_prefix('/').and_then(|r| r.strip_suffix('/'))
+    } else {
+        None
+    }
+}
+
+/// Headwords in which `pattern` is found, without regard to case, in
+/// candidate order. An unfinished or wrong pattern matches nothing.
+pub fn regex_matches(pattern: &str, words: &[String], limit: usize) -> Vec<String> {
+    let Ok(rx) = regex::RegexBuilder::new(pattern)
+        .case_insensitive(true)
+        .build()
+    else {
+        return Vec::new();
+    };
+    words
+        .iter()
+        .filter(|w| rx.is_match(w))
+        .take(limit)
+        .cloned()
+        .collect()
+}
+
 /// The text has `*` or `?`.
 pub fn has_wildcard(s: &str) -> bool {
     s.contains('*') || s.contains('?')

@@ -358,7 +358,17 @@ impl IndexStore {
             .collect())
     }
 
-    /// Show `title` instead of the dictionary's own name (`""` = its own).
+    /// The dictionary's file moved to `path`.
+    pub fn relocate(&self, name: &str, path: &Path) {
+        self.registry.borrow_mut().relocate(name, path);
+    }
+
+    /// Forget the stamp: the article store is checked (built) again.
+    pub fn forget_stamp(&self, name: &str) {
+        self.registry.borrow_mut().forget_stamp(name);
+    }
+
+    /// Show `title` instead of the dictionary's own name.
     pub fn set_title(&self, name: &str, title: &str) {
         self.registry.borrow_mut().set_title(name, title);
     }
@@ -414,6 +424,7 @@ impl IndexStore {
                 .is_none()
             {
                 let _ = std::fs::remove_file(crate::articles::store_path(&dir, &row.id));
+                let _ = std::fs::remove_file(dir.join("fulltext").join(format!("{}.db", row.id)));
             }
         }
         Ok(())

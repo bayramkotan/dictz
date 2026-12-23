@@ -33,6 +33,8 @@ use super::{audio, fonts, system, voice};
 use crate::scantext::{clean_scan_text, DoubleCopy};
 
 mod extras;
+mod tools;
+use tools::Tool;
 
 const NEW_TAB: &str = "Yeni sekme";
 
@@ -148,6 +150,8 @@ enum Action {
     SetPairFilter(String, String, bool),
     /// Right click → Diller ve tür…
     EditLangs(String),
+    /// The tools of 0.4.3 (app/tools.rs).
+    Tool(Tool),
     /// The article menu (0.3.4): look a word up, in a new tab or not.
     OpenWordTab(String, bool),
     /// The article menu: favourite on / off for this word.
@@ -337,6 +341,7 @@ impl Default for Popup {
 /// The application.
 pub struct DictzApp {
     qm: QueryManager,
+    tools: tools::Tools,
     history: Option<HistoryStore>,
     prefs: Preferences,
     data_dir: PathBuf,
@@ -494,6 +499,7 @@ impl DictzApp {
         };
         let mut app = Self {
             qm: QueryManager::new(index),
+            tools: Default::default(),
             history,
             data_dir,
             loader: None,
@@ -588,6 +594,7 @@ impl DictzApp {
             app.prefs.bool("state.pair_both"),
         );
         app.qm.set_pair_filter(&pf, &pt, pb);
+        app.init_tools();
         app.sync_autostart();
         app.apply_prefs(&cc.egui_ctx);
         app.refresh_lists();
@@ -1388,13 +1395,15 @@ impl DictzApp {
                                         ));
                                         if !suggestions.is_empty() {
                                             ui.add_space(8.0);
-                                            ui.strong(tr("Bunu mu demek istediniz?"));
+                                            ui.strong(guess_title(suggestions));
                                             for (w, score) in suggestions {
                                                 ui.horizontal(|ui| {
                                                     if ui.link(w).clicked() {
                                                         lookup = Some(w.clone());
                                                     }
-                                                    ui.weak(crate::i18n::percent(*score));
+                                                    if *score > 0.0 {
+                                                        ui.weak(crate::i18n::percent(*score));
+                                                    }
                                                 });
                                             }
                                         }
@@ -2244,10 +2253,15 @@ impl DictzApp {
     ) -> (Vec<DictionaryEntry>, Vec<(String, f64)>) {
         let max = self.prefs.int("search.max_articles").max(1) as usize;
         let limit = Some(max);
-        if crate::matching::has_wildcard(q) {
-            // "app*", "c?t": the articles of every matching headword
+        let rx = crate::matching::regex_of(q);
+        if rx.is_some() || crate::matching::has_wildcard(q) {
+            // "/^un.*ly$/" (0.4.3), "app*", "c?t": the articles of every matching headword
             let mut entries = Vec::new();
-            for w in self.qm.wildcard_matches(q, max) {
+            let words = match rx {
+                Some(r) => self.qm.regex_matches(r, max),
+                None => self.qm.wildcard_matches(q, max),
+            };
+            for w in words {
                 let left = max - entries.len();
                 entries.extend(self.qm.search_in(&w, true, dicts, Some(left)));
                 if entries.len() >= max {
@@ -2290,7 +2304,14 @@ impl DictzApp {
                 }
             }
         }
-        let fz = if entries.is_empty() {
+        let parts = if entries.is_empty() {
+            self.phrase_words(q) // a phrase: its words, each a link (0.4.3)
+        } else {
+            Vec::new()
+        };
+        let fz = if !parts.is_empty() {
+            parts
+        } else if entries.is_empty() {
             self.fuzzy(q)
         } else {
             Vec::new()
@@ -2481,7 +2502,10 @@ impl DictzApp {
             return;
         }
         self.request_suggestions(&q);
-        if !self.prefs.bool("search.live") || crate::matching::has_wildcard(&q) {
+        if !self.prefs.bool("search.live")
+            || crate::matching::has_wildcard(&q)
+            || q.starts_with('/')
+        {
             return;
         }
         let limit = Some(self.prefs.int("search.max_articles").max(1) as usize);
@@ -3312,6 +3336,7 @@ impl DictzApp {
                 let _ = self.prefs.set("state.pair_both", Value::from(both));
                 self.rerun_current();
             }
+            Action::Tool(t) => self.open_tool(ctx, t),
             Action::OpenWordTab(w, new_tab) => self.open_word(&w, None, new_tab),
             Action::ToggleFavoriteWord(w) => {
                 if let Some(h) = &self.history {
@@ -3514,6 +3539,9 @@ impl DictzApp {
                 if item(ui, &tr("Arama kutusuna odaklan"), &k("focus_search")) {
                     actions.push(Action::FocusSearch);
                 }
+                if item(ui, &tr("Makalelerin içinde ara…"), &k("search_articles")) {
+                    actions.push(Action::Tool(Tool::Articles(String::new())));
+                }
                 if item(ui, &tr("Sayfada bul…"), &k("find")) {
                     actions.push(Action::OpenFind);
                 }
@@ -3640,6 +3668,16 @@ impl DictzApp {
                     actions.push(Action::OpenCenter(TAB_TRANSFER));
                 }
                 ui.separator();
+                if item(ui, &tr("Grupları düzenle…"), "") {
+                    actions.push(Action::Tool(Tool::Groups));
+                }
+                if item(ui, &tr("Kendi sözlüğünü yap…"), "") {
+                    actions.push(Action::Tool(Tool::Own));
+                }
+                if item(ui, &tr("Dönüştür veya birleştir…"), "") {
+                    actions.push(Action::Tool(Tool::Convert));
+                }
+                ui.separator();
                 if item(ui, &tr("Tümünü etkinleştir"), "") {
                     actions.push(Action::EnableAll(true));
                 }
@@ -3657,6 +3695,9 @@ impl DictzApp {
                 }
                 if item(ui, &tr("Komut satırı (CLI)"), "") {
                     actions.push(Action::CliHelp);
+                }
+                if item(ui, &tr("Sorunları bul ve onar…"), "") {
+                    actions.push(Action::Tool(Tool::Repair));
                 }
                 if item(ui, &tr("Güncellemeleri denetle…"), "") {
                     actions.push(Action::CheckUpdates);
@@ -4369,14 +4410,20 @@ impl DictzApp {
 
     fn dictionary_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         self.pair_menu(ui, actions);
+        self.group_menu(ui, actions);
         let all_names = self.qm.loaded_names();
         let names: Vec<String> = all_names
             .iter()
-            .filter(|n| self.qm.passes_filter(n))
+            .filter(|n| self.qm.passes_filter(n) && self.qm.in_group(n))
             .cloned()
             .collect();
         if !all_names.is_empty() && names.is_empty() {
-            ui.weak(tr("Bu dil çiftinde sözlük yok"));
+            let (f, t, _) = &self.qm.pair_filter;
+            ui.weak(if f.is_empty() && t.is_empty() {
+                tr("Bu grupta sözlük yok")
+            } else {
+                tr("Bu dil çiftinde sözlük yok")
+            });
             return;
         }
         if names.is_empty() {
@@ -5116,25 +5163,33 @@ impl DictzApp {
                                 });
                             }
                             Content::NotFound { query, suggestions } => {
+                                egui::Frame::new().inner_margin(egui::Margin::symmetric(18, 0)).show(ui, |ui| {
                                 ui.add_space(24.0);
                                 ui.label(RichText::new(tr("Sonuç yok")).size(size * 1.5).strong());
                                 ui.label(RichText::new(tr_args("“{word}” için hiçbir sözlükte eşleşme bulunamadı.", &[("word", query)])).size(size));
                                 if !suggestions.is_empty() {
                                     ui.add_space(16.0);
-                                    ui.label(RichText::new(tr("Bunu mu demek istediniz?")).size(size * 1.1).strong());
+                                    ui.label(RichText::new(guess_title(suggestions)).size(size * 1.1).strong());
                                     ui.add_space(4.0);
                                     for (w, score) in suggestions {
                                         ui.horizontal(|ui| {
                                             let r = ui
                                                 .add(egui::Label::new(RichText::new(w).size(size).color(accent).underline()).sense(egui::Sense::click()))
                                                 .on_hover_cursor(egui::CursorIcon::PointingHand);
-                                            ui.label(RichText::new(format!("  %{:.0}", score)).size(size * 0.8).weak());
+                                            if *score > 0.0 {
+                                                ui.label(RichText::new(format!("  {}", crate::i18n::percent(*score))).size(size * 0.8).weak());
+                                            }
                                             if r.clicked() {
                                                 actions.push(Action::OpenWord(w.clone()));
                                             }
                                         });
                                     }
                                 }
+                                ui.add_space(16.0);
+                                if ui.link(RichText::new(tr("Makalelerin içinde ara…")).size(size)).clicked() {
+                                    actions.push(Action::Tool(Tool::Articles(query.clone())));
+                                }
+                            });
                             }
                             Content::Articles(groups) => {
                                 let mut clicks: Vec<(String, Click)> = Vec::new();
@@ -5936,6 +5991,7 @@ impl eframe::App for DictzApp {
                 self.content(ui, &mut actions);
             });
         self.windows(ctx, &mut actions);
+        self.tool_windows(ctx, &mut actions);
         self.center_events(ctx);
         self.popup_viewport(ctx);
 
@@ -6047,6 +6103,16 @@ fn compact_style(style: &mut egui::Style, pal: &themes::Palette) {
 fn lighten(c: Color32) -> Color32 {
     let m = |v: u8| (v as f32 + (255.0 - v as f32) * 0.35) as u8;
     Color32::from_rgb(m(c.r()), m(c.g()), m(c.b()))
+}
+
+/// Over the list of a page without a result: guesses, or (score 0) the words
+/// of the searched phrase (0.4.3).
+fn guess_title(s: &[(String, f64)]) -> String {
+    if s.first().is_some_and(|x| x.1 > 0.0) {
+        tr("Bunu mu demek istediniz?")
+    } else {
+        tr("İfadedeki kelimeler")
+    }
 }
 
 fn theme_label(theme: &str) -> String {

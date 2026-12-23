@@ -86,6 +86,11 @@
    "Sayfada bul"
   ],
   [
+   "search_articles",
+   "Ctrl+Shift+S",
+   "Makalelerin içinde ara…"
+  ],
+  [
    "find_next",
    "F3",
    "Sonraki eşleşme"
@@ -201,6 +206,7 @@
   "save_article": "Ctrl+S",
   "print": "",
   "find": "Ctrl+Shift+F",
+  "search_articles": "Ctrl+Shift+S",
   "find_next": "F3",
   "find_prev": "Shift+F3",
   "zoom_in": "Ctrl+=",
@@ -300,6 +306,10 @@
   [
    "Ctrl+Shift+F",
    "Sayfada bul"
+  ],
+  [
+   "Ctrl+Shift+S",
+   "Makalelerin içinde ara…"
   ],
   [
    "F3",

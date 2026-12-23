@@ -759,6 +759,104 @@ def write_038_golden() -> None:
     shutil.copyfile(ROOT / "dictz" / "resources" / "voices.json", ROOT / "dictz-rs" / "src" / "voices.json")
 
 
+def tools_golden(work: Path) -> dict:
+    """0.4.3: what the full-text search, the converter, the groups and the
+    web service give for the shared samples (``work`` = an empty folder)."""
+    import hashlib
+
+    from dictz.core import convert, matching, serve
+    from dictz.core.groups import Groups
+    from dictz.core.media import MediaResolver
+    from dictz.core.query_manager import QueryManager
+    from dictz.storage import fulltext
+    from dictz.storage.indexer import IndexStore
+
+    out: dict = {}
+    queries = ["apple", "elm*", "an apple", '"an apple" day', "elma -apples", '-"an apple" elma', "-apple", "*", "",
+               "a\"b", "x -", "日本語", "C++ dili", "kırmızı yeşil", "it's"]
+    out["match"] = {f"{m}|{q}": fulltext.match_query(q, m) for q in queries for m in fulltext.MODES}
+    texts = ["<b>el</b>ma &amp; <i>x</i><br>y", "<style>p{}</style>a<script>1<2</script>b", "日本語の本", "a < b", "düz"]
+    out["index_text"] = {t: fulltext.index_text(t) for t in texts}
+    lists = {
+        "tsv": "## name = Deneme\n## from = en\n## to = tr\n# not\ncolor|colour\trenk\\nton\ncat\t<b>kedi</b>\n"
+               "cat\tpisi\nboş\n日本\tJaponya, ülke; ad\n",
+        "csv": '\ufeffword,definition\r\napple,"elma, ""meyve"""\r\nzoo,1. hayvanat bahçesi; park [ad]\r\n',
+        "json": '{"name": "J", "to": "tr", "entries": [{"headword": "go", "definition": "gitmek", "synonyms": '
+                '["went", "go"]}, ["run", "koşmak"], 5]}',
+        "txt": "bir\tone (number)\niki\tn. two, pair n.\n",
+    }
+    books = []
+    out["lists"] = {}
+    for ext, text in lists.items():
+        b = convert.read_list(text, ext, "list")
+        books.append(b)
+        out["lists"][ext] = {
+            "text": text, "name": b.name, "from": b.source, "to": b.target,
+            "entries": [list(e) for e in b.entries], "synonyms": [list(x) for x in b.synonyms]}
+    d = QueryManager.open_file(HERE / "sample.dsl")
+    sample = convert.from_dictionary(d, MediaResolver(HERE / "sample.dsl").read)
+    out["meanings"] = [[e.definition, convert.meanings(e.definition)] for e in d.iter_entries()]
+    out["dsl_lines"] = [[t, convert.dsl_lines(t)] for t in [
+        "plain [x] text\nsecond", "<p>a <b>b <i>c</b> d</i></p>", "<ul><li>x<li>y</ul>z", "<b>a<br>b</b>",
+        '<div style="margin-left:2em">q<div>r</div></div>', '<span style="color: Red">s</span><hr>t',
+        "<a href='sound://a b.wav'>play</a> <a href=\"entry://x\">x</a>", "<table><tr><td>1</td><td>2</td></tr></table>"]]
+    everything = {"sample": sample, "merged": convert.merge([sample, *books], ""),
+                  "kept": convert.keep(convert.merge([sample]), "^[a-m]", None, {"apples"}),
+                  "reversed": convert.reverse(sample, "")}
+    out["files"] = {}
+    for key, book in everything.items():
+        for fmt in convert.FORMATS:
+            folder = work / key / fmt
+            convert.write(book, folder / "x", fmt)
+            for f in sorted(p for p in folder.rglob("*") if p.is_file()):
+                out["files"][f"{key}/{fmt}/{f.relative_to(folder).as_posix()}"] = hashlib.md5(f.read_bytes()).hexdigest()  # noqa: S324
+    data = work / "data"
+    data.mkdir()
+    index = IndexStore(data / "dictz_index.db")
+    index.open()
+    qm = QueryManager(index)
+    for f in ("sample.dsl", "sample.bgl", "stardict/sample.ifo"):
+        qm.add_dictionary(HERE / f)
+    rows = [(qm.dict_id(n), n) for n in qm.loaded_names()]
+    out["search"] = {f"{m}|{q}": [[h.dictionary, h.headword, h.snippet]
+                                  for h in fulltext.search(data, rows, q, m, 10)]
+                     for q, m in (("elma", "all"), ("ELM* -noun", "all"), ("armut gitmek", "any"),
+                                  ("apple day", "near"), ("an apple", "phrase"), ("müzik turu", "all"))}
+    out["phrases"] = {q: qm.phrase_parts(q) for q in ("the apple, pear!", "go to x apple", "apple", "zz qq")}
+    out["regex"] = {p: qm.regex_matches(p, 5) for p in ("^A", "o+", "(", "e$")}
+    out["regex_of"] = {p: matching.regex_of(p) for p in ("/a/", " /^x$/ ", "//", "/a", "a/b")}
+    g = Groups(None)
+    g.set("Tıp", [rows[0][0], rows[1][0], rows[0][0]])
+    g.set("B", [rows[2][0]])
+    g.set_active("Tıp")
+    out["groups"] = g.to_text().replace(rows[0][0], "ID0").replace(rows[1][0], "ID1").replace(rows[2][0], "ID2")
+    qm.set_group(g.ids("Tıp"))
+    out["group_words"] = [s.word for s in qm.suggest("g", 20)]
+    qm.set_group(None)
+    service = serve.Service(qm, data)
+    out["serve"] = {t: [r[0], r[1], json.loads(r[2]) if "json" in r[1] else hashlib.md5(r[2]).hexdigest()]  # noqa: S324
+                    for t in ("/api/lookup?q=pear", "/api/lookup?q=appel", "/api/lookup?q=apple+pear",
+                              "/api/suggest?q=ap&limit=1", "/api/search?q=armut", "/api/dicts", "/nothing", "/",
+                              "/media/dictz%20parity%20sample/apple.png", "/media/dictz%20parity%20sample/none.png",
+                              "/media/dictz%20parity%20sample/notes.txt")
+                    for r in (service.answer(t),)}
+    out["hosts"] = {f"{h}|{b}": serve.host_allowed(h, b) for h in (
+        "127.0.0.1:8765", "localhost", "[::1]:80", "evil.com", "192.168.1.5:80", "") for b in ("127.0.0.1", "0.0.0.0")}
+    qm.close_all()
+    index.close()
+    return out
+
+
+def write_tools_golden() -> None:
+    import shutil
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        g = tools_golden(Path(tmp))
+    (HERE / "tools_golden.json").write_text(json.dumps(g, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    shutil.copyfile(ROOT / "dictz" / "resources" / "serve.html", ROOT / "dictz-rs" / "src" / "serve.html")
+
+
 if __name__ == "__main__":
     write_languages()
     write_i18n()
@@ -772,4 +870,5 @@ if __name__ == "__main__":
     write_articles_golden()
     write_036_golden()
     write_038_golden()
+    write_tools_golden()
     print("written:", sorted(p.name for p in HERE.iterdir()))

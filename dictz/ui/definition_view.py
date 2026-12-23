@@ -212,15 +212,18 @@ class DefinitionView(QWidget):
         if suggestions:
             items = "".join(
                 f'<li><a href="bword://{quote(w)}">{html.escape(w)}</a>'
-                f' <span class="score">{percent(score)}</span></li>'
+                + (f' <span class="score">{percent(score)}</span>' if score else "") + "</li>"
                 for w, score in suggestions
             )
-            did_you_mean = f'<h3>{html.escape(t("Bunu mu demek istediniz?"))}</h3><ul class="did-you-mean">{items}</ul>'
+            # score 0 = the words of a searched phrase (0.4.3), not a guess
+            head = t("Bunu mu demek istediniz?") if suggestions[0][1] else t("İfadedeki kelimeler")
+            did_you_mean = f'<h3>{html.escape(head)}</h3><ul class="did-you-mean">{items}</ul>'
         body = f"""
         <div class="page">
             <h2>{html.escape(t("Sonuç yok"))}</h2>
             <p class="muted">{t("“{word}” için hiçbir sözlükte eşleşme bulunamadı.", word=html.escape(query))}</p>
             {did_you_mean}
+            <p><a href="dictz-action:articles:0">{html.escape(t("Makalelerin içinde ara…"))}</a></p>
         </div>"""
         self.set_html(body)
 

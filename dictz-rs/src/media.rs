@@ -86,7 +86,7 @@ fn append(path: &Path, suffix: &str) -> PathBuf {
 }
 
 /// Reject absolute paths and `..` so a dictionary cannot read arbitrary files.
-fn safe_relative(name: &str) -> Option<PathBuf> {
+pub(crate) fn safe_relative(name: &str) -> Option<PathBuf> {
     let name = name.trim().trim_start_matches("./").replace('\\', "/");
     if name.is_empty() {
         return None;

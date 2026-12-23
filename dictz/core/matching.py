@@ -22,6 +22,30 @@ def loose_key(s: str) -> str:
     return "".join(c for c in s.lower() if not c.isspace() and c not in PUNCTUATION)
 
 
+def regex_of(s: str) -> str | None:
+    """``/pattern/`` typed in the search box is a regular expression (0.4.3)."""
+    s = s.strip()
+    return s[1:-1] if len(s) > 2 and s.startswith("/") and s.endswith("/") else None
+
+
+def regex_matches(pattern: str, words: list[str], limit: int) -> list[str]:
+    """Headwords in which ``pattern`` is found, without regard to case, in
+    candidate order. An unfinished or wrong pattern matches nothing."""
+    import re
+
+    try:
+        rx = re.compile(pattern, re.IGNORECASE)
+    except re.error:
+        return []
+    out: list[str] = []
+    for w in words:
+        if rx.search(w):
+            out.append(w)
+            if len(out) >= limit:
+                break
+    return out
+
+
 def has_wildcard(s: str) -> bool:
     return "*" in s or "?" in s
 

@@ -1,0 +1,644 @@
+//! Command line of the 0.4.3 tools — the same commands and output as the
+//! Python edition's `dictz/cli_tools.py`: `search`, `words`, `convert`,
+//! `groups`, `serve` and `doctor --fix`.
+
+use std::collections::HashSet;
+use std::io::{IsTerminal, Write};
+use std::path::{Path, PathBuf};
+
+use clap::Subcommand;
+use serde_json::{json, Value};
+
+use super::{group, open_known, print_json, repr, resolve_target, Ctx, Out};
+use crate::groups::Groups;
+use crate::media::MediaResolver;
+use crate::{convert, fulltext, matching, repair, serve};
+
+const GROUP_ACTIONS: [&str; 8] = [
+    "list", "show", "set", "add", "drop", "rename", "delete", "use",
+];
+
+#[derive(Subcommand)]
+pub enum ToolCmd {
+    /// find words inside the articles (full text)
+    Search {
+        /// words; "a phrase", wor* (beginning), -word (without)
+        text: Vec<String>,
+        /// every word (all), one of them (any), as typed (phrase), close together (near)
+        #[arg(short = 'm', long, default_value = "all", value_parser = ["all", "any", "phrase", "near"])]
+        mode: String,
+        /// only this dictionary (repeatable)
+        #[arg(short = 'd', long = "dict", value_name = "NAME")]
+        dict: Vec<String>,
+        /// only the dictionaries of this group
+        #[arg(short = 'g', long, value_name = "GROUP")]
+        group: Option<String>,
+        /// articles per dictionary
+        #[arg(short = 'n', long, default_value_t = 20, value_name = "N")]
+        limit: usize,
+        /// only build the missing search indexes
+        #[arg(long)]
+        build: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// list headwords by wildcard or regular expression
+    Words {
+        /// text found in the word; * and ? are wildcards
+        #[arg(default_value = "")]
+        pattern: String,
+        /// PATTERN is a regular expression
+        #[arg(short = 'r', long)]
+        regex: bool,
+        /// only this dictionary (repeatable)
+        #[arg(short = 'd', long = "dict", value_name = "NAME")]
+        dict: Vec<String>,
+        /// only the dictionaries of this group
+        #[arg(short = 'g', long, value_name = "GROUP")]
+        group: Option<String>,
+        /// at most N words
+        #[arg(short = 'n', long, default_value_t = 0, value_name = "N")]
+        limit: usize,
+        /// only how many
+        #[arg(long)]
+        count: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// convert, merge, filter or turn around dictionaries; make one from a word list
+    Convert {
+        /// dictionary names or files; .tsv .csv .json .txt word lists too
+        #[arg(required = true)]
+        source: Vec<String>,
+        /// the new file: .ifo (StarDict), .dsl, .tsv, .csv, .json, .html, .txt
+        #[arg(short = 'o', long, value_name = "FILE")]
+        output: String,
+        /// format, when the file name does not say
+        #[arg(short = 't', long, value_parser = ["stardict", "dsl", "tsv", "csv", "json", "html", "txt"])]
+        to: Option<String>,
+        /// name of the new dictionary
+        #[arg(long, value_name = "NAME", default_value = "")]
+        name: String,
+        /// keep only headwords that match
+        #[arg(long = "match", value_name = "REGEX", default_value = "")]
+        matching: String,
+        /// keep only the headwords listed in FILE (one per line)
+        #[arg(long, value_name = "FILE")]
+        words: Option<PathBuf>,
+        /// leave out the headwords listed in FILE
+        #[arg(long, value_name = "FILE")]
+        without: Option<PathBuf>,
+        /// meanings become the headwords
+        #[arg(long)]
+        reverse: bool,
+        /// do not copy pictures and sounds
+        #[arg(long)]
+        no_media: bool,
+        /// add the new dictionary to dictz
+        #[arg(long)]
+        add: bool,
+    },
+    /// named sets of dictionaries: list, show, set, add, drop, rename, delete, use
+    Groups {
+        #[arg(default_value = "list", value_parser = clap::builder::PossibleValuesParser::new(GROUP_ACTIONS))]
+        action: String,
+        #[arg(value_name = "GROUP / DICTIONARY")]
+        args: Vec<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// the dictionaries as a local web page and JSON service
+    Serve {
+        #[arg(short = 'p', long, default_value_t = 8765, value_name = "N")]
+        port: u16,
+        /// 0.0.0.0 opens it to your network (anyone there can read the dictionaries)
+        #[arg(long, default_value = "127.0.0.1", value_name = "ADDRESS")]
+        host: String,
+        /// only the dictionaries of this group
+        #[arg(short = 'g', long, value_name = "GROUP")]
+        group: Option<String>,
+        /// open the page in the browser
+        #[arg(long)]
+        open: bool,
+    },
+}
+
+/// The dictionaries of a group, in list order.
+pub fn group_names(ctx: &mut Ctx, wanted: &str) -> Vec<String> {
+    let g = Groups::open(Some(&ctx.data_dir));
+    let Some(name) = g.find(wanted) else {
+        super::die(format!(
+            "error: no group named {} (see `dictz groups`)",
+            repr(wanted)
+        ));
+    };
+    let ids = g.ids(&name);
+    ctx.rows()
+        .into_iter()
+        .filter(|r| r.enabled && ids.contains(&r.id))
+        .map(|r| r.name)
+        .collect()
+}
+
+/// `-d` and `-g` together; `None` = every enabled dictionary.
+pub fn chosen(ctx: &mut Ctx, dict: &[String], group: Option<&str>) -> Option<Vec<String>> {
+    let names = (!dict.is_empty()).then(|| ctx.resolve_names(dict));
+    match group {
+        None => names,
+        Some(g) => {
+            let inside = group_names(ctx, g);
+            Some(match names {
+                None => inside,
+                Some(n) => n.into_iter().filter(|n| inside.contains(n)).collect(),
+            })
+        }
+    }
+}
+
+pub fn run(ctx: &mut Ctx, cmd: ToolCmd, out: &Out) -> i32 {
+    match cmd {
+        ToolCmd::Search {
+            text,
+            mode,
+            dict,
+            group,
+            limit,
+            build,
+            json,
+        } => {
+            let names = chosen(ctx, &dict, group.as_deref());
+            let text = text.join(" ");
+            search(ctx, names, &text, &mode, limit, build, json, out)
+        }
+        ToolCmd::Words {
+            pattern,
+            regex,
+            dict,
+            group,
+            limit,
+            count,
+            json,
+        } => {
+            let names = chosen(ctx, &dict, group.as_deref());
+            words(ctx, names, pattern.trim(), regex, limit, count, json)
+        }
+        ToolCmd::Convert {
+            source,
+            output,
+            to,
+            name,
+            matching,
+            words,
+            without,
+            reverse,
+            no_media,
+            add,
+        } => {
+            let fmt = to.or_else(|| convert::format_for(&output).map(str::to_string));
+            let Some(fmt) = fmt else {
+                eprintln!(
+                    "error: which format? End the file name in .ifo .dsl .tsv .csv .json .html .txt or use --to"
+                );
+                return 2;
+            };
+            let books: Vec<convert::Book> = source.iter().map(|s| book(ctx, s)).collect();
+            let mut b = convert::merge(books, &name);
+            if !matching.is_empty() || words.is_some() || without.is_some() {
+                let (w, wo) = (word_set(words.as_deref()), word_set(without.as_deref()));
+                b = match convert::keep(b, &matching, w.as_ref(), wo.as_ref()) {
+                    Ok(b) => b,
+                    Err(_) => {
+                        eprintln!("error: not a valid regular expression: {matching}");
+                        return 2;
+                    }
+                };
+            }
+            if reverse {
+                b = convert::reverse(&b, &name);
+            }
+            if b.entries.is_empty() {
+                eprintln!("error: nothing to write: no entries");
+                return 1;
+            }
+            let target = crate::registry::norm_path(Path::new(&output));
+            let target = if output.starts_with('~') {
+                PathBuf::from(target)
+            } else {
+                PathBuf::from(&output)
+            };
+            let (path, media) = match convert::write(&b, &target, &fmt, !no_media) {
+                Ok(r) => r,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    return 1;
+                }
+            };
+            let mut extra = String::new();
+            if !b.synonyms.is_empty() {
+                extra += &format!(", {} synonyms", self::group(b.synonyms.len() as i64));
+            }
+            if media > 0 {
+                extra += &format!(", {} media files", self::group(media as i64));
+            }
+            println!(
+                "wrote {}: {} entries{extra}",
+                path.display(),
+                self::group(b.entries.len() as i64)
+            );
+            if add {
+                if fmt != "stardict" && fmt != "dsl" {
+                    eprintln!("error: --add needs a .ifo or .dsl file");
+                    return 2;
+                }
+                let mut qm = ctx.qm(Some(Vec::new()), true);
+                let res = convert::add_to(&mut qm, &b, &path);
+                ctx.index = qm.index.take();
+                match res {
+                    Ok(n) => println!("added: {n}"),
+                    Err(e) => {
+                        eprintln!("error: {e}");
+                        return 1;
+                    }
+                }
+            }
+            0
+        }
+        ToolCmd::Groups { action, args, json } => groups(ctx, &action, &args, json),
+        ToolCmd::Serve {
+            port,
+            host,
+            group,
+            open,
+        } => serve_cmd(ctx, port, &host, group.as_deref(), open),
+    }
+}
+
+// ------------------------------------------------------------------ search
+
+fn progress(name: &str, done: usize, total: usize) -> bool {
+    let mut e = std::io::stderr();
+    if e.is_terminal() {
+        let end = if done >= total { "\n" } else { "" };
+        let _ = write!(e, "\rindexing {name}: {}%{end}", done * 100 / total.max(1));
+        let _ = e.flush();
+    }
+    true
+}
+
+#[allow(clippy::too_many_arguments)]
+fn search(
+    ctx: &mut Ctx,
+    names: Option<Vec<String>>,
+    text: &str,
+    mode: &str,
+    limit: usize,
+    build: bool,
+    as_json: bool,
+    out: &Out,
+) -> i32 {
+    let mut qm = ctx.qm(names, true);
+    ctx.index = qm.index.take();
+    let rows: Vec<(String, String)> = qm
+        .loaded_names()
+        .into_iter()
+        .map(|n| (qm.dict_id(&n), n))
+        .collect();
+    let dir = ctx.data_dir.clone();
+    if build {
+        let mut n = 0;
+        for (id, name) in &rows {
+            if !fulltext::is_ready(&dir, id) {
+                match fulltext::build(&dir, id, &mut |d, t| progress(name, d, t)) {
+                    Ok(k) => n += k.unwrap_or(0),
+                    Err(e) => {
+                        eprintln!("error: {e}");
+                        return 1;
+                    }
+                }
+            }
+        }
+        println!("{} articles indexed", group(n as i64));
+        return 0;
+    }
+    if text.trim().is_empty() {
+        eprintln!("error: search needs WORDS");
+        return 2;
+    }
+    let hits =
+        fulltext::search(&dir, &rows, text, mode, limit.max(1), &mut progress).unwrap_or_default();
+    if as_json {
+        let a: Vec<Value> = hits
+            .iter()
+            .map(|h| {
+                json!({"dictionary": h.dictionary, "headword": h.headword,
+                       "snippet": h.snippet.replace([fulltext::OPEN, fulltext::CLOSE], "")})
+            })
+            .collect();
+        print_json(&Value::Array(a));
+        return i32::from(hits.is_empty());
+    }
+    if hits.is_empty() {
+        eprintln!("{}", out.err(&format!("Nothing found for '{text}'.")));
+        return 1;
+    }
+    let (a, b) = if out.color {
+        ("\x1b[1;33m", "\x1b[0m")
+    } else {
+        ("", "")
+    };
+    let mut last = "";
+    for h in &hits {
+        if h.dictionary != last {
+            last = &h.dictionary;
+            println!("{}", out.head(&format!("== {last} ==")));
+        }
+        println!(
+            "{}: {}",
+            out.bold(&h.headword),
+            h.snippet
+                .replace(fulltext::OPEN, a)
+                .replace(fulltext::CLOSE, b)
+        );
+    }
+    0
+}
+
+fn words(
+    ctx: &mut Ctx,
+    names: Option<Vec<String>>,
+    pat: &str,
+    regex: bool,
+    limit: usize,
+    count: bool,
+    as_json: bool,
+) -> i32 {
+    let mut qm = ctx.qm(names, true);
+    ctx.index = qm.index.take();
+    let mut words = qm.all_headwords();
+    if regex && !pat.is_empty() {
+        if regex::Regex::new(pat).is_err() {
+            eprintln!("error: not a valid regular expression: {pat}");
+            return 2;
+        }
+        words = matching::regex_matches(pat, &words, usize::MAX);
+    } else if matching::has_wildcard(pat) {
+        let low = pat.to_lowercase();
+        words.retain(|w| matching::wildcard_match(&low, &w.to_lowercase()));
+    } else if !pat.is_empty() {
+        let low = pat.to_lowercase();
+        words.retain(|w| w.to_lowercase().contains(&low));
+    }
+    if limit > 0 {
+        words.truncate(limit);
+    }
+    if count {
+        println!("{}", words.len());
+    } else if as_json {
+        print_json(&json!(words));
+    } else {
+        let stdout = std::io::stdout();
+        let mut w = std::io::BufWriter::new(stdout.lock());
+        for x in &words {
+            if writeln!(w, "{x}").is_err() {
+                return 0; // the reader (head, less) is gone
+            }
+        }
+        let _ = w.flush();
+    }
+    i32::from(words.is_empty())
+}
+
+// ------------------------------------------------------------------ convert
+
+/// A file, a word list or a dictionary of the list.
+fn book(ctx: &mut Ctx, source: &str) -> convert::Book {
+    let path = if source.starts_with('~') {
+        PathBuf::from(crate::registry::norm_path(Path::new(source)))
+    } else {
+        PathBuf::from(source)
+    };
+    if convert::is_word_list(source) {
+        let Ok(raw) = std::fs::read(&path) else {
+            super::die(format!("error: no such file: {source}"));
+        };
+        let part = |p: Option<&std::ffi::OsStr>| {
+            p.map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        };
+        return convert::read_list(
+            &String::from_utf8_lossy(&raw),
+            &part(path.extension()).to_lowercase(),
+            &part(path.file_stem()),
+        )
+        .unwrap_or_else(|e| super::die(format!("error: {e}")));
+    }
+    let path = resolve_target(ctx, &path.to_string_lossy());
+    let (d, _) = open_known(ctx, &path);
+    convert::from_dictionary(d.as_ref(), Some(MediaResolver::for_dictionary(&path)))
+}
+
+fn word_set(file: Option<&Path>) -> Option<HashSet<String>> {
+    let f = file?;
+    let raw =
+        std::fs::read(f).unwrap_or_else(|e| super::die(format!("error: {}: {e}", f.display())));
+    Some(
+        String::from_utf8_lossy(&raw)
+            .trim_start_matches('\u{feff}')
+            .lines()
+            .map(|l| l.trim().to_lowercase())
+            .filter(|l| !l.is_empty())
+            .collect(),
+    )
+}
+
+// ------------------------------------------------------------------ groups
+
+fn groups(ctx: &mut Ctx, action: &str, args: &[String], as_json: bool) -> i32 {
+    let mut g = Groups::open(Some(&ctx.data_dir));
+    let rows: Vec<(String, String)> = ctx.rows().into_iter().map(|r| (r.id, r.name)).collect();
+    let inside = |g: &Groups, name: &str| -> Vec<String> {
+        let ids = g.ids(name);
+        rows.iter()
+            .filter(|(i, _)| ids.contains(i))
+            .map(|(_, n)| n.clone())
+            .collect()
+    };
+    if action == "list" {
+        if as_json {
+            let a: Vec<Value> = g
+                .names()
+                .into_iter()
+                .map(
+                    |n| json!({"name": n, "active": n == g.active, "dictionaries": inside(&g, &n)}),
+                )
+                .collect();
+            print_json(&Value::Array(a));
+        } else if g.items.is_empty() {
+            println!("No groups. Make one: dictz groups set NAME DICTIONARY…");
+        } else {
+            for n in g.names() {
+                let mark = if n == g.active { '*' } else { ' ' };
+                println!("{mark} {n}  ({})", inside(&g, &n).len());
+            }
+        }
+        return 0;
+    }
+    let Some((wanted, rest)) = args.split_first() else {
+        if action == "use" {
+            g.set_active("");
+            println!("searching every dictionary");
+            return 0;
+        }
+        eprintln!("error: groups {action} needs a GROUP");
+        return 2;
+    };
+    let found = g.find(wanted);
+    if found.is_none() && action != "set" && action != "add" {
+        eprintln!(
+            "error: no group named {} (see `dictz groups`)",
+            repr(wanted)
+        );
+        return 1;
+    }
+    let name = found.unwrap_or_else(|| wanted.trim().to_string());
+    match action {
+        "show" => {
+            let names = inside(&g, &name);
+            if as_json {
+                print_json(&json!(names));
+            } else {
+                for n in names {
+                    println!("{n}");
+                }
+            }
+            return 0;
+        }
+        "use" => {
+            g.set_active(&name);
+            println!("active group: {name}");
+            return 0;
+        }
+        "delete" => {
+            g.delete(&name);
+            println!("deleted: {name}");
+            return 0;
+        }
+        "rename" => {
+            if rest.len() != 1 || !g.rename(&name, &rest[0]) {
+                eprintln!("error: groups rename needs GROUP NEW-NAME (a name not in use)");
+                return 2;
+            }
+            println!("renamed: {name} -> {}", rest[0].trim());
+            return 0;
+        }
+        _ => {}
+    }
+    let chosen = ctx.resolve_names(rest);
+    let ids: Vec<String> = chosen
+        .iter()
+        .filter_map(|n| rows.iter().find(|(_, x)| x == n).map(|(i, _)| i.clone()))
+        .collect();
+    if ids.is_empty() {
+        eprintln!("error: groups {action} needs GROUP DICTIONARY…");
+        return 2;
+    }
+    match action {
+        "set" => g.set(&name, &ids),
+        "add" => g.add(&name, &ids),
+        _ => g.drop_from(&name, &ids),
+    }
+    println!("{name}: {} dictionaries", inside(&g, &name).len());
+    0
+}
+
+// ------------------------------------------------------------------ serve
+
+fn serve_cmd(ctx: &mut Ctx, port: u16, host: &str, group: Option<&str>, open: bool) -> i32 {
+    let names = group.map(|g| group_names(ctx, g));
+    let qm = ctx.qm(names, true);
+    let prefs = ctx.prefs().clone();
+    let listener = match std::net::TcpListener::bind((host, port)) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("error: cannot listen on {host}:{port}: {e}");
+            return 1;
+        }
+    };
+    let port = listener.local_addr().map(|a| a.port()).unwrap_or(port);
+    let shown = if host == "0.0.0.0" || host == "::" {
+        "127.0.0.1"
+    } else {
+        host
+    };
+    let url = format!("http://{shown}:{port}/");
+    println!(
+        "dictz: {} dictionaries at {url}  (Ctrl+C stops it)",
+        qm.loaded_names().len()
+    );
+    let _ = std::io::stdout().flush();
+    if open {
+        let _ = crate::desktop::open_external(&url);
+    }
+    let cutoff = prefs.float("search.fuzzy_cutoff");
+    let service = serve::Service {
+        qm,
+        data_dir: Some(ctx.data_dir.clone()),
+        cutoff,
+        forms: Some(Box::new(move |w| super::cli_forms(&prefs, w))),
+    };
+    serve::run(listener, service, host);
+    0
+}
+
+// ------------------------------------------------------------------ doctor
+
+pub fn doctor_problems(ctx: &mut Ctx) -> Vec<repair::Problem> {
+    let folders: Vec<PathBuf> = ctx
+        .prefs()
+        .list("dictionaries.folders")
+        .into_iter()
+        .filter(|f| !f.trim().is_empty())
+        .map(PathBuf::from)
+        .collect();
+    let rows = ctx.rows();
+    repair::check_data(&ctx.data_dir, &rows, &folders, true)
+}
+
+/// Fix what can be; returns how many are left.
+pub fn fix_problems(ctx: &mut Ctx, problems: &[repair::Problem], out: &Out) -> usize {
+    let mut left = 0;
+    let dir = ctx.data_dir.clone();
+    for p in problems {
+        let ok = if p.fix.is_empty() {
+            false
+        } else if p.kind == "database" {
+            ctx.index = None;
+            ctx.history = None;
+            repair::set_aside(p)
+        } else {
+            repair::fix_data(&dir, ctx.index(), p)
+                && (p.kind == "leftover" || reopen(ctx, &p.name, out))
+        };
+        if ok {
+            println!("  fixed: {} {}", p.kind, p.name);
+        } else {
+            left += 1;
+        }
+    }
+    left
+}
+
+fn reopen(ctx: &mut Ctx, name: &str, out: &Out) -> bool {
+    let Ok(Some(row)) = ctx.index().get_dictionary(name) else {
+        return false;
+    };
+    let dir = ctx.data_dir.clone();
+    let res = crate::articles::open_cached(&row.path, &dir, false).and_then(|(mut d, _)| {
+        d.metadata_mut().name = name.to_string();
+        ctx.index().index_dictionary(d.as_ref())
+    });
+    if let Err(e) = &res {
+        println!("{}", out.err(&format!("  {name}: {e}")));
+    }
+    res.is_ok()
+}

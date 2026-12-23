@@ -17,6 +17,9 @@ pub fn supported_extensions() -> &'static [&'static str] {
     &[".bgl", ".dsl", ".ifo", ".index", ".mdx", ".xdxf"]
 }
 
+/// Gives a word's base forms ([`QueryManager::phrase_parts`]).
+pub type Forms<'a> = &'a dyn Fn(&str) -> Vec<String>;
+
 /// Create the right parser for `path` (`.ifo`, `.dsl`, `.dsl.dz`, `.bgl`).
 pub fn open_dictionary(path: &Path) -> Result<Box<dyn Dictionary>, DictzError> {
     let name = path
@@ -232,6 +235,8 @@ pub struct QueryManager {
     pub failed: std::collections::HashMap<String, String>,
     /// The From / To filter (0.3.3): (from, to, both directions); "" = any.
     pub pair_filter: (String, String, bool),
+    /// The dictionary group (0.4.3): only these ids are searched; `None` = all.
+    group_ids: Option<HashSet<String>>,
 }
 
 /// Suggestions are filled up with fuzzy matches when fewer prefix hits exist.
@@ -246,6 +251,7 @@ impl QueryManager {
             headword_cache: None,
             failed: Default::default(),
             pair_filter: (String::new(), String::new(), false),
+            group_ids: None,
         }
     }
 
@@ -750,8 +756,39 @@ impl QueryManager {
         crate::dictident::pair_matches(self.langs(name).as_ref(), f, t, *both)
     }
 
+    /// The dictionary's id in `dictionaries.json` (from its path).
+    pub fn dict_id(&self, name: &str) -> String {
+        self.path_of(name)
+            .map(|p| crate::registry::path_id(&p))
+            .unwrap_or_default()
+    }
+
+    fn in_group_path(&self, path: &Path) -> bool {
+        self.group_ids
+            .as_ref()
+            .is_none_or(|g| g.contains(&crate::registry::path_id(path)))
+    }
+
+    /// Is dictionary `name` in the group searched now?
+    pub fn in_group(&self, name: &str) -> bool {
+        self.path_of(name).is_none_or(|p| self.in_group_path(&p))
+    }
+
+    /// Search only the dictionaries of a group (`None` = every one).
+    pub fn set_group(&mut self, ids: Option<&[String]>) {
+        self.group_ids = ids.map(|i| i.iter().cloned().collect());
+        self.headword_cache = None;
+    }
+
+    /// The dictionaries searched now, in list order.
+    pub fn active_names(&self) -> Vec<String> {
+        self.enabled_names()
+    }
+
     fn active(&self, d: &Loaded) -> bool {
-        d.enabled && self.passes_filter(&d.dict.metadata().name)
+        d.enabled
+            && self.in_group_path(&d.dict.metadata().file_path)
+            && self.passes_filter(&d.dict.metadata().name)
     }
 
     /// How many dictionaries each pair has (`("?", "?")` = unknown).
@@ -925,6 +962,50 @@ impl QueryManager {
         crate::matching::wildcard_matches(pattern, &p.words, p.lowered(), limit)
     }
 
+    /// Headwords in which a regular expression is found (0.4.3).
+    pub fn regex_matches(&mut self, pattern: &str, limit: usize) -> Vec<String> {
+        let p = self.prepared();
+        crate::matching::regex_matches(pattern, &p.words, limit)
+    }
+
+    /// The headwords a searched phrase is made of (0.4.3): from the left,
+    /// always the longest run of words (up to five) some dictionary has;
+    /// `forms(word)` gives a single word's base forms. A word nothing is
+    /// found for is left out.
+    pub fn phrase_parts(&self, text: &str, forms: Option<Forms<'_>>) -> Vec<String> {
+        const EDGE: &str = ".,;:!?\"'()[]{}«»“”‘’…،؛؟。、";
+        let words: Vec<&str> = text
+            .split_whitespace()
+            .map(|w| w.trim_matches(|c| EDGE.contains(c)))
+            .filter(|w| !w.is_empty())
+            .collect();
+        let mut out: Vec<String> = Vec::new();
+        if words.len() < 2 {
+            return out;
+        }
+        let has = |w: &str| !self.found_in(w).is_empty();
+        let mut i = 0;
+        while i < words.len() {
+            let mut step = 1;
+            for n in (1..=5.min(words.len() - i)).rev() {
+                let part = words[i..i + n].join(" ");
+                let mut hit = (n < words.len() && has(&part)).then(|| part.clone());
+                if hit.is_none() && n == 1 {
+                    hit = forms.and_then(|f| f(&part).into_iter().find(|x| has(x)));
+                }
+                if let Some(h) = hit {
+                    if !out.contains(&h) {
+                        out.push(h);
+                    }
+                    step = n;
+                    break;
+                }
+            }
+            i += step;
+        }
+        out
+    }
+
     /// Headwords equal to `word` without case, whitespace and punctuation.
     pub fn loose_matches(&mut self, word: &str, limit: usize) -> Vec<String> {
         let p = self.prepared();
@@ -957,6 +1038,16 @@ impl QueryManager {
         if prefix.is_empty() {
             return Vec::new();
         }
+        if let Some(rx) = crate::matching::regex_of(&prefix) {
+            return self
+                .regex_matches(rx, limit)
+                .into_iter()
+                .map(|w| Suggestion {
+                    word: w,
+                    fuzzy: false,
+                })
+                .collect();
+        }
         if crate::matching::has_wildcard(&prefix) {
             return self
                 .wildcard_matches(&prefix, limit)
@@ -975,7 +1066,7 @@ impl QueryManager {
             }
         } else {
             let mut seen: HashSet<String> = HashSet::new();
-            'outer: for d in self.dicts.iter().filter(|d| d.enabled) {
+            'outer: for d in self.dicts.iter().filter(|d| self.active(d)) {
                 for e in d.dict.lookup(&prefix, false) {
                     if seen.insert(e.headword.clone()) {
                         words.push(e.headword);

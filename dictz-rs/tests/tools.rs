@@ -1,0 +1,247 @@
+//! 0.4.3: full-text search, converter, groups, web service — the same results
+//! as the Python edition (`../tests/data/parity/tools_golden.json`), and the
+//! repair.
+#![cfg(feature = "center")]
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use dictz::convert::{self, Book};
+use dictz::groups::Groups;
+use dictz::index::IndexStore;
+use dictz::media::MediaResolver;
+use dictz::query::{open_dictionary, QueryManager};
+use dictz::{fulltext, matching, repair, serve};
+use serde_json::{json, Value};
+
+fn parity() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/data/parity")
+}
+
+fn golden() -> Value {
+    serde_json::from_str(&std::fs::read_to_string(parity().join("tools_golden.json")).unwrap())
+        .unwrap()
+}
+
+fn temp(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("dictz-tools-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn md5(data: &[u8]) -> String {
+    use md5::{Digest, Md5};
+    Md5::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+fn files(dir: &Path, base: &Path, out: &mut Vec<(String, String)>) {
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            files(&p, base, out);
+        } else {
+            let rel = p.strip_prefix(base).unwrap().to_string_lossy();
+            out.push((rel.replace('\\', "/"), md5(&std::fs::read(&p).unwrap())));
+        }
+    }
+}
+
+#[test]
+fn queries_and_texts() {
+    let g = golden();
+    for (k, want) in g["match"].as_object().unwrap() {
+        let (mode, q) = k.split_once('|').unwrap();
+        assert_eq!(
+            fulltext::match_query(q, mode),
+            want.as_str().unwrap(),
+            "{k}"
+        );
+    }
+    for (t, want) in g["index_text"].as_object().unwrap() {
+        assert_eq!(fulltext::index_text(t), want.as_str().unwrap());
+    }
+    for (p, want) in g["regex_of"].as_object().unwrap() {
+        assert_eq!(matching::regex_of(p), want.as_str());
+    }
+    for (k, want) in g["hosts"].as_object().unwrap() {
+        let (h, b) = k.split_once('|').unwrap();
+        assert_eq!(serve::host_allowed(h, b), want.as_bool().unwrap(), "{k}");
+    }
+    for p in g["meanings"].as_array().unwrap() {
+        assert_eq!(json!(convert::meanings(p[0].as_str().unwrap())), p[1]);
+    }
+    for p in g["dsl_lines"].as_array().unwrap() {
+        assert_eq!(json!(convert::dsl_lines(p[0].as_str().unwrap())), p[1]);
+    }
+    assert_eq!(
+        std::fs::read(parity().join("../../../dictz/resources/serve.html")).unwrap(),
+        include_bytes!("../src/serve.html")
+    );
+}
+
+#[test]
+fn converted_files_are_identical() {
+    let g = golden();
+    let mut books: Vec<Book> = Vec::new();
+    for ext in ["tsv", "csv", "json", "txt"] {
+        let want = &g["lists"][ext];
+        let b = convert::read_list(want["text"].as_str().unwrap(), ext, "list").unwrap();
+        assert_eq!(b.name, want["name"].as_str().unwrap());
+        assert_eq!(b.source, want["from"].as_str().unwrap());
+        assert_eq!(b.target, want["to"].as_str().unwrap());
+        assert_eq!(json!(b.entries), want["entries"]);
+        assert_eq!(json!(b.synonyms), want["synonyms"]);
+        books.push(b);
+    }
+    let path = parity().join("sample.dsl");
+    let mut d = open_dictionary(&path).unwrap();
+    d.load().unwrap();
+    let sample = convert::from_dictionary(d.as_ref(), Some(MediaResolver::for_dictionary(&path)));
+    let mut all = vec![sample.clone()];
+    all.extend(books);
+    let without: HashSet<String> = ["apples".to_string()].into();
+    let everything = [
+        ("sample", sample.clone()),
+        ("merged", convert::merge(all, "")),
+        (
+            "kept",
+            convert::keep(
+                convert::merge(vec![sample.clone()], ""),
+                "^[a-m]",
+                None,
+                Some(&without),
+            )
+            .unwrap(),
+        ),
+        ("reversed", convert::reverse(&sample, "")),
+    ];
+    let work = temp("convert");
+    let mut got: Vec<(String, String)> = Vec::new();
+    for (key, b) in &everything {
+        for fmt in convert::FORMATS {
+            let dir = work.join(key).join(fmt);
+            convert::write(b, &dir.join("x"), fmt, true).unwrap();
+            let mut out = Vec::new();
+            files(&dir, &dir, &mut out);
+            got.extend(
+                out.into_iter()
+                    .map(|(f, h)| (format!("{key}/{fmt}/{f}"), h)),
+            );
+        }
+    }
+    let want = g["files"].as_object().unwrap();
+    for (f, h) in &got {
+        assert_eq!(want.get(f).and_then(Value::as_str), Some(h.as_str()), "{f}");
+    }
+    assert_eq!(got.len(), want.len());
+    let _ = std::fs::remove_dir_all(work);
+}
+
+fn manager(data: &Path) -> QueryManager {
+    let index = IndexStore::open(&data.join("dictz_index.db")).unwrap();
+    let mut qm = QueryManager::new(Some(index));
+    for f in ["sample.dsl", "sample.bgl", "stardict/sample.ifo"] {
+        qm.add_dictionary(parity().join(f), false).unwrap();
+    }
+    qm
+}
+
+#[test]
+fn search_groups_and_service() {
+    let g = golden();
+    let data = temp("search");
+    let mut qm = manager(&data);
+    let rows: Vec<(String, String)> = qm
+        .loaded_names()
+        .into_iter()
+        .map(|n| (qm.dict_id(&n), n))
+        .collect();
+    for (k, want) in g["search"].as_object().unwrap() {
+        let (mode, q) = k.split_once('|').unwrap();
+        let hits = fulltext::search(&data, &rows, q, mode, 10, &mut |_, _, _| true).unwrap();
+        let got: Vec<Value> = hits
+            .iter()
+            .map(|h| json!([h.dictionary, h.headword, h.snippet]))
+            .collect();
+        assert_eq!(json!(got), *want, "{k}");
+    }
+    for (q, want) in g["phrases"].as_object().unwrap() {
+        assert_eq!(json!(qm.phrase_parts(q, None)), *want, "{q}");
+    }
+    for (p, want) in g["regex"].as_object().unwrap() {
+        assert_eq!(json!(qm.regex_matches(p, 5)), *want, "{p}");
+    }
+    let mut gr = Groups::open(None);
+    let id = |i: usize| rows[i].0.clone();
+    gr.set("Tıp", &[id(0), id(1), id(0)]);
+    gr.set("B", &[id(2)]);
+    gr.set_active("Tıp");
+    let text = gr
+        .to_text()
+        .replace(&id(0), "ID0")
+        .replace(&id(1), "ID1")
+        .replace(&id(2), "ID2");
+    assert_eq!(text, g["groups"].as_str().unwrap());
+    qm.set_group(Some(&gr.ids("Tıp")));
+    let words: Vec<String> = qm.suggest("g", 20).into_iter().map(|s| s.word).collect();
+    assert_eq!(json!(words), g["group_words"]);
+    qm.set_group(None);
+    let mut s = serve::Service {
+        qm,
+        data_dir: Some(data.clone()),
+        cutoff: 60.0,
+        forms: None,
+    };
+    for (t, want) in g["serve"].as_object().unwrap() {
+        let (status, mime, body) = s.answer(t);
+        assert_eq!(json!(status), want[0], "{t}");
+        assert_eq!(json!(mime), want[1], "{t}");
+        if mime.contains("json") {
+            let v: Value = serde_json::from_slice(&body).unwrap();
+            assert_eq!(v, want[2], "{t}");
+        } else {
+            assert_eq!(json!(md5(&body)), want[2], "{t}");
+        }
+    }
+    s.qm.close_all();
+    drop(s);
+    let _ = std::fs::remove_dir_all(data);
+}
+
+#[test]
+fn repair_moved_damaged_leftover() {
+    let work = temp("repair");
+    let data = work.join("data");
+    std::fs::create_dir_all(work.join("a")).unwrap();
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::copy(parity().join("sample.dsl"), work.join("a/sample.dsl")).unwrap();
+    let mut qm = QueryManager::new(Some(
+        IndexStore::open(&data.join("dictz_index.db")).unwrap(),
+    ));
+    let name = qm.add_dictionary(work.join("a/sample.dsl"), false).unwrap();
+    let old = qm.dict_id(&name);
+    Groups::open(Some(&data)).set("G", std::slice::from_ref(&old));
+    qm.close_all();
+    std::fs::rename(work.join("a"), work.join("b")).unwrap();
+    std::fs::write(data.join("articles/dead.db"), b"x").unwrap();
+    let index = qm.index.take().unwrap();
+    let rows = index.list_dictionaries(false).unwrap();
+    let found = repair::check_data(&data, &rows, &[], true);
+    let kinds: Vec<&str> = found.iter().map(|p| p.kind).collect();
+    assert_eq!(kinds, ["moved", "leftover"]);
+    assert!(found.iter().all(|p| repair::fix_data(&data, &index, p)));
+    let rows = index.list_dictionaries(false).unwrap();
+    assert!(rows[0].path.ends_with("b/sample.dsl"));
+    assert_ne!(rows[0].id, old);
+    assert_eq!(Groups::open(Some(&data)).ids("G"), [rows[0].id.clone()]);
+    assert_eq!(repair::check_data(&data, &rows, &[], true), []);
+    let mut qm = QueryManager::new(Some(index));
+    qm.restore_from_index();
+    assert_eq!(qm.search("apple", true).len(), 1);
+    drop(qm);
+    let _ = std::fs::remove_dir_all(work);
+}

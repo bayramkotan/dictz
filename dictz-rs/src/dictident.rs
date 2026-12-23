@@ -158,6 +158,13 @@ pub fn fold(s: &str) -> String {
     s.to_lowercase().replace('\u{307}', "")
 }
 
+/// Every language code the badges know, sorted.
+pub fn language_codes() -> Vec<&'static str> {
+    let mut v: Vec<&str> = LANGS.iter().map(|(c, _)| *c).collect();
+    v.sort_unstable();
+    v
+}
+
 /// `English` / `en` / `Türkçe` → `EN` / `TR`; empty when unknown.
 pub fn language_code(name: &str) -> &'static str {
     let f = fold(name.trim());
