@@ -147,6 +147,35 @@ def test_repair_moved_damaged_leftover(data_dir, tmp_path_factory, capsys) -> No
     assert "elma" in run(capsys, "lookup", "apple")[1]
 
 
+def test_no_command_leaves_a_database_open(data_dir, tmp_path_factory, capsys, monkeypatch) -> None:  # noqa: F811
+    """Windows cannot delete an open file: `doctor --fix` left the old article
+    store there whenever an earlier command's connection was still alive."""
+    still_open: set[int] = set()
+
+    class Watched(sqlite3.Connection):
+        def __init__(self, *a, **k):
+            super().__init__(*a, **k)
+            still_open.add(id(self))
+            kept.append(self)  # never garbage collected, so an id is never used twice
+
+        def close(self):
+            super().close()
+            still_open.discard(id(self))
+
+    kept: list = []
+    real = sqlite3.connect
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: real(*a, **{"factory": Watched, **k}))
+    place = tmp_path_factory.mktemp("dicts")
+    shutil.copy(PARITY / "sample.dsl", place / "sample.dsl")
+    for args in (["add", str(place / "sample.dsl")], ["lookup", "apple"], ["fuzzy", "aple"], ["suggest", "ap"],
+                 ["search", "fruit"], ["words", "a*"], ["dicts"], ["info", "dictz parity sample"], ["random"],
+                 ["history"], ["reindex"], ["dump", "dictz parity sample"],
+                 ["convert", "dictz parity sample", str(place / "out.dsl"), "--add"], ["doctor", "--json"], ["doctor", "--fix"], ["lookup", "x", "--dict", "none"]):
+        run(capsys, *args)
+        assert not still_open, args
+    assert kept
+
+
 def test_near_never_scans_home() -> None:
     assert repair._near(Path.home() / "x.ifo") == []
     assert repair._near(Path("/x.ifo")) == []

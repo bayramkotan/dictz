@@ -151,6 +151,7 @@ class Ctx:
         self._history = None
         self._qm = None
         self._prefs = None
+        self.opened: list = []  # dictionaries a command opened by itself
 
     @property
     def prefs(self):
@@ -192,6 +193,19 @@ class Ctx:
 
     def rows(self):
         return self.index.list_dictionaries(enabled_only=False)
+
+    def close(self) -> None:
+        """Close every database now, not when Python gets to it: Windows
+        cannot delete or replace a file that is still open."""
+        for d in self.opened:
+            d.close()
+        self.opened.clear()
+        if self._qm is not None:
+            self._qm.close_all()
+        for store in (self._history, self._index):
+            if store is not None:
+                store.close()
+        self._qm = self._history = self._index = None
 
     def resolve_names(self, wanted: list[str]) -> list[str]:
         """Exact name, else case-insensitive, else unique substring."""
@@ -533,11 +547,14 @@ def _open_known(ctx: Ctx, path: Path, row):
 
     try:
         if row is None:
-            return QueryManager.open_file(path)
-        d, _built = QueryManager.open_cached(path, ctx.index.db_path.parent)
+            d = QueryManager.open_file(path)
+        else:
+            d, _built = QueryManager.open_cached(path, ctx.index.db_path.parent)
     except Exception as e:  # noqa: BLE001 — a missing or broken file: one line, no traceback
         raise SystemExit(f"error: {e}") from None
-    d.metadata.name = row["name"]
+    ctx.opened.append(d)
+    if row is not None:
+        d.metadata.name = row["name"]
     return d
 
 
@@ -641,6 +658,7 @@ def cmd_reindex(ctx: Ctx, args) -> int:
         try:
             d, _built = QueryManager.open_cached(row["path"], ctx.index.db_path.parent,
                                                  rebuild=len(rows) < 2)
+            ctx.opened.append(d)
             d.metadata.name = n
             count = ctx.index.index_dictionary(d)
             print(f"reindexed: {n} ({_group(count)} headwords)")
@@ -1634,3 +1652,5 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except KeyboardInterrupt:
         return 130
+    finally:
+        ctx.close()
