@@ -35,6 +35,7 @@ And on 2026-12-24: "Todo da ne varsa hepsini bitir. Eğitimleri çok güzel yap 
 - Python edition: a command closes every database it opened, so on Windows `dictz doctor --fix` can delete the old article store of a moved dictionary (it could stay as a *leftover*).
 - Text files are checked out with LF on every system (`.gitattributes`): the page of `dct serve` was another file on Windows.
 - Releases go to PyPI by Trusted Publishing, like npm: no token that can expire.
+- A release no longer waits for a macOS runner: the macOS files are added to it when GitHub has a Mac.
 - The word list follows the From / To language filter too.
 - **Rust:** the not-found page has a left margin, and its percentages are written the way of the interface language.
 - `dct info`, `dump` and others say one line instead of a Python traceback when a dictionary's file is missing.

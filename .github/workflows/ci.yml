@@ -145,7 +145,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, windows-2022, windows-latest, macos-latest]
+        os: [ubuntu-22.04, ubuntu-24.04, windows-2022, windows-latest]
         python-version: ['3.10', '3.11', '3.12', '3.13', '3.14']
         exclude:
           - { os: ubuntu-22.04, python-version: '3.14' }
@@ -154,8 +154,6 @@ jobs:
           - { os: ubuntu-24.04, python-version: '3.11' }
           - { os: windows-latest, python-version: '3.10' }
           - { os: windows-latest, python-version: '3.11' }
-          - { os: macos-latest, python-version: '3.10' }
-          - { os: macos-latest, python-version: '3.11' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -197,7 +195,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest, macos-latest]
+        os: [ubuntu-22.04, windows-latest]
     defaults:
       run:
         working-directory: dictz-rs
@@ -356,7 +354,6 @@ jobs:
         include:
           - { os: ubuntu-22.04,   artifact: dictz-linux-x86_64 }
           - { os: windows-latest, artifact: dictz-windows-x86_64 }
-          - { os: macos-latest,   artifact: dictz-macos-arm64 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -387,9 +384,6 @@ jobs:
       - name: Selftest frozen binary (Linux)
         if: runner.os == 'Linux'
         run: ./dist/dictz/dictz --selftest
-      - name: Selftest frozen binary (macOS)
-        if: runner.os == 'macOS'
-        run: ./dist/dictz.app/Contents/MacOS/dictz --selftest
       - name: Selftest frozen binary (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -416,9 +410,6 @@ jobs:
         run: |
           Copy-Item dist\dictz\dictz.exe dist\dictz\dct.exe -Force   # short name
           Compress-Archive -Path dist/dictz -DestinationPath ${{ matrix.artifact }}.zip -Force
-      - name: Package macOS (zip)
-        if: runner.os == 'macOS'
-        run: cd dist && zip -qry ../${{ matrix.artifact }}.zip dictz.app
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
@@ -444,7 +435,6 @@ jobs:
         include:
           - { os: ubuntu-22.04,   artifact: dictz-rs-linux-x86_64 }
           - { os: windows-latest, artifact: dictz-rs-windows-x86_64 }
-          - { os: macos-latest,   artifact: dictz-rs-macos-arm64 }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -456,7 +446,7 @@ jobs:
       - name: cargo build --release
         working-directory: dictz-rs
         run: cargo build --release --locked
-      - name: Selftest release binary (Linux / macOS)
+      - name: Selftest release binary (Linux)
         if: runner.os != 'Windows'
         run: |
           ./dictz-rs/target/release/dictz --selftest
@@ -557,19 +547,75 @@ jobs:
             - **Portable:**
               - Linux: `dictz-linux-x86_64.AppImage` (`chmod +x` then run) or `.tar.gz`
               - Windows: `dictz-windows-x86_64.zip` → run `dictz.exe`
-              - macOS (Apple Silicon): `dictz-macos-arm64.zip` → right-click `dictz.app` → Open
+              - macOS (Apple Silicon): `dictz-macos-arm64.zip` → right-click `dictz.app` → Open (added a little later)
 
             ## Rust edition
             - **crates.io:** `cargo install dictz` (app) · `cargo add dictz` (library)
             - **Portable (single binary):**
               - Linux: `dictz-rs-linux-x86_64.AppImage` (`chmod +x` then run) or `dictz-rs-linux-x86_64.tar.gz` → `dictz-rs/dictz`
               - Windows: `dictz-rs-windows-x86_64.zip` → `dictz-rs\dictz.exe`
-              - macOS (Apple Silicon): `dictz-rs-macos-arm64.tar.gz` → `dictz-rs/dictz`
+              - macOS (Apple Silicon): `dictz-rs-macos-arm64.tar.gz` → `dictz-rs/dictz` (added a little later)
 
             Both editions install the short name **`dct`** too (`dct -V`, `dct update`, `dct shortcut`).
             Both editions share the dictionary list, history and favorites (same data folder).
 
             See [CHANGELOG.md](https://github.com/bayramkotan/dictz/blob/main/CHANGELOG.md).
+
+  # ===================================================================
+  # 8a) macOS — after the release, on ONE runner, and nothing waits for it.
+  #     Since November 2026 GitHub often has no Mac to give and cancels the
+  #     job unstarted; five Mac jobs in the release path held 0.4.3 back.
+  #     Tests both editions, builds them and adds the two files to the
+  #     release. No Mac today = "Re-run failed jobs" on another day.
+  # ===================================================================
+  macos:
+    name: macOS (added to the release later)
+    needs: github-release
+    # said in full: in a mirror publish-pypi is skipped, and a plain `needs`
+    # would skip this job with it
+    if: ${{ !cancelled() && needs.github-release.result == 'success' }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Python edition — install and test
+        env:
+          QT_QPA_PLATFORM: offscreen
+          QTWEBENGINE_DISABLE_SANDBOX: "1"
+          QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu"
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pip install pyyaml pyinstaller
+          pytest -q
+      - name: Python edition — build, selftest, add to the release
+        run: |
+          pyinstaller packaging/pyinstaller/dictz.spec --noconfirm --clean
+          ./dist/dictz.app/Contents/MacOS/dictz --selftest
+          (cd dist && zip -qry ../dictz-macos-arm64.zip dictz.app)
+          gh release upload "$GITHUB_REF_NAME" dictz-macos-arm64.zip --clobber
+      - name: Rust edition — test
+        working-directory: dictz-rs
+        run: cargo test --locked --all-targets
+      - name: Rust edition — build, selftest, add to the release
+        run: |
+          (cd dictz-rs && cargo build --release --locked)
+          ./dictz-rs/target/release/dictz --selftest
+          ./dictz-rs/target/release/dct -V
+          mkdir -p pkg/dictz-rs
+          cp dictz-rs/target/release/dictz pkg/dictz-rs/
+          ln -sf dictz pkg/dictz-rs/dct   # short name
+          cp LICENSE dictz-rs/README.md pkg/dictz-rs/
+          tar -C pkg -czf dictz-rs-macos-arm64.tar.gz dictz-rs
+          gh release upload "$GITHUB_REF_NAME" dictz-rs-macos-arm64.tar.gz --clobber
 
   # ===================================================================
   # 8b) npm (0.3.9): the "dictz-js" package on npmjs.com (npm refused "dictz": too close to "docz") — a small wrapper that

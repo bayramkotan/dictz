@@ -126,6 +126,21 @@ def test_ci_workflow_never_uses_starved_intel_mac_runner() -> None:
     assert "macos-13" not in text
 
 
+def test_nothing_in_the_release_waits_for_a_mac() -> None:
+    """GitHub often has no Mac to give (since 2026-11): five Mac jobs in the
+    release path held 0.4.3 back. One job after the release does it all."""
+    jobs = _load_yaml(CI_YML)["jobs"]
+    on_mac = [n for n, j in jobs.items() if "macos" in str(j.get("runs-on")) + str(j.get("strategy"))]
+    assert on_mac == ["macos"]
+    assert jobs["macos"]["needs"] == "github-release" and jobs["macos"]["continue-on-error"] is True
+    for name, job in jobs.items():
+        needs = job.get("needs") or []
+        assert "macos" not in ([needs] if isinstance(needs, str) else needs), name
+    steps = str(jobs["macos"]["steps"])
+    for file in ("dictz-macos-arm64.zip", "dictz-rs-macos-arm64.tar.gz"):
+        assert f"{file} --clobber" in steps
+
+
 def test_ci_workflow_selftests_every_binary() -> None:
     """Every frozen binary is executed with --selftest before it is shipped."""
     text = CI_YML.read_text(encoding="utf-8")
@@ -271,7 +286,7 @@ def test_ci_builds_and_selftests_rust_binaries() -> None:
     data = _load_yaml(CI_YML)
     job = data["jobs"]["build-rust-binaries"]
     artifacts = {inc["artifact"] for inc in job["strategy"]["matrix"]["include"]}
-    assert artifacts == {"dictz-rs-linux-x86_64", "dictz-rs-windows-x86_64", "dictz-rs-macos-arm64"}
+    assert artifacts == {"dictz-rs-linux-x86_64", "dictz-rs-windows-x86_64"}  # macOS: its own job
     text = CI_YML.read_text(encoding="utf-8")
     assert "./dictz-rs/target/release/dictz --selftest" in text
     assert '"dictz-rs\\target\\release\\dictz.exe" -ArgumentList "--selftest"' in text

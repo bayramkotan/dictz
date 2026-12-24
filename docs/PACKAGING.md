@@ -4,7 +4,7 @@ Everything is driven by one workflow, `.github/workflows/ci.yml`.
 
 | Event | What runs |
 |---|---|
-| pull request, or Actions → CI → **Run workflow** | lint · Python tests (Linux/Windows/macOS × 3.10–3.14) · Rust check + test (incl. parity tests) + library-only build + `--selftest` · wheel install smoke + `dictz --selftest` |
+| pull request, or Actions → CI → **Run workflow** | lint · Python tests (Linux/Windows × 3.10–3.14) · Rust check + test (incl. parity tests) + library-only build + `--selftest` · wheel install smoke + `dictz --selftest` |
 | push to `main` (no tag) | nothing — so a release (main + tag push) shows up as exactly **one** run |
 | push a `v*` tag | all of the above, then **preflight** → publish to **PyPI** (Python edition) + **crates.io** (Rust edition) → build portable binaries of both editions (each runs `--selftest`) → **GitHub Release** |
 
@@ -32,6 +32,8 @@ If it is missing, the `preflight` job fails within seconds with a message naming
    git push origin main
    git push origin vX.Y.Z
    ```
+
+The macOS files come last: one job builds them after the release is out and adds them. GitHub sometimes has no Mac to give; then the release is complete without them, and *Re-run failed jobs* adds them another day.
 
 Re-pushing the same tag cancels the previous run. PyPI and crates.io uploads are skipped if that version already exists, so re-running a release is safe.
 
