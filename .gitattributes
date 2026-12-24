@@ -5,5 +5,33 @@
 *.zip binary
 *.png binary
 *.wav binary
-*.txt text eol=lf
 *.db binary
+# ⚠️ Found by the test below, not by anyone reading the list: a .slob
+# dictionary sample and a macOS .icns both hold bytes that happen to
+# spell CRLF. Unmarked, a Windows checkout would have rewritten them and
+# the sample would have stopped parsing.
+*.slob binary
+*.icns binary
+*.ico binary
+*.gz binary
+*.z binary
+
+# ⚠️ Text that is compared BYTE FOR BYTE, or whose hash is recorded in a
+# golden file, must arrive with the same bytes on every platform. Git for
+# Windows checks text out with CRLF by default, so serve.html reached the
+# Windows runner 77 bytes longer than it left the repository, and both
+# editions hashed it to b9c3970d… against a golden of c32cdfd7… — a CI
+# failure that reads like a code change and is a checkout setting.
+#
+# The Python and Rust copies of serve.html are also compared to each
+# other, and the Rust one is embedded with include_str! at compile time,
+# so the bytes matter twice over. The same is true of the flag SVGs and
+# voices.json, which are compared across the two editions.
+*.txt  text eol=lf
+*.html text eol=lf
+*.svg  text eol=lf
+*.json text eol=lf
+*.rs   text eol=lf
+*.py   text eol=lf
+*.toml text eol=lf
+*.yml  text eol=lf

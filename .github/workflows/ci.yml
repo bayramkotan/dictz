@@ -511,8 +511,17 @@ jobs:
   # ===================================================================
   github-release:
     name: Publish GitHub Release
+    # ⚠️ The binaries must actually exist. This used to run whenever
+    # publishing was switched off, whatever had happened to the builds —
+    # so a failing test skipped every build job, nothing was uploaded,
+    # and the release step died on `find: 'artifacts': No such file or
+    # directory`. That message says nothing about the test that failed,
+    # and it is the one people read first.
     if: >-
-      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') && needs.preflight.result == 'success'
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v')
+      && needs.preflight.result == 'success'
+      && needs.build-binaries.result == 'success'
+      && needs.build-rust-binaries.result == 'success'
       && (needs.publish-pypi.result == 'success' || needs.preflight.outputs.publish == 'false') }}
     needs: [preflight, publish-pypi, publish-crates, build-binaries, build-rust-binaries]
     runs-on: ubuntu-latest
@@ -524,8 +533,18 @@ jobs:
       - name: Collect files
         run: |
           mkdir -p release
+          if [ ! -d artifacts ]; then
+            echo "::error::no build artifacts were uploaded — a build job "\
+                 "failed or was skipped; fix that job, not this step"
+            exit 1
+          fi
           find artifacts -type f \( -name "*.tar.gz" -o -name "*.zip" -o -name "*.AppImage" -o -name "*.whl" \) \
             -exec cp -v {} release/ \;
+          if [ -z "$(ls -A release)" ]; then
+            echo "::error::artifacts were downloaded but none of them is a "\
+                 "release file (.tar.gz, .zip, .AppImage, .whl)"
+            exit 1
+          fi
           ls -lh release/
       - uses: softprops/action-gh-release@v2
         with:

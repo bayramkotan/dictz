@@ -405,3 +405,81 @@ def test_data_tag_runs_only_the_data_jobs() -> None:
         needs = job.get("needs") or []
         needs = [needs] if isinstance(needs, str) else needs
         assert needs or "refs/tags/v" in str(job.get("if", "")), f"{name} would run for a data-* tag"
+
+
+# --- line endings: the bytes a file arrives with ----------------------------------
+def test_byte_compared_files_are_pinned_to_one_line_ending():
+    """⚠️ Git for Windows checks text out with CRLF by default.
+
+    serve.html reached the Windows runner 77 bytes longer than it left
+    the repository, so both editions hashed it to b9c3970d… against a
+    golden of c32cdfd7… — and the Linux jobs stayed green. A failure that
+    appears on one platform only, reads like a code change, and is in
+    fact a checkout setting, costs an afternoon every time.
+
+    Every extension here is either compared byte for byte between the two
+    editions, embedded with include_str! at compile time, or recorded as
+    a hash in a golden file.
+    """
+    text = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+    pinned = {line.split()[0] for line in text.splitlines()
+              if line.strip() and not line.startswith("#")
+              and "eol=lf" in line}
+    for pattern in ("*.html", "*.svg", "*.json", "*.txt", "*.rs", "*.py"):
+        assert pattern in pinned, f"{pattern} is not pinned to eol=lf"
+
+
+def test_no_file_in_the_repository_carries_crlf():
+    """The attribute only helps files that are stored with LF in the
+    first place; one committed with CRLF is converted by nobody."""
+    import subprocess
+
+    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT,
+                            capture_output=True, check=True).stdout
+    names = [n.decode() for n in listed.split(b"\0") if n]
+
+    # ⚠️ Asked of git, not of a list of extensions kept here. A list in
+    # this file is a second copy of .gitattributes, and the copy that
+    # goes stale is this one — which would then pass while the real
+    # attribute was missing. git answers for the file in front of it.
+    marked = subprocess.run(["git", "check-attr", "--stdin", "-z", "text"],
+                            cwd=ROOT, input="\0".join(names).encode(),
+                            capture_output=True, check=True).stdout
+    fields = marked.split(b"\0")
+    binary = {fields[i].decode() for i in range(0, len(fields) - 2, 3)
+              if fields[i + 2] == b"unset"}
+
+    offenders = []
+    for name in names:
+        path = ROOT / name
+        if name in binary or not path.is_file():
+            continue
+        try:
+            if b"\r\n" in path.read_bytes():
+                offenders.append(name)
+        except OSError:
+            continue
+    assert offenders == [], (
+        "stored with CRLF, and not marked binary in .gitattributes: "
+        f"{offenders[:10]}")
+
+
+def test_the_release_job_waits_for_the_binaries_it_publishes():
+    """⚠️ The GitHub Release job used to run whenever publishing was
+    switched off, whatever had happened to the builds. A failing test
+    skipped every build job, nothing was uploaded, and the release step
+    died on "find: 'artifacts': No such file or directory" — a message
+    that says nothing about the test that failed, and the one people read
+    first."""
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
+        encoding="utf-8")
+    start = text.index("Publish GitHub Release")
+    block = text[start:start + 1400]
+    assert "needs.build-binaries.result == 'success'" in block
+    assert "needs.build-rust-binaries.result == 'success'" in block
+
+
+def test_an_empty_artifact_download_says_what_actually_went_wrong():
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
+        encoding="utf-8")
+    assert "no build artifacts were uploaded" in text
