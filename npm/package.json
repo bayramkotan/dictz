@@ -1,6 +1,6 @@
 {
   "name": "dictz-js",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Offline dictionary (StarDict, DSL, Babylon, MDict, XDXF, DictD) for Node.js and the command line: the dictz program, with a small JavaScript API",
   "type": "module",
   "main": "./index.js",

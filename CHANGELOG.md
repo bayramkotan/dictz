@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] — 2026-12-24
+
 His words: "şimdi senden todo'daki her şeyi bitirmeni istiyorum. Desktop ve mobil de çok güzel bir şekilde hazırlamanı istiyorum."
 
 And on 2026-12-24: "Todo da ne varsa hepsini bitir. Eğitimleri çok güzel yap lütfen. Özellikle mobile app de"
