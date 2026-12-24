@@ -14,13 +14,13 @@ name: CI
 # main and a tag, which GitHub reports as two separate push events — reacting
 # to both produced two runs for every release.
 #
-# Required repository secrets (Settings -> Secrets and variables -> Actions):
-#   PYPI_API_TOKEN        PyPI API token (pypi-...)
+# Required repository secret (Settings -> Secrets and variables -> Actions):
 #   CARGO_REGISTRY_TOKEN  crates.io API token
-# A tag release fails within seconds with a clear message if either is missing.
+# A tag release fails within seconds with a clear message if it is missing.
+# PyPI and npm need none: both sites trust this workflow (Trusted Publishing).
 # In a mirror of the repository (another owner, e.g. the family accounts the
-# releases are built in since 0.2.9) missing secrets only skip the two
-# publish jobs: the binaries and the GitHub release are still made.
+# releases are built in since 0.2.9) the publish jobs are
+# skipped: the binaries and the GitHub release are still made.
 
 # The Actions list shows each run under the tagged commit's TITLE (its first
 # line only), so the list reads version by version: "v0.0.9: <short title>".
@@ -70,28 +70,21 @@ jobs:
       - name: Check secrets
         id: secrets
         env:
-          PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
-          if [ -n "$PYPI_API_TOKEN" ] && [ -n "$CARGO_REGISTRY_TOKEN" ]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "publish=false" >> "$GITHUB_OUTPUT"
+          # PyPI and npm need no secret: both trust this workflow (Trusted
+          # Publishing), and only in bayramkotan/dictz
           if [ "$GITHUB_REPOSITORY_OWNER" != "bayramkotan" ]; then
-            echo "::warning::A mirror without PyPI / crates.io secrets: binaries and the GitHub release only."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::A mirror publishes no packages: binaries and the GitHub release only."
             exit 0
-          fi
-          missing=0
-          if [ -z "$PYPI_API_TOKEN" ]; then
-            echo "::error::PYPI_API_TOKEN secret is not set. Create a token at https://pypi.org/manage/account/token/ and add it under Settings -> Secrets and variables -> Actions."
-            missing=1
           fi
           if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "::error::CARGO_REGISTRY_TOKEN secret is not set. Create a token at https://crates.io/settings/tokens and add it under Settings -> Secrets and variables -> Actions."
-            missing=1
+            exit 1
           fi
-          exit $missing
+          echo "publish=true" >> "$GITHUB_OUTPUT"
       - name: Check tag matches source versions
         run: |
           tag="${GITHUB_REF_NAME#v}"
@@ -278,7 +271,7 @@ jobs:
           dictz --selftest
 
   # ===================================================================
-  # 5) Publish to PyPI — tag only, API token
+  # 5) Publish to PyPI — tag only, Trusted Publishing
   # ===================================================================
   publish-pypi:
     name: Publish to PyPI
@@ -286,6 +279,12 @@ jobs:
     needs: [preflight, test, install-smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # PyPI Trusted Publishing (OIDC): pypi.org trusts bayramkotan / dictz /
+    # ci.yml, no token that can expire (0.4.3 stopped at 403 because of one).
+    # It names no GitHub environment, and neither does the publisher there.
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -299,7 +298,6 @@ jobs:
       - name: Upload to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          password: ${{ secrets.PYPI_API_TOKEN }}
           skip-existing: true
           print-hash: true
       - uses: actions/upload-artifact@v4

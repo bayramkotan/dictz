@@ -10,14 +10,15 @@ Everything is driven by one workflow, `.github/workflows/ci.yml`.
 
 ## One-time setup
 
-Add two repository secrets at **Settings → Secrets and variables → Actions → New repository secret**:
+PyPI and npm use **Trusted Publishing**: no token, the site trusts this workflow. On https://pypi.org/manage/project/dictz/settings/publishing/ add a GitHub publisher with owner `bayramkotan`, repository `dictz`, workflow `ci.yml`, environment left empty (npmjs.com: the same values).
+
+crates.io needs one repository secret at **Settings → Secrets and variables → Actions → New repository secret**:
 
 | Secret | Where to get it |
 |---|---|
-| `PYPI_API_TOKEN` | https://pypi.org/manage/account/token/ → Add API token → scope: project `dictz` |
 | `CARGO_REGISTRY_TOKEN` | https://crates.io/settings/tokens → New Token → scopes `publish-new`, `publish-update` (the crates.io account needs a verified e-mail) |
 
-If either secret is missing, the `preflight` job fails within seconds with a message naming it — nothing is half-published.
+If it is missing, the `preflight` job fails within seconds with a message naming it — nothing is half-published.
 
 ## Cutting a release
 

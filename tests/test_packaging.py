@@ -136,19 +136,21 @@ def test_ci_workflow_selftests_every_binary() -> None:
     assert "dictz --selftest" in text                                    # pip install
 
 
-def test_ci_workflow_uses_token_secrets_not_oidc_environments() -> None:
-    """PyPI and crates.io publish with API-token secrets; no GitHub
-    environments / PyPI OIDC publisher setup is required (that setup caused
-    invalid-publisher errors). Only npm uses Trusted Publishing (OIDC): its
-    token kept asking for a one-time password (0.4.1)."""
+def test_ci_workflow_publishes_to_pypi_and_npm_without_a_token() -> None:
+    """PyPI and npm trust this workflow (Trusted Publishing, OIDC): the npm
+    token kept asking for a one-time password (0.4.1) and the PyPI token had
+    stopped working on release day (0.4.3, 403). No GitHub environment: the
+    publishers on both sites name none. crates.io keeps its API token."""
     text = CI_YML.read_text(encoding="utf-8")
-    assert "secrets.PYPI_API_TOKEN" in text
+    assert "PYPI_API_TOKEN" not in text
     assert "secrets.CARGO_REGISTRY_TOKEN" in text
     assert "environment:" not in text
     jobs = _load_yaml(CI_YML)["jobs"]
     with_oidc = [n for n, j in jobs.items() if (j.get("permissions") or {}).get("id-token") == "write"]
-    assert with_oidc == ["publish-npm"]
-    assert text.count("id-token: write") == 1
+    assert with_oidc == ["publish-pypi", "publish-npm"]
+    assert text.count("id-token: write") == 2
+    upload = [s for s in jobs["publish-pypi"]["steps"] if "pypi-publish" in str(s.get("uses"))]
+    assert len(upload) == 1 and "password" not in upload[0]["with"]
 
 
 def test_ci_workflow_preflight_fails_fast_on_missing_secrets() -> None:
