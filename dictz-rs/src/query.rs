@@ -14,7 +14,7 @@ use crate::{Dictionary, DictionaryEntry, DictzError};
 
 /// File extensions that can be opened.
 pub fn supported_extensions() -> &'static [&'static str] {
-    &[".bgl", ".dsl", ".ifo", ".index", ".mdx", ".xdxf"]
+    &[".bgl", ".dsl", ".ifo", ".index", ".mdx", ".slob", ".xdxf"]
 }
 
 /// Gives a word's base forms ([`QueryManager::phrase_parts`]).
@@ -39,6 +39,8 @@ pub fn open_dictionary(path: &Path) -> Result<Box<dyn Dictionary>, DictzError> {
         Ok(Box::new(crate::simple::SimpleDictionary::dictd(path)))
     } else if ext(".xdxf") || ext(".xdxf.dz") {
         Ok(Box::new(crate::simple::SimpleDictionary::xdxf(path)))
+    } else if ext(".slob") {
+        Ok(Box::new(crate::simple::SimpleDictionary::slob(path)))
     } else {
         Err(DictzError::Unsupported(path.display().to_string()))
     }
@@ -57,8 +59,11 @@ pub fn is_dictionary_file(path: &Path) -> bool {
         return Path::new(&format!("{base}.dict.dz")).exists()
             || Path::new(&format!("{base}.dict")).exists();
     }
+    if crate::dsl::ABBREVIATIONS.iter().any(|e| n.ends_with(e)) {
+        return false;
+    }
     [
-        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx",
+        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob",
     ]
     .iter()
     .any(|e| n.ends_with(e))

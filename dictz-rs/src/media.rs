@@ -76,6 +76,8 @@ pub struct MediaResolver {
     zips: Vec<PathBuf>,
     /// An MDict's `.mdd` files (`X.mdd`, `X.1.mdd` …; 0.3.5).
     mdds: Vec<PathBuf>,
+    /// A slob's own pictures (0.4.3).
+    slob: Option<PathBuf>,
     index: Arc<Mutex<HashMap<PathBuf, ZipIndex>>>,
 }
 
@@ -192,6 +194,10 @@ impl MediaResolver {
             dirs,
             zips,
             mdds,
+            slob: dict_path
+                .extension()
+                .is_some_and(|e| e.to_string_lossy().eq_ignore_ascii_case("slob"))
+                .then(|| dict_path.to_path_buf()),
             index: Arc::new(Mutex::new(HashMap::new())),
         }
     }
@@ -212,6 +218,11 @@ impl MediaResolver {
         }
         for z in &self.zips {
             if let Some(b) = self.read_from_zip(z, &rel_str) {
+                return Some(b);
+            }
+        }
+        if let Some(s) = &self.slob {
+            if let Some(b) = crate::slob::slob_lookup(s, &rel_str) {
                 return Some(b);
             }
         }

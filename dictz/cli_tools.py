@@ -6,6 +6,7 @@ edition's ``dictz-rs/src/cli_tools.rs``):
     dct convert SOURCE… -o FILE   convert, merge, filter, turn around, make a dictionary
     dct groups [ACTION] …         named sets of dictionaries
     dct serve                     the dictionaries as a local web service
+    dct learn [LANGUAGE [TOPIC]]  the picture course: topics, words, a lesson in the terminal
     dct doctor --fix              put right what is broken
 """
 from __future__ import annotations
@@ -14,6 +15,7 @@ import argparse
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 TOOL_COMMANDS = [
@@ -22,6 +24,7 @@ TOOL_COMMANDS = [
     ("convert", "convert, merge, filter or turn around dictionaries; make one from a word list"),
     ("groups", "named sets of dictionaries: list, show, set, add, drop, rename, delete, use"),
     ("serve", "the dictionaries as a local web page and JSON service"),
+    ("learn", "learn words by topic: 28 languages, lessons, days in a row"),
 ]
 GROUP_ACTIONS = ("list", "show", "set", "add", "drop", "rename", "delete", "use")
 
@@ -75,6 +78,16 @@ def add_parsers(add) -> None:
     gr.add_argument("action", nargs="?", default="list", choices=GROUP_ACTIONS)
     gr.add_argument("args", nargs="*", metavar="GROUP / DICTIONARY")
     gr.add_argument("--json", action="store_true")
+
+    le = add("learn")
+    le.add_argument("lang", nargs="?", default="", metavar="LANGUAGE", help="code of the language to learn: en, de, ja …")
+    le.add_argument("topic", nargs="?", default="", metavar="TOPIC", help="a topic: its name or number")
+    le.add_argument("--from", dest="source", default="", metavar="LANGUAGE",
+                    help="language of the explanations (default: the interface language)")
+    le.add_argument("-l", "--lesson", type=int, choices=(1, 2, 3), help="play this lesson of TOPIC in the terminal")
+    le.add_argument("--due", action="store_true", help="the words whose time to review has come")
+    le.add_argument("--json", action="store_true")
+    le.add_argument("--seed", type=int, default=None, help=argparse.SUPPRESS)
 
     sv = add("serve")
     sv.add_argument("-p", "--port", type=int, default=8765, metavar="N")
@@ -393,5 +406,113 @@ def fix_problems(ctx, problems: list, out) -> int:
     return left
 
 
+# ------------------------------------------------------------------ learn
+
+def cmd_learn(ctx, args) -> int:
+    from .core import course as crs
+    from .core import i18n
+
+    course = crs.load()
+    p = crs.Progress(ctx.data_dir)
+    for code in (args.lang, args.source):
+        if code and not course.has(code):
+            print(f"error: no course for {code!r}; there are: {' '.join(x for x, _ in course.langs)}", file=sys.stderr)
+            return 1
+    if not args.lang and not args.due:
+        if args.json:
+            _print_json([{"lang": x, "name": n, "learnt": p.learnt(x), "chosen": x == p.lang} for x, n in course.langs])
+            return 0
+        for x, n in course.langs:
+            k = p.learnt(x)
+            print(f"{'*' if x == p.lang else ' '} {x:<4} {n}" + (f"  ({k} learnt)" if k else ""))
+        print("\nTopics of a language: dictz learn LANGUAGE")
+        return 0
+    lang = args.lang or p.lang
+    if not lang:
+        print("error: which language? For example: dictz learn en", file=sys.stderr)
+        return 2
+    native = args.source or crs.explained_in(course, lang, i18n.current())
+
+    def rows(words) -> None:
+        if args.json:
+            _print_json([{"word": w.of(lang), "reading": w.reading(lang), "meaning": w.of(native)} for w in words])
+            return
+        for w in words:
+            r = w.reading(lang)
+            print(w.of(lang) + (f" [{r}]" if r else "") + f" = {w.of(native)}")
+
+    if args.due:
+        rows(p.due(course, lang))
+        return 0
+    if not args.topic:
+        if args.json:
+            _print_json([{"topic": u.id, "title": i18n.t(u.title), "words": len(u.words),
+                          "stars": [p.stars_of(lang, u.id, k) for k in range(crs.LESSONS)]} for u in course.units])
+            return 0
+        print(f"{course.name(lang)}: {p.learnt(lang)} learnt, {p.streak_now()} days in a row")
+        for i, u in enumerate(course.units, 1):
+            stars = " ".join("*" * n + "-" * (3 - n) for n in (p.stars_of(lang, u.id, k) for k in range(crs.LESSONS)))
+            print(f"{i:>2}  {stars}  {u.id:<11} {i18n.t(u.title)}")
+        print(f"\nA lesson: dictz learn {lang} TOPIC --lesson 1")
+        return 0
+    unit = course.unit(args.topic)
+    if unit is None:
+        print(f"error: no topic {args.topic!r} (see `dictz learn {lang}`)", file=sys.stderr)
+        return 1
+    if args.lesson is None:
+        rows(unit.words)
+        return 0
+    seed = args.seed if args.seed is not None else int(time.time())
+    return _lesson(crs, p, unit, args.lesson - 1, lang, native, seed)
+
+
+def _lesson(crs, p, unit, lesson: int, lang: str, native: str, seed: int) -> int:
+    """A lesson in the terminal: numbers to choose, words to type."""
+    steps = [s for s in crs.plan(unit, lesson, lang, seed, voice=False) if s.ask != "match"]
+    dice = crs.Dice(seed + 1)
+    asked = right = 0
+    i = 0
+    while i < len(steps):
+        s = steps[i]
+        i += 1
+        word, meaning = s.word.of(lang), s.word.of(native)
+        if s.ask == "meet":
+            r = s.word.reading(lang)
+            print(f"\n  {word}" + (f" [{r}]" if r else "") + f" = {meaning}")
+            continue
+        if s.ask == "build":
+            print(f"\n{meaning} = ?   ({' '.join(s.letters)})")
+        else:
+            shown = [o.of(native if s.ask == "picture" else lang) for o in s.options]
+            print(f"\n{word if s.ask == 'picture' else meaning} = ?")
+            print("   " + "   ".join(f"{k}) {x}" for k, x in enumerate(shown, 1)))
+        print("> ", end="", flush=True)
+        line = sys.stdin.readline()
+        if not line:
+            print("\nstopped")
+            p.save()
+            return 0
+        line = line.strip()
+        if s.ask == "build":
+            ok = crs.same(line, word)
+        else:
+            ok = line == str(next(k for k, o in enumerate(s.options, 1) if o.id == s.word.id))
+        if not s.again:
+            asked += 1
+            right += ok
+        p.grade(lang, word, ok)
+        if ok:
+            print("right")
+        else:
+            print(f"no: {word} = {meaning}")
+            steps.append(crs.step(s.ask, s.word, unit, lang, dice, again=True))
+    stars = crs.stars_for(right, asked)
+    p.lang = lang
+    p.finish(lang, unit.id, lesson, stars)
+    p.save()
+    print(f"\n{'*' * stars}{'-' * (3 - stars)}  {right} of {asked} right")
+    return 0
+
+
 HANDLERS = {"search": cmd_search, "words": cmd_words, "convert": cmd_convert, "groups": cmd_groups,
-            "serve": cmd_serve}
+            "serve": cmd_serve, "learn": cmd_learn}

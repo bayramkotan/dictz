@@ -10,6 +10,7 @@ use clap::Subcommand;
 use serde_json::{json, Value};
 
 use super::{group, open_known, print_json, repr, resolve_target, Ctx, Out};
+use crate::course::{self, Ask, Progress, Unit, Word};
 use crate::groups::Groups;
 use crate::media::MediaResolver;
 use crate::{convert, fulltext, matching, repair, serve};
@@ -120,6 +121,33 @@ pub enum ToolCmd {
         /// open the page in the browser
         #[arg(long)]
         open: bool,
+    },
+    /// learn words by topic: 28 languages, lessons, days in a row
+    Learn {
+        /// code of the language to learn: en, de, ja …
+        #[arg(value_name = "LANGUAGE", default_value = "", hide_default_value = true)]
+        lang: String,
+        /// a topic: its name or number
+        #[arg(value_name = "TOPIC", default_value = "", hide_default_value = true)]
+        topic: String,
+        /// language of the explanations (default: the interface language)
+        #[arg(
+            long = "from",
+            value_name = "LANGUAGE",
+            default_value = "",
+            hide_default_value = true
+        )]
+        source: String,
+        /// play this lesson of TOPIC in the terminal
+        #[arg(short = 'l', long, value_parser = clap::value_parser!(u8).range(1..=3))]
+        lesson: Option<u8>,
+        /// the words whose time to review has come
+        #[arg(long)]
+        due: bool,
+        #[arg(long)]
+        json: bool,
+        #[arg(long, hide = true)]
+        seed: Option<u64>,
     },
 }
 
@@ -270,6 +298,15 @@ pub fn run(ctx: &mut Ctx, cmd: ToolCmd, out: &Out) -> i32 {
             group,
             open,
         } => serve_cmd(ctx, port, &host, group.as_deref(), open),
+        ToolCmd::Learn {
+            lang,
+            topic,
+            source,
+            lesson,
+            due,
+            json,
+            seed,
+        } => learn(ctx, &lang, &topic, &source, lesson, due, json, seed),
     }
 }
 
@@ -449,6 +486,222 @@ fn word_set(file: Option<&Path>) -> Option<HashSet<String>> {
             .filter(|l| !l.is_empty())
             .collect(),
     )
+}
+
+// ------------------------------------------------------------------ learn
+
+#[allow(clippy::too_many_arguments)]
+fn learn(
+    ctx: &Ctx,
+    lang: &str,
+    topic: &str,
+    source: &str,
+    lesson: Option<u8>,
+    due: bool,
+    as_json: bool,
+    seed: Option<u64>,
+) -> i32 {
+    let course = course::load();
+    let mut p = Progress::load(Some(&ctx.data_dir));
+    for code in [lang, source] {
+        if !code.is_empty() && !course.has(code) {
+            let all: Vec<&str> = course.langs.iter().map(|l| l.0.as_str()).collect();
+            eprintln!(
+                "error: no course for {}; there are: {}",
+                repr(code),
+                all.join(" ")
+            );
+            return 1;
+        }
+    }
+    if lang.is_empty() && !due {
+        if as_json {
+            let a: Vec<Value> = course
+                .langs
+                .iter()
+                .map(|(x, n)| json!({"lang": x, "name": n, "learnt": p.learnt(x), "chosen": *x == p.lang}))
+                .collect();
+            print_json(&Value::Array(a));
+            return 0;
+        }
+        for (x, n) in &course.langs {
+            let mark = if *x == p.lang { '*' } else { ' ' };
+            let k = match p.learnt(x) {
+                0 => String::new(),
+                k => format!("  ({k} learnt)"),
+            };
+            println!("{mark} {x:<4} {n}{k}");
+        }
+        println!("\nTopics of a language: dictz learn LANGUAGE");
+        return 0;
+    }
+    let lang = if lang.is_empty() {
+        p.lang.clone()
+    } else {
+        lang.to_string()
+    };
+    if lang.is_empty() {
+        eprintln!("error: which language? For example: dictz learn en");
+        return 2;
+    }
+    let native = if source.is_empty() {
+        course::explained_in(&lang, &crate::i18n::current())
+    } else {
+        source.to_string()
+    };
+    let rows = |words: &[Word]| {
+        if as_json {
+            let a: Vec<Value> = words
+                .iter()
+                .map(|w| json!({"word": w.of(&lang), "reading": w.reading(&lang), "meaning": w.of(&native)}))
+                .collect();
+            print_json(&Value::Array(a));
+            return;
+        }
+        for w in words {
+            println!("{}{} = {}", w.of(&lang), read_as(w, &lang), w.of(&native));
+        }
+    };
+    if due {
+        rows(&p.due(&lang));
+        return 0;
+    }
+    if topic.is_empty() {
+        let stars = |id: &str| -> Vec<u32> {
+            (0..course::LESSONS)
+                .map(|k| p.stars_of(&lang, id, k))
+                .collect()
+        };
+        if as_json {
+            let a: Vec<Value> = course
+                .units
+                .iter()
+                .map(|u| json!({"topic": u.id, "title": crate::i18n::tr(&u.title), "words": u.words.len(), "stars": stars(&u.id)}))
+                .collect();
+            print_json(&Value::Array(a));
+            return 0;
+        }
+        println!(
+            "{}: {} learnt, {} days in a row",
+            course.name(&lang),
+            p.learnt(&lang),
+            p.streak_now()
+        );
+        for (i, u) in course.units.iter().enumerate() {
+            let s: Vec<String> = stars(&u.id).into_iter().map(star_text).collect();
+            println!(
+                "{:>2}  {}  {:<11} {}",
+                i + 1,
+                s.join(" "),
+                u.id,
+                crate::i18n::tr(&u.title)
+            );
+        }
+        println!("\nA lesson: dictz learn {lang} TOPIC --lesson 1");
+        return 0;
+    }
+    let Some(unit) = course.unit(topic) else {
+        eprintln!("error: no topic {} (see `dictz learn {lang}`)", repr(topic));
+        return 1;
+    };
+    let Some(lesson) = lesson else {
+        rows(&unit.words);
+        return 0;
+    };
+    let seed = seed.unwrap_or_else(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1, |d| d.as_secs())
+    });
+    play(&mut p, unit, lesson as usize - 1, &lang, &native, seed)
+}
+
+/// ` [pinyin]` when the word has a reading.
+fn read_as(w: &Word, lang: &str) -> String {
+    match w.reading(lang) {
+        "" => String::new(),
+        r => format!(" [{r}]"),
+    }
+}
+
+fn star_text(n: u32) -> String {
+    "*".repeat(n as usize) + &"-".repeat(3 - n.min(3) as usize)
+}
+
+/// A lesson in the terminal: numbers to choose, words to type.
+fn play(p: &mut Progress, unit: &Unit, lesson: usize, lang: &str, native: &str, seed: u64) -> i32 {
+    use std::io::{BufRead, Write};
+    let mut steps: Vec<_> = course::plan(unit, lesson, lang, seed, false)
+        .into_iter()
+        .filter(|s| s.ask != Ask::Match)
+        .collect();
+    let mut dice = course::Dice::new(seed + 1);
+    let (mut asked, mut right, mut i) = (0, 0, 0);
+    while i < steps.len() {
+        let s = steps[i].clone();
+        i += 1;
+        let (word, meaning) = (s.word.of(lang), s.word.of(native));
+        if s.ask == Ask::Meet {
+            println!("\n  {word}{} = {meaning}", read_as(&s.word, lang));
+            continue;
+        }
+        if s.ask == Ask::Build {
+            println!("\n{meaning} = ?   ({})", s.letters.join(" "));
+        } else {
+            let (asks, shown) = if s.ask == Ask::Picture {
+                (word, native)
+            } else {
+                (meaning, lang)
+            };
+            println!("\n{asks} = ?");
+            let l: Vec<String> = s
+                .options
+                .iter()
+                .enumerate()
+                .map(|(k, o)| format!("{}) {}", k + 1, o.of(shown)))
+                .collect();
+            println!("   {}", l.join("   "));
+        }
+        print!("> ");
+        let _ = std::io::stdout().flush();
+        let mut line = String::new();
+        if std::io::stdin().lock().read_line(&mut line).unwrap_or(0) == 0 {
+            println!("\nstopped");
+            let _ = p.save();
+            return 0;
+        }
+        let line = line.trim();
+        let ok = if s.ask == Ask::Build {
+            course::same(line, word)
+        } else {
+            s.options
+                .iter()
+                .position(|o| o.id == s.word.id)
+                .map(|k| (k + 1).to_string())
+                .as_deref()
+                == Some(line)
+        };
+        if !s.again {
+            asked += 1;
+            right += ok as usize;
+        }
+        p.grade(lang, word, ok);
+        if ok {
+            println!("right");
+        } else {
+            println!("no: {word} = {meaning}");
+            steps.push(course::step(s.ask, &s.word, unit, lang, &mut dice, true));
+        }
+    }
+    let stars = course::stars_for(right, asked);
+    p.lang = lang.into();
+    p.finish(lang, &unit.id, lesson, stars);
+    if let Err(e) = p.save() {
+        eprintln!("error: {e}");
+        return 1;
+    }
+    println!("\n{}  {right} of {asked} right", star_text(stars));
+    0
 }
 
 // ------------------------------------------------------------------ groups

@@ -915,6 +915,26 @@ class ToolsMixin:
         self._refresh_dictionary_bar()
         self._rerun_current()
 
+    def _learn(self) -> None:
+        """The picture course (``ui/learn_window.py``)."""
+        from ..core import voices
+        from .learn_window import LearnWindow
+
+        w = getattr(self, "_learn_window", None)
+        if w is None:
+            def can_hear(lang: str) -> bool:
+                if not (self.prefs["voice.enabled"] and voices.available()):
+                    return False
+                key = voices.chosen(self.prefs["voice.voices"], lang)
+                return bool(key) and key != "off" and voices.installed(key, voices.folder(self.prefs))
+
+            w = self._learn_window = LearnWindow(
+                self.query_manager.data_dir, lambda lang, word: self._reader().say(lang, word, self._learn_window),
+                can_hear, self)
+        w.show()
+        w.raise_()
+        w.activateWindow()
+
     def _repair_dialog(self) -> None:
         dlg = RepairDialog(self.query_manager, self.prefs, self)
         dlg.data_fixed.connect(self._reopen_fixed)

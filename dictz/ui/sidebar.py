@@ -124,6 +124,19 @@ class Sidebar(QDockWidget):
     export_favorites_requested = Signal()
     search_requested = Signal()  # the Enter button beside the search box
 
+    def toggle_keyboard(self) -> None:
+        """The on-screen keyboard under the search box (``ui/keyboard.py``)."""
+        if self._keyboard is None:
+            from .keyboard import Keyboard
+
+            self._keyboard = Keyboard(self.search_box, self.window())
+        k = self._keyboard
+        if k.isVisible():
+            k.hide()
+            return
+        k.move(self.search_box.mapToGlobal(self.search_box.rect().bottomLeft()))
+        k.show()
+
     def __init__(self, parent: QWidget | None = None):
         super().__init__(t("Kenar çubuğu"), parent)
         self.setFeatures(
@@ -146,6 +159,13 @@ class Sidebar(QDockWidget):
         self.search_box.setObjectName("search_box")
         self.search_box.setClearButtonEnabled(True)
         row.addWidget(self.search_box, 1)
+        self.keyboard_btn = QToolButton()
+        self.keyboard_btn.setAutoRaise(True)
+        self.keyboard_btn.setIcon(icon("keyboard"))
+        self.keyboard_btn.setToolTip(t("Ekran klavyesi"))
+        self.keyboard_btn.clicked.connect(self.toggle_keyboard)
+        self._keyboard = None
+        row.addWidget(self.keyboard_btn)
         self.enter_btn = QToolButton()
         self.enter_btn.setObjectName("search_enter")
         self.enter_btn.setAutoRaise(True)

@@ -29,6 +29,10 @@ pub(super) enum Tool {
     Convert,
     Own,
     Repair,
+    /// The picture course.
+    Learn,
+    /// The on-screen keyboard.
+    Keyboard,
 }
 
 enum SearchMsg {
@@ -283,6 +287,8 @@ impl DictzApp {
                     ..Default::default()
                 };
             }
+            Tool::Learn => self.open_learn(),
+            Tool::Keyboard => self.keyboard.open = !self.keyboard.open,
             Tool::Repair => {
                 self.tools.repair.open = true;
                 self.start_check(ctx);
@@ -1072,5 +1078,7 @@ impl DictzApp {
         self.convert_window(ctx);
         self.own_window(ctx);
         self.repair_window(ctx);
+        self.learn_window(ctx);
+        self.keyboard_window(ctx, actions);
     }
 }

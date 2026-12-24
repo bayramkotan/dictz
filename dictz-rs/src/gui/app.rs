@@ -33,6 +33,8 @@ use super::{audio, fonts, system, voice};
 use crate::scantext::{clean_scan_text, DoubleCopy};
 
 mod extras;
+mod keyboard;
+mod learn;
 mod tools;
 use tools::Tool;
 
@@ -342,6 +344,10 @@ impl Default for Popup {
 pub struct DictzApp {
     qm: QueryManager,
     tools: tools::Tools,
+    /// The picture course (app/learn.rs).
+    learn: learn::Learn,
+    /// The on-screen keyboard (app/keyboard.rs).
+    keyboard: keyboard::Keyboard,
     history: Option<HistoryStore>,
     prefs: Preferences,
     data_dir: PathBuf,
@@ -500,6 +506,8 @@ impl DictzApp {
         let mut app = Self {
             qm: QueryManager::new(index),
             tools: Default::default(),
+            learn: Default::default(),
+            keyboard: Default::default(),
             history,
             data_dir,
             loader: None,
@@ -3068,12 +3076,13 @@ impl DictzApp {
                     .set_title(tr("Sözlük dosyası seçin"))
                     .add_filter(
                         tr("Tüm sözlükler"),
-                        &["ifo", "dsl", "dz", "bgl", "index", "xdxf", "mdx"],
+                        &["ifo", "dsl", "dz", "bgl", "index", "xdxf", "mdx", "slob"],
                     )
                     .add_filter("StarDict", &["ifo"])
                     .add_filter(tr("DSL / Lingvo"), &["dsl", "dz"])
                     .add_filter(tr("Babylon"), &["bgl"])
                     .add_filter("DictD", &["index"])
+                    .add_filter("Slob / Aard 2", &["slob"])
                     .add_filter("XDXF", &["xdxf", "dz"])
                     .add_filter("MDict", &["mdx"])
                     .add_filter(tr("Tüm dosyalar"), &["*"])
@@ -3542,6 +3551,12 @@ impl DictzApp {
                 if item(ui, &tr("Makalelerin içinde ara…"), &k("search_articles")) {
                     actions.push(Action::Tool(Tool::Articles(String::new())));
                 }
+                if item(ui, &tr("Resimli dersler"), &k("learn")) {
+                    actions.push(Action::Tool(Tool::Learn));
+                }
+                if item(ui, &tr("Ekran klavyesi"), &k("keyboard")) {
+                    actions.push(Action::Tool(Tool::Keyboard));
+                }
                 if item(ui, &tr("Sayfada bul…"), &k("find")) {
                     actions.push(Action::OpenFind);
                 }
@@ -3913,6 +3928,10 @@ impl DictzApp {
                 if uiicons::button(ui, "sound", &tip, false, !sounds.is_empty() || can_say).clicked() {
                     actions.push(Action::PlayNextSound);
                 }
+                let tip = format!("{} (Ctrl+Shift+E)", tr("Resimli dersler"));
+                if uiicons::button(ui, "learn", &tip, self.learn.open, true).clicked() {
+                    actions.push(Action::Tool(Tool::Learn));
+                }
                 if uiicons::button(ui, "random", &tr("Rastgele kelime (Ctrl+R)"), false, true)
                     .clicked()
                 {
@@ -3945,6 +3964,17 @@ impl DictzApp {
                         None => ui.add(egui::Button::new("⏎").min_size(egui::vec2(button, 24.0))),
                     }
                     .on_hover_text(tr("Ara (Enter)"));
+                    if uiicons::button(
+                        ui,
+                        "keyboard",
+                        &tr("Ekran klavyesi"),
+                        self.keyboard.open,
+                        true,
+                    )
+                    .clicked()
+                    {
+                        self.keyboard.open = !self.keyboard.open;
+                    }
                     let out = egui::TextEdit::singleline(&mut self.search)
                         .hint_text(tr("Bir kelime ara…   (Ctrl+F)"))
                         .desired_width(f32::INFINITY)
@@ -3975,7 +4005,7 @@ impl DictzApp {
                 )));
             out.state.store(ui.ctx(), id);
         }
-        if resp.changed() {
+        if resp.changed() || std::mem::take(&mut self.keyboard.typed) {
             self.edited_at = Some(Instant::now());
             self.show_suggestions = true;
             self.sidebar_tab = SidebarTab::Search; // typing brings the word list back

@@ -67,7 +67,10 @@ def test_add_lookup_and_manage(data_dir, capsys) -> None:
     # -r also finds stardict/sample.ifo (the synonym sample), dictd/, sample.xdxf (0.3.4) and mdict/ (0.3.5)
     assert rows == {"dictz parity BGL — Türkçe": False, "dictz parity sample": False, "Synonym Test": False,
                     "dictz parity DictD": False, "dictz parity XDXF": False,
-                    "dictz parity MDict": False, "dictz parity MDict 1.2": False}
+                    "dictz parity MDict": False, "dictz parity MDict 1.2": False,
+                    # abrv/ and slob/ (0.4.3)
+                    "Abbreviations": False, "Slob örneği": False, "Slob örneği (2)": False,
+                    "Slob örneği (3)": False, "Slob örneği (4)": False}
     run(capsys, "enable", "sample")
     rc, out, _ = run(capsys, "move", "sample", "top")
     assert out.strip() == "dictz parity sample: position 1"

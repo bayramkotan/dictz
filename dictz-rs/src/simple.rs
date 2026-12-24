@@ -294,6 +294,11 @@ impl SimpleDictionary {
         Self::new(path.as_ref(), "xdxf", read_xdxf)
     }
 
+    /// A slob (Aard 2, 0.4.3).
+    pub fn slob(path: impl AsRef<Path>) -> Self {
+        Self::new(path.as_ref(), "slob", crate::slob::read_slob)
+    }
+
     fn new(path: &Path, format: &str, reader: fn(&Path) -> Result<Parsed, DictzError>) -> Self {
         let meta = DictionaryMetadata {
             name: path

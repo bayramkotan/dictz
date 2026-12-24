@@ -645,6 +645,11 @@ fn dictd_and_xdxf_like_python() {
     for (key, path) in [
         ("dictd", dir.join("dictd/sample.index")),
         ("xdxf", dir.join("sample.xdxf")),
+        ("slob", dir.join("slob/sample-lzma2.slob")),
+        ("slob", dir.join("slob/sample-zlib.slob")),
+        ("slob", dir.join("slob/sample-bz2.slob")),
+        ("slob", dir.join("slob/sample-none.slob")),
+        ("abrv", dir.join("abrv/words.dsl")),
     ] {
         assert!(dictz::query::is_dictionary_file(&path));
         let mut d = dictz::query::open_dictionary(&path).unwrap();
@@ -660,6 +665,53 @@ fn dictd_and_xdxf_like_python() {
                                      "target": m.target_language, "entries": entries});
         assert_eq!(got, g[key], "{key}");
     }
+}
+
+/// LZO blocks, the pictures inside a slob, abbreviation files (0.4.3).
+#[test]
+fn lzo_slob_pictures_abbreviations() {
+    use base64_lite as b64;
+    use md5::Digest;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/data/parity");
+    let g: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("lzo_samples.json")).unwrap())
+            .unwrap();
+    for c in g.as_array().unwrap() {
+        let packed = b64(c[0].as_str().unwrap());
+        let out = dictz::mdict::lzo1x(&packed).unwrap();
+        assert_eq!(out.len() as u64, c[1].as_u64().unwrap());
+        let sum: String = md5::Md5::digest(&out)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(sum, c[2].as_str().unwrap());
+        // a cut block is an error, never a crash
+        for n in [0, 1, packed.len() / 2, packed.len() - 1] {
+            assert!(dictz::mdict::lzo1x(&packed[..n]).is_none());
+        }
+    }
+    let slob = dir.join("slob/sample-lzma2.slob");
+    let r = dictz::media::MediaResolver::for_dictionary(&slob);
+    assert_eq!(r.read("img/apple.png").map(|b| b.len()), Some(69));
+    assert!(r.read("img/none.png").is_none());
+    assert!(!dictz::query::is_dictionary_file(
+        &dir.join("abrv/words_abrv.dsl")
+    ));
+}
+
+fn base64_lite(s: &str) -> Vec<u8> {
+    const A: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let (mut out, mut n, mut bits) = (Vec::new(), 0u32, 0);
+    for v in s.chars().filter_map(|c| A.find(c)) {
+        n = (n << 6) | v as u32;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((n >> bits) as u8);
+            n &= (1 << bits) - 1;
+        }
+    }
+    out
 }
 
 /// MDict .mdx and .mdd read the same in both editions (0.3.5).

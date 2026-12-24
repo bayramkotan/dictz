@@ -5,7 +5,7 @@
 //! Only the keys are read when the dictionary opens; a record block is
 //! decompressed when an article in it is shown (the last one is kept).
 //! `@@@LINK=word` shows that word's article; the same headword more than once
-//! gives one article with `<hr>` between. LZO blocks and record encryption
+//! gives one article with `<hr>` between. Record encryption
 //! are not supported and say so.
 
 use std::collections::HashMap;
@@ -94,7 +94,88 @@ fn bad(s: impl Into<String>) -> DictzError {
     DictzError::Malformed(s.into())
 }
 
-/// One stored / zlib block (4-byte type, 4-byte checksum, data).
+/// Unpack an LZO1X block (type 1 of older MDicts; 0.4.3). `None` = broken.
+pub fn lzo1x(data: &[u8]) -> Option<Vec<u8>> {
+    struct In<'a>(&'a [u8], usize);
+    impl In<'_> {
+        fn byte(&mut self) -> Option<usize> {
+            self.1 += 1;
+            self.0.get(self.1 - 1).map(|b| *b as usize)
+        }
+        /// A length continued in the next bytes (0 = 255 more).
+        fn longer(&mut self, low: usize) -> Option<usize> {
+            let mut n = 0;
+            loop {
+                match self.byte()? {
+                    0 => n += 255,
+                    b => return Some(n + low + b),
+                }
+            }
+        }
+        fn literal(&mut self, n: usize, out: &mut Vec<u8>) -> Option<()> {
+            out.extend_from_slice(self.0.get(self.1..self.1 + n)?);
+            self.1 += n;
+            Some(())
+        }
+    }
+    let mut input = In(data, 0);
+    let mut out = Vec::new();
+    // literals copied just before: 0 … 3, or 4 = a run
+    let mut state = 0;
+    if *data.first()? > 17 {
+        let n = input.byte()? - 17;
+        input.literal(n, &mut out)?;
+        state = n.min(4);
+    }
+    loop {
+        let t = input.byte()?;
+        let (mut back, n);
+        if t < 16 {
+            if state == 0 {
+                let run = if t == 0 { input.longer(15)? } else { t };
+                input.literal(run + 3, &mut out)?;
+                state = 4;
+                continue;
+            }
+            back = 1 + (t >> 2) + (input.byte()? << 2);
+            n = if state == 4 {
+                back += 0x800;
+                3
+            } else {
+                2
+            };
+            state = t & 3;
+        } else if t >= 64 {
+            back = 1 + ((t >> 2) & 7) + (input.byte()? << 3);
+            n = (t >> 5) + 1;
+            state = t & 3;
+        } else {
+            let mask = if t >= 32 { 31 } else { 7 };
+            let len = match t & mask {
+                0 => input.longer(mask)?,
+                l => l,
+            };
+            n = len + 2;
+            back = if t >= 32 { 1 } else { (t & 8) << 11 };
+            let low = input.byte()? | (input.byte()? << 8);
+            back += low >> 2;
+            state = low & 3;
+            if t < 32 {
+                if back == 0 {
+                    return Some(out);
+                }
+                back += 0x4000;
+            }
+        }
+        let from = out.len().checked_sub(back)?;
+        for i in 0..n {
+            out.push(out[from + i]); // may overlap what it writes
+        }
+        input.literal(state, &mut out)?;
+    }
+}
+
+/// One stored / LZO / zlib block (4-byte type, 4-byte checksum, data).
 fn block(data: &[u8]) -> Result<Vec<u8>, DictzError> {
     if data.len() < 8 {
         return Err(bad("short MDict block"));
@@ -108,7 +189,7 @@ fn block(data: &[u8]) -> Result<Vec<u8>, DictzError> {
                 .map_err(|e| bad(format!("MDict zlib: {e}")))?;
             Ok(out)
         }
-        1 => Err(bad("LZO-compressed MDict blocks are not supported yet")),
+        1 => lzo1x(&data[8..]).ok_or_else(|| bad("broken LZO block")),
         k => Err(bad(format!("unknown MDict block type {k}"))),
     }
 }

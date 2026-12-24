@@ -257,6 +257,8 @@ impl DictzApp {
                 "print" => Action::PrintArticle,
                 "find" => Action::OpenFind,
                 "search_articles" => Action::Tool(super::tools::Tool::Articles(String::new())),
+                "keyboard" => Action::Tool(super::tools::Tool::Keyboard),
+                "learn" => Action::Tool(super::tools::Tool::Learn),
                 "find_next" => Action::FindStep(1),
                 "find_prev" => Action::FindStep(-1),
                 "zoom_in" => Action::Zoom(0.1),

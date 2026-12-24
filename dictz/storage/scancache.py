@@ -20,6 +20,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from ..parsers.dsl import ABBREVIATIONS
+
 SCAN_CACHE_FILE = "scan_cache.json"
 RACY_NS = 2_000_000_000
 
@@ -33,7 +35,8 @@ def _is_dictionary_name(name: str, folder: Path | None = None) -> bool:
             return False
         base = name[: -len(".index")]
         return (folder / (base + ".dict.dz")).exists() or (folder / (base + ".dict")).exists()
-    return low.endswith((".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx"))
+    return (low.endswith((".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob"))
+            and not low.endswith(ABBREVIATIONS))
 
 
 class ScanCache:

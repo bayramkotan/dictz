@@ -4,6 +4,8 @@ Rust edition checks too."""
 import json
 from pathlib import Path
 
+import pytest
+
 from dictz.core.query_manager import QueryManager, is_dictionary_file
 from dictz.parsers.simple import DictdDictionary, XdxfDictionary, dictd_number
 
@@ -21,6 +23,34 @@ def test_golden():
     g = json.loads((DATA / "simple_golden.json").read_text(encoding="utf-8"))
     assert _dump(DictdDictionary(DATA / "dictd" / "sample.index")) == g["dictd"]
     assert _dump(XdxfDictionary(DATA / "sample.xdxf")) == g["xdxf"]
+    from dictz.parsers.dsl import DSLDictionary
+    from dictz.parsers.slob import SlobDictionary
+
+    for kind in ("lzma2", "zlib", "bz2", "none"):
+        assert _dump(SlobDictionary(DATA / "slob" / f"sample-{kind}.slob")) == g["slob"]
+    assert _dump(DSLDictionary(DATA / "abrv" / "words.dsl")) == g["abrv"]
+
+
+def test_lzo_slob_pictures_abbreviations():
+    """Blocks packed by the real LZO library; pictures inside a slob; an
+    abbreviation file is not a dictionary (0.4.3)."""
+    import base64
+    import hashlib
+
+    from dictz.core.media import MediaResolver
+    from dictz.parsers.mdict import MdictError, lzo1x
+
+    for packed, size, md5 in json.loads((DATA / "lzo_samples.json").read_text()):
+        raw = base64.b64decode(packed)
+        out = lzo1x(raw)
+        assert (len(out), hashlib.md5(out).hexdigest()) == (size, md5)
+        for n in (0, 1, len(raw) // 2, len(raw) - 1):
+            with pytest.raises(MdictError):
+                lzo1x(raw[:n])
+    r = MediaResolver(DATA / "slob" / "sample-zlib.slob")
+    assert len(r.read("img/apple.png")) == 69 and r.read("img/none.png") is None
+    assert is_dictionary_file(DATA / "slob" / "sample-bz2.slob")
+    assert not is_dictionary_file(DATA / "abrv" / "words_abrv.dsl")
 
 
 def test_numbers_and_files(tmp_path):

@@ -52,6 +52,7 @@ pub mod center;
 pub mod cli;
 #[cfg(feature = "center")]
 pub mod convert;
+pub mod course;
 pub mod desktop;
 pub mod dictdata;
 pub mod dictident;
@@ -90,6 +91,7 @@ pub mod serve;
 pub mod settings;
 pub mod shortcuts;
 pub mod simple;
+pub mod slob;
 #[cfg(feature = "center")]
 pub mod sources;
 pub mod stardict;

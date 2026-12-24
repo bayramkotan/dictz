@@ -9,9 +9,10 @@ from pathlib import Path
 
 from ..parsers.babylon import BabylonDictionary
 from ..parsers.base import Dictionary, DictionaryEntry
-from ..parsers.dsl import DSLDictionary
+from ..parsers.dsl import ABBREVIATIONS, DSLDictionary
 from ..parsers.mdict import MdictDictionary
 from ..parsers.simple import DictdDictionary, XdxfDictionary
+from ..parsers.slob import SlobDictionary
 from ..parsers.stardict import StarDictDictionary
 from ..storage.indexer import IndexStore
 from . import fuzzy as _fuzzy
@@ -25,6 +26,7 @@ _PARSER_REGISTRY: dict[str, type[Dictionary]] = {
     ".index": DictdDictionary,  # 0.3.4
     ".xdxf": XdxfDictionary,
     ".mdx": MdictDictionary,  # 0.3.5
+    ".slob": SlobDictionary,  # 0.4.3
 }
 
 # Suggestions are filled up with fuzzy matches when fewer prefix hits exist.
@@ -54,7 +56,9 @@ def is_dictionary_file(path: Path | str) -> bool:
     if name.endswith(".index"):
         base = str(path)[: -len(".index")]
         return Path(base + ".dict.dz").exists() or Path(base + ".dict").exists()
-    return name.endswith((".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx"))
+    if name.endswith(ABBREVIATIONS):
+        return False
+    return name.endswith((".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob"))
 
 
 def scan_folder(folder: Path | str, recursive: bool = True) -> list[Path]:

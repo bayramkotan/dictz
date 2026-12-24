@@ -91,6 +91,16 @@
    "Makalelerin içinde ara…"
   ],
   [
+   "learn",
+   "Ctrl+Shift+E",
+   "Resimli dersler"
+  ],
+  [
+   "keyboard",
+   "Ctrl+Shift+K",
+   "Ekran klavyesi"
+  ],
+  [
    "find_next",
    "F3",
    "Sonraki eşleşme"
@@ -207,6 +217,8 @@
   "print": "",
   "find": "Ctrl+Shift+F",
   "search_articles": "Ctrl+Shift+S",
+  "learn": "Ctrl+Shift+E",
+  "keyboard": "Ctrl+Shift+K",
   "find_next": "F3",
   "find_prev": "Shift+F3",
   "zoom_in": "Ctrl+=",
@@ -310,6 +322,14 @@
   [
    "Ctrl+Shift+S",
    "Makalelerin içinde ara…"
+  ],
+  [
+   "Ctrl+Shift+E",
+   "Resimli dersler"
+  ],
+  [
+   "Ctrl+Shift+K",
+   "Ekran klavyesi"
   ],
   [
    "F3",

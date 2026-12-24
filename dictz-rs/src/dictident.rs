@@ -403,7 +403,8 @@ fn stem(path: &Path) -> String {
         .unwrap_or_default();
     let low = name.to_lowercase();
     for ext in [
-        ".dsl.dz", ".dsl", ".ifo", ".bgl", ".xdxf.dz", ".xdxf", ".index", ".mdx", ".dz", ".gz",
+        ".dsl.dz", ".dsl", ".ifo", ".bgl", ".xdxf.dz", ".xdxf", ".index", ".mdx", ".slob", ".dz",
+        ".gz",
     ] {
         if low.ends_with(ext) && name.len() >= ext.len() {
             return name[..name.len() - ext.len()].to_string();

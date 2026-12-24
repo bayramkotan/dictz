@@ -31,6 +31,8 @@ const ICONS: &[(&str, &[u8])] = &[
     ("new", include_bytes!("../uiicons/new.png")),
     ("open", include_bytes!("../uiicons/open.png")),
     ("pin", include_bytes!("../uiicons/pin.png")),
+    ("keyboard", include_bytes!("../uiicons/keyboard.png")),
+    ("learn", include_bytes!("../uiicons/learn.png")),
     ("random", include_bytes!("../uiicons/random.png")),
     ("refresh", include_bytes!("../uiicons/refresh.png")),
     ("remove", include_bytes!("../uiicons/remove.png")),
@@ -91,6 +93,13 @@ pub fn image(
         .fit_to_exact_size(egui::vec2(size, size))
         .tint(tint),
     )
+}
+
+/// Draw the icon into `rect`.
+pub fn paint(ui: &egui::Ui, name: &str, rect: egui::Rect, tint: Color32) {
+    if let Some(img) = image(ui.ctx(), name, rect.width(), tint) {
+        img.paint_at(ui, rect);
+    }
 }
 
 /// Make the buttons in `ui` flat (no fill or border until hovered).

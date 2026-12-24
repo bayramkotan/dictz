@@ -30,6 +30,8 @@ pub struct Style {
     pub color: Option<Rgb>,
     /// Link target (`bword://word`, `http://…`, `sound://…`).
     pub link: Option<String>,
+    /// Shown when the mouse is over it (an abbreviation's meaning, 0.4.3).
+    pub tip: Option<String>,
     /// Relative size (1.0 = normal).
     pub scale: f32,
 }
@@ -796,6 +798,7 @@ pub fn parse(html: &str) -> Vec<Line> {
                 for c in cls.split_whitespace() {
                     match c {
                         "dz-pos" | "p" if c == "dz-pos" || name == "i" => {
+                            st.tip = attr("title").filter(|t| !t.is_empty());
                             st.italic = true;
                             st.color = Some([0xB4, 0x6A, 0x08]);
                         }

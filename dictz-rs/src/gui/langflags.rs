@@ -6,6 +6,11 @@ use std::collections::HashMap;
 
 use eframe::egui::{self, TextureHandle};
 
+/// Is there a flag for `code` (Swahili and Kurdish have none)?
+pub fn has(code: &str) -> bool {
+    crate::i18n::LANGUAGES.iter().any(|l| l.0 == code)
+}
+
 /// The PNG of the flag shown for language `code`.
 pub fn flag_png(code: &str) -> &'static [u8] {
     match code {

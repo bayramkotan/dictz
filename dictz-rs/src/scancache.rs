@@ -33,8 +33,11 @@ fn is_dictionary_name(name: &str, folder: Option<&Path>) -> bool {
         return dir.join(format!("{base}.dict.dz")).exists()
             || dir.join(format!("{base}.dict")).exists();
     }
+    if crate::dsl::ABBREVIATIONS.iter().any(|e| l.ends_with(e)) {
+        return false;
+    }
     [
-        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx",
+        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob",
     ]
     .iter()
     .any(|e| l.ends_with(e))

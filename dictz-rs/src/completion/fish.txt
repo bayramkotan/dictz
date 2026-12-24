@@ -45,6 +45,7 @@ complete -c dictz -n '__fish_use_subcommand' -a words -d 'list headwords by wild
 complete -c dictz -n '__fish_use_subcommand' -a convert -d 'convert, merge, filter or turn around dictionaries; make one from a word list'
 complete -c dictz -n '__fish_use_subcommand' -a groups -d 'named sets of dictionaries: list, show, set, add, drop, rename, delete, use'
 complete -c dictz -n '__fish_use_subcommand' -a serve -d 'the dictionaries as a local web page and JSON service'
+complete -c dictz -n '__fish_use_subcommand' -a learn -d 'learn words by topic: 28 languages, lessons, days in a row'
 complete -c dictz -n '__fish_use_subcommand' -a help -d 'show help'
 complete -c dictz -n '__fish_seen_subcommand_from lookup l remove rm enable disable move info reindex dump random' -a '(dictz dicts --names 2>/dev/null)'
 complete -c dictz -n '__fish_seen_subcommand_from config' -a 'list get set reset path export import'

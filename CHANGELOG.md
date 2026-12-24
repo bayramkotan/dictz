@@ -9,7 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 His words: "şimdi senden todo'daki her şeyi bitirmeni istiyorum. Desktop ve mobil de çok güzel bir şekilde hazırlamanı istiyorum."
 
+And on 2026-12-24: "Todo da ne varsa hepsini bitir. Eğitimleri çok güzel yap lütfen. Özellikle mobile app de"
+
 ### Added (both editions, the same files and results)
+- **Picture lessons** — the toolbar's cap, Düzen → *Resimli dersler* (Ctrl+Shift+E): 19 topics (greetings, family, numbers, colours, food, animals, home, body, clothes, nature, weather, travel, city, jobs, feelings …), 154 words with pictures, in **28 languages**, any one learnt from any other, without a dictionary and without the internet. Each topic has three lessons: a new word with its picture, which picture, which word, listening, letters to put in order, pairs; a missed word comes again; stars, days in a row, a review when words are due. Pinyin, kana and a transliteration where they help. The same lessons as on the phone.
+- **`dct learn`** — the languages; `dct learn en` the topics; `dct learn en fruit` its words; `--lesson 1` a lesson in the terminal; `--due`, `--from`, `--json`.
+- **On-screen keyboard** — beside the search box (Ctrl+Shift+K): Ottoman Turkish, Arabic, Persian, Urdu, Sorani, Hebrew, Russian, Ukrainian, Kazakh, Kyrgyz, Greek, Hindi, kana, the accented letters of nine languages, IPA.
+- **Slob dictionaries (Aard 2, `.slob`)** — lzma2, zlib, bz2 or stored; links between words and the pictures inside the file work.
+- **MDict with LZO blocks** (older `.mdx` / `.mdd`) opens.
+- **DSL abbreviations** — `NAME_abrv.dsl` beside `NAME.dsl` is no longer listed as a dictionary: the mouse over *n.*, *Brit.* … shows what it stands for.
 - **Search inside the articles** — Düzen → *Makalelerin içinde ara…* (Ctrl+Shift+S), the not-found page's link and `dct search WORDS`: every word, one of them, an exact phrase or words close together; `wor*` = a beginning, `-word` = without. Each dictionary gets a small index of its own (`fulltext/<id>.db`) the first time it is searched, with a progress bar and *Durdur*; Chinese and Japanese work without spaces; accents do not matter.
 - **Dictionary groups** — *Sözlükler → Grupları düzenle…*; with at least one group a chooser stands left of the dictionary icons. `dct groups list | show | set | add | drop | rename | delete | use`, and `-g GROUP` for `lookup`, `search`, `words`, `serve`. Kept in `groups.json`.
 - **Convert, merge, filter, turn around** — *Sözlükler → Dönüştür veya birleştir…* and `dct convert`: any dictionary dictz reads, or a `.tsv` / `.csv` / `.json` / `.txt` word list, to StarDict, DSL, TSV, CSV, JSON, HTML or TXT, pictures and sounds included; `--match`, `--words`, `--without`, `--reverse`, `--add`.
@@ -19,7 +27,7 @@ His words: "şimdi senden todo'daki her şeyi bitirmeni istiyorum. Desktop ve mo
 - **A phrase that is not found gives its words** ("the apple pear" → *apple*, *pear*), each a link; also in the command line.
 - **Regular expressions:** `/^un.*ly$/` in the search box, `dct words -r PATTERN`; `dct words PATTERN` lists headwords by wildcard or part.
 - **`dct apple` is `dct lookup apple`:** the first word that is no command and no file is looked up.
-- 41 new interface texts in all 24 languages.
+- 84 new interface texts in all 24 languages.
 
 ### Fixed
 - The word list follows the From / To language filter too.

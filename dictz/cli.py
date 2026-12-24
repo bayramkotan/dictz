@@ -1595,7 +1595,7 @@ def is_bare_word(first: str) -> bool:
     if not first.strip() or first.startswith("-") or first in COMMAND_NAMES:
         return False
     low = first.lower()
-    if low.endswith((".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".index", ".zip")) or "/" in first or "\\" in first:
+    if low.endswith((".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".slob", ".index", ".zip")) or "/" in first or "\\" in first:
         return False
     return not Path(first).exists()
 

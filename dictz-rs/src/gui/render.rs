@@ -314,7 +314,12 @@ pub fn lines(
                                         }
                                     }
                                     None => {
-                                        highlighted(ui, piece, &style, opts, find, None, dir);
+                                        let sense = st.tip.as_ref().map(|_| Sense::hover());
+                                        let r =
+                                            highlighted(ui, piece, &style, opts, find, sense, dir);
+                                        if let (Some(r), Some(tip)) = (r, &st.tip) {
+                                            r.on_hover_text(tip.as_str());
+                                        }
                                     }
                                 }
                             }

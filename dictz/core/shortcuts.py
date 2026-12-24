@@ -26,6 +26,8 @@ ACTIONS: list[tuple[str, str, str]] = [
     ("print", "Ctrl+P", "Makaleyi yazdır"),
     ("find", "Ctrl+Shift+F", "Sayfada bul"),
     ("search_articles", "Ctrl+Shift+S", "Makalelerin içinde ara…"),
+    ("learn", "Ctrl+Shift+E", "Resimli dersler"),
+    ("keyboard", "Ctrl+Shift+K", "Ekran klavyesi"),
     ("find_next", "F3", "Sonraki eşleşme"),
     ("find_prev", "Shift+F3", "Önceki eşleşme"),
     ("zoom_in", "Ctrl+=", "Büyüt"),

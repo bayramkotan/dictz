@@ -351,7 +351,10 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         tb.addWidget(spacer)
+        self.learn_action = self._act(t("Resimli dersler"), self._learn, "Ctrl+Shift+E", "learn",
+                                      tip=t("Resimli dersler") + " (Ctrl+Shift+E)")
         self.random_action = self._act(t("Rastgele"), self._random_word, "Ctrl+R", "random", tip=t("Rastgele kelime (Ctrl+R)"))
+        tb.addAction(self.learn_action)
         tb.addAction(self.random_action)
         # like GoldenDict's "Pronounce word", but every sound of the page (0.3.2):
         # each press plays the next one (first, second, … and round again); the
@@ -522,6 +525,8 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         e.addSeparator()
         e.addAction(self._act(t("Arama kutusuna odaklan"), self._focus_search, "Ctrl+F"))
         e.addAction(self._act(t("Makalelerin içinde ara…"), lambda: self._article_search(), "Ctrl+Shift+S", "search"))
+        e.addAction(self.learn_action)
+        e.addAction(self._act(t("Ekran klavyesi"), self.sidebar.toggle_keyboard, "Ctrl+Shift+K", "keyboard"))
         e.addAction(self._act(t("Sayfada bul…"), self._open_find, "Ctrl+Shift+F"))
         e.addAction(self._act(t("Sonraki eşleşme"), lambda: self._find(False), "F3"))
         e.addAction(self._act(t("Önceki eşleşme"), lambda: self._find(True), "Shift+F3"))

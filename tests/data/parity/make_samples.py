@@ -389,6 +389,15 @@ def write_golden() -> None:
         m = d.metadata
         simple[key] = {"name": m.name, "description": m.description, "source": m.source_language,
                        "target": m.target_language, "entries": [[w, d._entries[w]] for w in d.headwords()]}
+    from dictz.parsers.dsl import DSLDictionary
+    from dictz.parsers.slob import SlobDictionary  # formats I c (0.4.3)
+
+    for key, cls, rel in (("slob", SlobDictionary, "slob/sample-lzma2.slob"), ("abrv", DSLDictionary, "abrv/words.dsl")):
+        d = cls(HERE / rel)
+        d.load()
+        m = d.metadata
+        simple[key] = {"name": m.name, "description": m.description, "source": m.source_language,
+                       "target": m.target_language, "entries": [[w, d._entries[w]] for w in d.headwords()]}
     (HERE / "simple_golden.json").write_text(json.dumps(simple, ensure_ascii=False, indent=1), encoding="utf-8")
     from dictz.core.dictident import dict_kind, dict_langs, pair_matches  # pairs and kinds (0.3.3)
 
@@ -759,6 +768,39 @@ def write_038_golden() -> None:
     shutil.copyfile(ROOT / "dictz" / "resources" / "voices.json", ROOT / "dictz-rs" / "src" / "voices.json")
 
 
+def write_course() -> None:
+    """The picture course: Rust's copy of the words, the pictures in one zip
+    (stored, fixed dates: the same bytes every time), and plans to compare."""
+    import shutil
+    import zipfile
+
+    from dictz.core import course
+
+    src, out = ROOT / "dictz" / "resources" / "course", ROOT / "dictz-rs" / "src" / "course"
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src / "course.json", out / "course.json")
+    shutil.copyfile(src.parent / "keyboards.json", ROOT / "dictz-rs" / "src" / "keyboards.json")
+    shutil.copyfile(src / "LICENSE-noto-emoji.txt", out / "LICENSE-noto-emoji.txt")
+    with zipfile.ZipFile(out / "pics.zip", "w", zipfile.ZIP_STORED) as z:
+        for f in sorted((src / "pics").glob("*.png")):
+            z.writestr(zipfile.ZipInfo(f.stem, (2026, 1, 1, 0, 0, 0)), f.read_bytes())
+    c = course.load()
+    plans = {}
+    for lang in ("en", "de", "ja", "hi", "ar"):
+        for unit in (c.units[0], c.units[2], c.units[4]):
+            for n in range(course.LESSONS):
+                key = f"{lang}|{unit.id}|{n}"
+                plans[key] = [[s.ask, s.word.id, [o.id for o in s.options], s.letters]
+                              for s in course.plan(unit, n, lang, 7 + n, voice=n != 1)]
+    typed = [("Elma", "elma"), ("grand mère", "grand-mère"), ("ISIK", "ışık"), ("İyi", "iyi"), ("uber", "über"),
+             ("りんご", "りんご"), ("elma", "alma"), ("s il vous plait", "s'il vous plaît")]
+    (HERE / "course_golden.json").write_text(json.dumps({
+        "plans": plans,
+        "letters": {w: course.letters(w) for w in ("नमस्ते", "अंगूर", "étoile", "أحمر", "ice")},
+        "same": [[a, b, course.same(a, b)] for a, b in typed],
+    }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
 def tools_golden(work: Path) -> dict:
     """0.4.3: what the full-text search, the converter, the groups and the
     web service give for the shared samples (``work`` = an empty folder)."""
@@ -871,4 +913,5 @@ if __name__ == "__main__":
     write_036_golden()
     write_038_golden()
     write_tools_golden()
+    write_course()
     print("written:", sorted(p.name for p in HERE.iterdir()))

@@ -7,7 +7,7 @@ The file: a UTF-16 header (``<Dictionary GeneratedByEngineVersion="2.0"
 Encrypted="2" Encoding="UTF-8" Title=… Description=…>``), the key section
 (block table, then blocks of ``record offset + key``), the record section
 (block table, then the compressed records). Version 2 uses 8-byte numbers,
-1.x 4-byte. Blocks are stored (type 0) or zlib (type 2); LZO (type 1) and
+1.x 4-byte. Blocks are stored (type 0), LZO (type 1, 0.4.3) or zlib (type 2);
 record encryption (``Encrypted`` bit 1, a registration key) are not supported
 and say so. ``Encrypted`` bit 2 only scrambles the key table and is undone.
 
@@ -84,6 +84,77 @@ class MdictError(PyGlossaryError):
     pass
 
 
+def lzo1x(data: bytes) -> bytes:
+    """Unpack an LZO1X block (type 1 of older MDicts; 0.4.3)."""
+    out = bytearray()
+    at = 0
+
+    def byte() -> int:
+        nonlocal at
+        at += 1
+        return data[at - 1]
+
+    def longer(low: int) -> int:
+        """A length continued in the next bytes (0 = 255 more)."""
+        n = 0
+        while (b := byte()) == 0:
+            n += 255
+        return n + low + b
+
+    def literal(n: int) -> None:
+        nonlocal at
+        if at + n > len(data):
+            raise IndexError
+        out.extend(data[at:at + n])
+        at += n
+
+    try:
+        state = 0  # literals copied just before: 0 … 3, or 4 = a run
+        if data[0] > 17:
+            n = byte() - 17
+            literal(n)
+            state = min(n, 4)
+        while True:
+            t = byte()
+            if t < 16:
+                if state == 0:
+                    literal((t or longer(15)) + 3)
+                    state = 4
+                    continue
+                back = 1 + (t >> 2) + (byte() << 2)
+                n = 2
+                if state == 4:
+                    back += 0x800
+                    n = 3
+                state = t & 3
+            elif t >= 64:
+                back = 1 + ((t >> 2) & 7) + (byte() << 3)
+                n = (t >> 5) + 1
+                state = t & 3
+            else:
+                if t >= 32:
+                    n = ((t & 31) or longer(31)) + 2
+                    back = 1
+                else:
+                    n = ((t & 7) or longer(7)) + 2
+                    back = (t & 8) << 11
+                low = byte()
+                low |= byte() << 8
+                back += low >> 2
+                state = low & 3
+                if t < 32:
+                    if back == 0:
+                        return bytes(out)
+                    back += 0x4000
+            if back > len(out):
+                raise IndexError
+            for _ in range(n):  # may overlap what it writes
+                out.append(out[-back])
+            literal(state)
+    except IndexError:
+        raise MdictError("broken LZO block") from None
+
+
 def _block(data: bytes) -> bytes:
     """One stored / zlib block (4-byte type, 4-byte checksum, data)."""
     kind = struct.unpack("<L", data[:4])[0] if len(data) >= 4 else -1
@@ -92,7 +163,7 @@ def _block(data: bytes) -> bytes:
     if kind == 2:
         return zlib.decompress(data[8:])
     if kind == 1:
-        raise MdictError("LZO-compressed MDict blocks are not supported yet")
+        return lzo1x(data[8:])
     raise MdictError(f"unknown MDict block type {kind}")
 
 

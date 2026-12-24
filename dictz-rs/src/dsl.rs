@@ -9,8 +9,9 @@
 //! (`rock & roll`, not `rock &amp; roll`). The Python edition unescapes
 //! PyGlossary's headwords the same way.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use crate::text::{is_persian, py_strip, pyglossary_entry_filters, quoteattr, xml_escape};
 use crate::{read_maybe_gzip, Dictionary, DictionaryMetadata, DictzError, WordTable};
@@ -51,6 +52,106 @@ impl DslDictionary {
     }
 }
 
+/// The files with a dictionary's abbreviations (`NAME_abrv.dsl` beside
+/// `NAME.dsl`, 0.4.3): not dictionaries of their own; what an abbreviation
+/// stands for is shown when the mouse is over it.
+pub const ABBREVIATIONS: [&str; 2] = ["_abrv.dsl", "_abrv.dsl.dz"];
+
+/// `NAME_abrv.dsl` (or `.dsl.dz`) of `NAME.dsl(.dz)`, any case.
+fn abbreviations_file(path: &Path) -> Option<PathBuf> {
+    let low = path.file_name()?.to_string_lossy().to_lowercase();
+    if ABBREVIATIONS.iter().any(|e| low.ends_with(e)) {
+        return None;
+    }
+    let base = low.strip_suffix(".dz").unwrap_or(&low);
+    let base = base.strip_suffix(".dsl").unwrap_or(base);
+    let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
+    let files: Vec<PathBuf> = std::fs::read_dir(parent.unwrap_or(Path::new(".")))
+        .ok()?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .collect();
+    ABBREVIATIONS.iter().find_map(|e| {
+        let want = format!("{base}{e}");
+        files
+            .iter()
+            .find(|f| {
+                f.file_name()
+                    .is_some_and(|n| n.to_string_lossy().to_lowercase() == want)
+            })
+            .cloned()
+    })
+}
+
+/// abbreviation → what it stands for.
+pub fn parse_abbreviations(text: &str) -> HashMap<String, String> {
+    static TAGS: OnceLock<regex::Regex> = OnceLock::new();
+    let tags =
+        TAGS.get_or_init(|| regex::Regex::new(r"\[[^\]]*\]|\{.*?\}").expect("a fixed pattern"));
+    let mut out: HashMap<String, String> = HashMap::new();
+    let mut heads: Vec<String> = Vec::new();
+    let mut new = true;
+    for line in text.lines() {
+        let plain = tags.replace_all(line, "").replace('\\', "");
+        let plain = plain.trim();
+        if plain.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if !line.starts_with([' ', '\t']) {
+            if new {
+                heads.clear();
+            }
+            heads.push(plain.to_string());
+            new = false;
+        } else {
+            for h in &heads {
+                match out.get_mut(h) {
+                    Some(old) if new => {
+                        old.push_str("; ");
+                        old.push_str(plain);
+                    }
+                    _ => {
+                        out.insert(h.clone(), plain.to_string());
+                    }
+                }
+            }
+            new = true;
+        }
+    }
+    out
+}
+
+/// The `[p]` labels of an article with their meanings as tooltips.
+pub fn explain(definition: &str, abbreviations: &HashMap<String, String>) -> String {
+    static P: OnceLock<regex::Regex> = OnceLock::new();
+    static TAG: OnceLock<regex::Regex> = OnceLock::new();
+    let p = P.get_or_init(|| {
+        regex::Regex::new(r#"(?s)<i class="p">(<font color="green">)(.*?)(</font></i>)"#)
+            .expect("a fixed pattern")
+    });
+    let tag = TAG.get_or_init(|| regex::Regex::new(r"<[^>]*>").expect("a fixed pattern"));
+    p.replace_all(definition, |c: &regex::Captures| {
+        let label = crate::html::decode_entities(&tag.replace_all(&c[2], ""))
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        match abbreviations.get(&label) {
+            Some(full) => format!(
+                "<i class=\"p\" title=\"{}\">{}{}{}",
+                full.replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+                    .replace('"', "&quot;")
+                    .replace('\'', "&#x27;"),
+                &c[1],
+                &c[2],
+                &c[3]
+            ),
+            None => c[0].to_string(),
+        }
+    })
+    .into_owned()
+}
+
 fn stem(path: &Path) -> String {
     let name = path
         .file_name()
@@ -89,6 +190,16 @@ impl Dictionary for DslDictionary {
                 if let Some(slot) = self.words.insert(&term) {
                     debug_assert_eq!(slot, self.defs.len());
                     self.defs.push(defi.clone());
+                }
+            }
+        }
+        if let Some(abbreviations) = abbreviations_file(&self.path)
+            .and_then(|f| read_maybe_gzip(&f).ok())
+            .map(|raw| parse_abbreviations(&decode_dsl(&raw)))
+        {
+            for d in &mut self.defs {
+                if d.contains("<i class=\"p\">") {
+                    *d = explain(d, &abbreviations);
                 }
             }
         }

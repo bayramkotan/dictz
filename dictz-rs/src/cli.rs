@@ -104,6 +104,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "serve",
         "the dictionaries as a local web page and JSON service",
     ),
+    (
+        "learn",
+        "learn words by topic: 28 languages, lessons, days in a row",
+    ),
     ("help", "show help"),
 ];
 
@@ -194,7 +198,7 @@ pub fn is_bare_word(first: &str) -> bool {
     }
     let low = first.to_lowercase();
     let file = [
-        ".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".index", ".zip",
+        ".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".slob", ".index", ".zip",
     ]
     .iter()
     .any(|e| low.ends_with(e));

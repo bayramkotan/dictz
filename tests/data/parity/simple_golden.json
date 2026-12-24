@@ -46,5 +46,205 @@
     "<abr>n.</abr> ev, konut<br><ex>a big house — büyük bir ev</ex><br>see <kref>home</kref><br><br><dtrn>meclis</dtrn>"
    ]
   ]
+ },
+ "slob": {
+  "name": "Slob örneği",
+  "description": "https://example.org",
+  "source": "",
+  "target": "",
+  "entries": [
+   [
+    "apple",
+    "<h1>apple</h1><p>elma <img src=\"img/apple.png\"> <a href=\"bword://fruit\">fruit</a> <a href=\"https://a.b/c\">w</a> <a href=\"bword://café\">c</a></p><hr>second meaning"
+   ],
+   [
+    "Apple",
+    "<h1>apple</h1><p>elma <img src=\"img/apple.png\"> <a href=\"bword://fruit\">fruit</a> <a href=\"https://a.b/c\">w</a> <a href=\"bword://café\">c</a></p>"
+   ],
+   [
+    "café",
+    "<b>kahve</b>"
+   ],
+   [
+    "fruit",
+    "meyve"
+   ],
+   [
+    "word00",
+    "<p>madde 0 </p>"
+   ],
+   [
+    "word01",
+    "<p>madde 1 x</p>"
+   ],
+   [
+    "word02",
+    "<p>madde 2 xx</p>"
+   ],
+   [
+    "word03",
+    "<p>madde 3 xxx</p>"
+   ],
+   [
+    "word04",
+    "<p>madde 4 xxxx</p>"
+   ],
+   [
+    "word05",
+    "<p>madde 5 xxxxx</p>"
+   ],
+   [
+    "word06",
+    "<p>madde 6 xxxxxx</p>"
+   ],
+   [
+    "word07",
+    "<p>madde 7 </p>"
+   ],
+   [
+    "word08",
+    "<p>madde 8 x</p>"
+   ],
+   [
+    "word09",
+    "<p>madde 9 xx</p>"
+   ],
+   [
+    "word10",
+    "<p>madde 10 xxx</p>"
+   ],
+   [
+    "word11",
+    "<p>madde 11 xxxx</p>"
+   ],
+   [
+    "word12",
+    "<p>madde 12 xxxxx</p>"
+   ],
+   [
+    "word13",
+    "<p>madde 13 xxxxxx</p>"
+   ],
+   [
+    "word14",
+    "<p>madde 14 </p>"
+   ],
+   [
+    "word15",
+    "<p>madde 15 x</p>"
+   ],
+   [
+    "word16",
+    "<p>madde 16 xx</p>"
+   ],
+   [
+    "word17",
+    "<p>madde 17 xxx</p>"
+   ],
+   [
+    "word18",
+    "<p>madde 18 xxxx</p>"
+   ],
+   [
+    "word19",
+    "<p>madde 19 xxxxx</p>"
+   ],
+   [
+    "word20",
+    "<p>madde 20 xxxxxx</p>"
+   ],
+   [
+    "word21",
+    "<p>madde 21 </p>"
+   ],
+   [
+    "word22",
+    "<p>madde 22 x</p>"
+   ],
+   [
+    "word23",
+    "<p>madde 23 xx</p>"
+   ],
+   [
+    "word24",
+    "<p>madde 24 xxx</p>"
+   ],
+   [
+    "word25",
+    "<p>madde 25 xxxx</p>"
+   ],
+   [
+    "word26",
+    "<p>madde 26 xxxxx</p>"
+   ],
+   [
+    "word27",
+    "<p>madde 27 xxxxxx</p>"
+   ],
+   [
+    "word28",
+    "<p>madde 28 </p>"
+   ],
+   [
+    "word29",
+    "<p>madde 29 x</p>"
+   ],
+   [
+    "word30",
+    "<p>madde 30 xx</p>"
+   ],
+   [
+    "word31",
+    "<p>madde 31 xxx</p>"
+   ],
+   [
+    "word32",
+    "<p>madde 32 xxxx</p>"
+   ],
+   [
+    "word33",
+    "<p>madde 33 xxxxx</p>"
+   ],
+   [
+    "word34",
+    "<p>madde 34 xxxxxx</p>"
+   ],
+   [
+    "word35",
+    "<p>madde 35 </p>"
+   ],
+   [
+    "word36",
+    "<p>madde 36 x</p>"
+   ],
+   [
+    "word37",
+    "<p>madde 37 xx</p>"
+   ],
+   [
+    "word38",
+    "<p>madde 38 xxx</p>"
+   ],
+   [
+    "word39",
+    "<p>madde 39 xxxx</p>"
+   ]
+  ]
+ },
+ "abrv": {
+  "name": "Abbreviations",
+  "description": "",
+  "source": "English",
+  "target": "Turkish",
+  "entries": [
+   [
+    "apple",
+    "<i class=\"p\" title=\"noun, &quot;isim&quot;\"><font color=\"green\">n.</font></i> <i class=\"p\" title=\"British }English\"><font color=\"green\">Brit.</font></i> elma <i class=\"p\"><font color=\"green\">zz</font></i>"
+   ],
+   [
+    "run",
+    "<i class=\"p\" title=\"intransitive\"><font color=\"green\"><i>v. i.</i></font></i> koşmak <i class=\"p\" title=\"research &amp; development &lt;x&gt;\"><font color=\"green\">R&amp;D</font></i>"
+   ]
+  ]
  }
 }

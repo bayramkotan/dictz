@@ -74,6 +74,8 @@ Both install two commands: **`dictz`** and its short name **`dct`**. They are th
 - **Fast:** SQLite FTS5 index with Unicode, diacritic-insensitive search and as-you-type suggestions.
 - **Searching like GoldenDict:** wildcards in the search box (`app*`, `c?t` — `*` any letters, `?` one letter) list every matching word; with no exact match, punctuation and spaces are ignored (`ice-cream` finds `ice cream` and `icecream`, setting `search.ignore_punctuation`).
 - **Fuzzy search:** "did you mean" suggestions when nothing matches, closest first. Suggestions are worked out on their own thread, so typing never freezes, even with dozens of dictionaries and millions of headwords.
+- **Picture lessons:** learn everyday words of 28 languages with pictures, listening and small games (Ctrl+Shift+E, or `dct learn`), without the internet.
+- **On-screen keyboard** beside the search box (Ctrl+Shift+K): Ottoman Turkish, Arabic, Persian, Russian, Greek, Hindi, kana, IPA …
 - **Search inside the articles:** Ctrl+Shift+S or `dct search` — every word, any word, an exact phrase or words close together, with the found words marked.
 - **Groups, conversion, your own dictionaries:** named sets of dictionaries with a chooser in the toolbar; convert, merge, filter or turn around dictionaries; make one from a table of words or a word list.
 - **Repairs itself:** *Yardım → Sorunları bul ve onar…* or `dct doctor --fix` finds moved files, damaged stores and missing parts and puts them right.
@@ -260,6 +262,7 @@ dct fuzzy aple                # "did you mean" candidates with scores           
 dct random                    # a random article
 dct search "an apple" -m phrase        # inside the articles (all / any / phrase / near; wor*, -word)
 dct words '^un.*ly$' -r       # headwords by regular expression, wildcard or part (--count, --json)
+dct learn en fruit --lesson 1  # picture lessons in the terminal: 28 languages, 19 topics
 dct serve --open              # a search page and JSON API on this computer (--port, --host, -g)
 dct shell                     # interactive prompt (:fuzzy, :suggest, :dicts, :random, :q)
 
@@ -530,6 +533,8 @@ These are the same in both editions (Yardım → Kısayollar, F1):
 | Ctrl+S | Makaleyi HTML olarak kaydet |
 | Ctrl+P | Makaleyi yazdır |
 | Ctrl+Shift+S | Makalelerin içinde ara |
+| Ctrl+Shift+E | Resimli dersler |
+| Ctrl+Shift+K | Ekran klavyesi |
 | Ctrl+Shift+F | Sayfada bul |
 | F3 / Shift+F3 | Sonraki / önceki eşleşme |
 | Ctrl+= / Ctrl+- / Ctrl+0 | Büyüt / küçült / sıfırla |

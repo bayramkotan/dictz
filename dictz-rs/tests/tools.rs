@@ -245,3 +245,37 @@ fn repair_moved_damaged_leftover() {
     drop(qm);
     let _ = std::fs::remove_dir_all(work);
 }
+
+/// 0.4.3: the picture course asks the same steps in both editions.
+#[test]
+fn course_plans() {
+    use dictz::course;
+    let g: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(format!(
+            "{}/../tests/data/parity/course_golden.json",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    for (key, want) in g["plans"].as_object().unwrap() {
+        let k: Vec<&str> = key.split('|').collect();
+        let n: usize = k[2].parse().unwrap();
+        let unit = course::load().unit(k[1]).unwrap();
+        let got: Vec<serde_json::Value> = course::plan(unit, n, k[0], 7 + n as u64, n != 1)
+            .iter()
+            .map(|s| {
+                let o: Vec<&str> = s.options.iter().map(|o| o.id.as_str()).collect();
+                serde_json::json!([s.ask.id(), s.word.id, o, s.letters])
+            })
+            .collect();
+        assert_eq!(&serde_json::Value::Array(got), want, "{key}");
+    }
+    for (w, want) in g["letters"].as_object().unwrap() {
+        assert_eq!(&serde_json::json!(course::letters(w)), want, "{w}");
+    }
+    for c in g["same"].as_array().unwrap() {
+        let (a, b) = (c[0].as_str().unwrap(), c[1].as_str().unwrap());
+        assert_eq!(course::same(a, b), c[2].as_bool().unwrap(), "{a} {b}");
+    }
+}
