@@ -5,6 +5,7 @@
 use std::collections::HashSet;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use clap::Subcommand;
 use serde_json::{json, Value};
@@ -26,7 +27,7 @@ pub enum ToolCmd {
         /// words; "a phrase", wor* (beginning), -word (without)
         text: Vec<String>,
         /// every word (all), one of them (any), as typed (phrase), close together (near)
-        #[arg(short = 'm', long, default_value = "all", value_parser = ["all", "any", "phrase", "near"])]
+        #[arg(short = 'm', long, default_value = "all", value_parser = ["all", "any", "phrase", "near", "regex"])]
         mode: String,
         /// only this dictionary (repeatable)
         #[arg(short = 'd', long = "dict", value_name = "NAME")]
@@ -115,12 +116,52 @@ pub enum ToolCmd {
         /// 0.0.0.0 opens it to your network (anyone there can read the dictionaries)
         #[arg(long, default_value = "127.0.0.1", value_name = "ADDRESS")]
         host: String,
+        /// also answer DICT clients (RFC 2229: dict, GNOME Dictionary, Emacs) here; usual port: 2628
+        #[arg(long, default_value_t = 0, value_name = "N", hide_default_value = true)]
+        dict_port: u16,
         /// only the dictionaries of this group
         #[arg(short = 'g', long, value_name = "GROUP")]
         group: Option<String>,
         /// open the page in the browser
         #[arg(long)]
         open: bool,
+    },
+    /// what a problem report says about this computer (nothing is sent)
+    Report {
+        /// open the page the report is sent from
+        #[arg(long)]
+        open: bool,
+    },
+    /// how one dictionary's articles look: folded, pictures, size, font, a note
+    View {
+        /// the dictionary
+        name: String,
+        /// start folded
+        #[arg(long, value_parser = ["on", "off"])]
+        closed: Option<String>,
+        /// hide its pictures
+        #[arg(long, value_parser = ["on", "off"])]
+        no_images: Option<String>,
+        /// text from right to left
+        #[arg(long, value_parser = ["on", "off"])]
+        rtl: Option<String>,
+        /// leave it out of `dictz search`
+        #[arg(long, value_parser = ["on", "off"])]
+        no_fulltext: Option<String>,
+        /// text size, 50 - 300
+        #[arg(long, value_name = "PERCENT")]
+        scale: Option<i64>,
+        /// font of its articles ("" = as the others)
+        #[arg(long, value_name = "NAME")]
+        font: Option<String>,
+        /// your note above its articles
+        #[arg(long, value_name = "TEXT")]
+        note: Option<String>,
+        /// back to the defaults
+        #[arg(long)]
+        clear: bool,
+        #[arg(long)]
+        json: bool,
     },
     /// learn words by topic: 28 languages, lessons, days in a row
     Learn {
@@ -295,9 +336,10 @@ pub fn run(ctx: &mut Ctx, cmd: ToolCmd, out: &Out) -> i32 {
         ToolCmd::Serve {
             port,
             host,
+            dict_port,
             group,
             open,
-        } => serve_cmd(ctx, port, &host, group.as_deref(), open),
+        } => serve_cmd(ctx, (port, dict_port), &host, group.as_deref(), open),
         ToolCmd::Learn {
             lang,
             topic,
@@ -307,7 +349,110 @@ pub fn run(ctx: &mut Ctx, cmd: ToolCmd, out: &Out) -> i32 {
             json,
             seed,
         } => learn(ctx, &lang, &topic, &source, lesson, due, json, seed),
+        ToolCmd::Report { open } => report(ctx, open),
+        ToolCmd::View {
+            name,
+            closed,
+            no_images,
+            rtl,
+            no_fulltext,
+            scale,
+            font,
+            note,
+            clear,
+            json,
+        } => {
+            let flags = [closed, no_images, rtl, no_fulltext];
+            view(ctx, &name, flags, scale, font, note, clear, json)
+        }
     }
+}
+
+fn report(ctx: &mut Ctx, open: bool) -> i32 {
+    let problems = doctor_problems(ctx);
+    let kinds: Vec<&str> = problems.iter().map(|p| p.kind).collect();
+    let rows: Vec<(String, bool)> = ctx
+        .rows()
+        .into_iter()
+        .map(|r| (r.format, r.enabled))
+        .collect();
+    let lang = ctx.prefs().str("general.language");
+    let text = crate::report::build(
+        &crate::report::system(),
+        if lang.is_empty() { "-" } else { &lang },
+        &rows,
+        &kinds,
+    );
+    print!("{text}");
+    if open {
+        let body = format!("\n\n---\n{text}");
+        let _ = crate::desktop::open_external(&crate::report::issue_url("", &body));
+    }
+    0
+}
+
+/// What is set for one dictionary alone ([`crate::look::View`]).
+#[allow(clippy::too_many_arguments)]
+fn view(
+    ctx: &mut Ctx,
+    name: &str,
+    flags: [Option<String>; 4],
+    scale: Option<i64>,
+    font: Option<String>,
+    note: Option<String>,
+    clear: bool,
+    as_json: bool,
+) -> i32 {
+    let name = ctx.resolve_names(&[name.to_string()]).remove(0);
+    let mut v = if clear {
+        Default::default()
+    } else {
+        ctx.index().view_of(&name)
+    };
+    let mut changed = clear || scale.is_some() || font.is_some() || note.is_some();
+    let on = [
+        &mut v.closed,
+        &mut v.no_images,
+        &mut v.rtl,
+        &mut v.no_fulltext,
+    ];
+    for (slot, given) in on.into_iter().zip(flags) {
+        if let Some(g) = given {
+            *slot = g == "on";
+            changed = true;
+        }
+    }
+    if let Some(n) = scale {
+        v.scale = n;
+    }
+    if let Some(f) = font {
+        v.font = f;
+    }
+    if let Some(n) = note {
+        v.note = n;
+    }
+    if changed {
+        ctx.index().set_view(&name, &v);
+    }
+    let shown = ctx.index().view_of(&name).to_value();
+    if as_json {
+        print_json(&json!({"name": name, "view": shown}));
+        return 0;
+    }
+    println!("{name}");
+    let shown = shown.as_object().cloned().unwrap_or_default();
+    for (k, x) in &shown {
+        let text = match x {
+            Value::Bool(_) => "on".to_string(),
+            Value::String(s) => s.clone(),
+            other => other.to_string(),
+        };
+        println!("  {}: {}", k.replace('_', "-"), text);
+    }
+    if shown.is_empty() {
+        println!("  as the others");
+    }
+    0
 }
 
 // ------------------------------------------------------------------ search
@@ -806,7 +951,13 @@ fn groups(ctx: &mut Ctx, action: &str, args: &[String], as_json: bool) -> i32 {
 
 // ------------------------------------------------------------------ serve
 
-fn serve_cmd(ctx: &mut Ctx, port: u16, host: &str, group: Option<&str>, open: bool) -> i32 {
+fn serve_cmd(
+    ctx: &mut Ctx,
+    (port, dict_port): (u16, u16),
+    host: &str,
+    group: Option<&str>,
+    open: bool,
+) -> i32 {
     let names = group.map(|g| group_names(ctx, g));
     let qm = ctx.qm(names, true);
     let prefs = ctx.prefs().clone();
@@ -816,6 +967,16 @@ fn serve_cmd(ctx: &mut Ctx, port: u16, host: &str, group: Option<&str>, open: bo
             eprintln!("error: cannot listen on {host}:{port}: {e}");
             return 1;
         }
+    };
+    let ask = match dict_port {
+        0 => None,
+        n => match std::net::TcpListener::bind((host, n)) {
+            Ok(l) => Some(l),
+            Err(e) => {
+                eprintln!("error: cannot listen on {host}:{n}: {e}");
+                return 1;
+            }
+        },
     };
     let port = listener.local_addr().map(|a| a.port()).unwrap_or(port);
     let shown = if host == "0.0.0.0" || host == "::" {
@@ -828,6 +989,9 @@ fn serve_cmd(ctx: &mut Ctx, port: u16, host: &str, group: Option<&str>, open: bo
         "dictz: {} dictionaries at {url}  (Ctrl+C stops it)",
         qm.loaded_names().len()
     );
+    if ask.is_some() {
+        println!("dictz: DICT protocol at dict://{shown}:{dict_port}/");
+    }
     let _ = std::io::stdout().flush();
     if open {
         let _ = crate::desktop::open_external(&url);
@@ -839,6 +1003,11 @@ fn serve_cmd(ctx: &mut Ctx, port: u16, host: &str, group: Option<&str>, open: bo
         cutoff,
         forms: Some(Box::new(move |w| super::cli_forms(&prefs, w))),
     };
+    let service = Arc::new(Mutex::new(service));
+    if let Some(l) = ask {
+        let service = service.clone();
+        std::thread::spawn(move || crate::dictserve::run(l, service));
+    }
     serve::run(listener, service, host);
     0
 }
@@ -870,7 +1039,7 @@ pub fn fix_problems(ctx: &mut Ctx, problems: &[repair::Problem], out: &Out) -> u
             repair::set_aside(p)
         } else {
             repair::fix_data(&dir, ctx.index(), p)
-                && (p.kind == "leftover" || reopen(ctx, &p.name, out))
+                && (matches!(p.kind, "leftover" | "duplicate") || reopen(ctx, &p.name, out))
         };
         if ok {
             println!("  fixed: {} {}", p.kind, p.name);

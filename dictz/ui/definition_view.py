@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -93,6 +94,12 @@ def group_by_dictionary(entries: list[DictionaryEntry]) -> list[tuple[str, list[
 #: (loading, number of dictionaries ready) for the welcome page; set by the
 #: main window.
 welcome_state: Callable[[], tuple[bool, int]] | None = None
+#: word → the dictionaries that have it but are not searched (0.4.4): name, title, on
+not_found_extra: Callable[[str], list[tuple[str, str, bool]]] | None = None
+#: the word of the day: word, its first lines, dictionary
+word_of_day: Callable[[], tuple[str, str, str] | None] | None = None
+#: (dictionary, file) → a file of the dictionary: its own style sheet (0.4.4)
+resource: Callable[[str, str], bytes | None] | None = None
 
 
 class DefinitionView(QWidget):
@@ -196,12 +203,22 @@ class DefinitionView(QWidget):
             what = t("{n} sözlük hazır. Aramak için yazmaya başlayın.", n=count)
         else:
             what = t("Başlamak için Dosya → Sözlük Ekle (Ctrl+O) veya Klasör Ekle ile StarDict (.ifo), DSL (.dsl) ya da Babylon (.bgl) sözlüğü ekleyin; dosyaları pencereye sürükleyip bırakabilirsiniz.")  # noqa: E501
+        more = ""
+        if not loading and not count:
+            more = (f'<p style="margin-top: 26px;"><a class="big" href="dictz-action:tour:0">'
+                    f'{html.escape(t("Dillerimi seç, sözlükleri kur…"))}</a></p>')
+        day = word_of_day() if word_of_day is not None and count and not loading else None
+        if day is not None:
+            more = (f'<div class="day"><p class="muted">{html.escape(t("Günün kelimesi"))}</p>'
+                    f'<p><a class="big" href="bword://{quote(day[0])}">{html.escape(day[0])}</a></p>'
+                    f'<p>{html.escape(day[1])}</p><p class="muted">{html.escape(day[2])}</p></div>')
         keys = t("Ctrl+F ara · Ctrl+T yeni sekme · Ctrl+R rastgele · Ctrl+D favori · F1 kısayollar")
         body = f"""
         <div style="text-align:center; padding: 80px 24px;">
             <h1 style="font-size: 2.2em; margin: 0;">dictz</h1>
             <p class="muted" style="margin: 6px 0 26px 0;">{html.escape(t("çok formatlı çevrimdışı sözlük"))}</p>
             <p class="muted">{html.escape(what)}</p>
+            {more}
             <p class="muted" style="font-size: .85em; margin-top: 36px;">{html.escape(keys)}</p>
         </div>"""
         self.set_html(body)
@@ -218,12 +235,20 @@ class DefinitionView(QWidget):
             # score 0 = the words of a searched phrase (0.4.3), not a guess
             head = t("Bunu mu demek istediniz?") if suggestions[0][1] else t("İfadedeki kelimeler")
             did_you_mean = f'<h3>{html.escape(head)}</h3><ul class="did-you-mean">{items}</ul>'
+        hidden = ""
+        if extra := not_found_extra(query) if not_found_extra is not None and query else []:
+            items = "".join(f'<li><a href="dictz-action:use:{i}">{html.escape(title)}</a> <span class="muted">'
+                            f'{html.escape(t("grup ya da dil süzgeci dışında") if on else t("kapalı"))}</span></li>'
+                            for i, (_n, title, on) in enumerate(extra))
+            hidden = f'<h3>{html.escape(t("Aranmayan sözlüklerinde var"))}</h3><ul class="did-you-mean">{items}</ul>'
         body = f"""
         <div class="page">
             <h2>{html.escape(t("Sonuç yok"))}</h2>
             <p class="muted">{t("“{word}” için hiçbir sözlükte eşleşme bulunamadı.", word=html.escape(query))}</p>
             {did_you_mean}
+            {hidden}
             <p><a href="dictz-action:articles:0">{html.escape(t("Makalelerin içinde ara…"))}</a></p>
+            <p><a href="dictz-action:more:0">{html.escape(t("Daha çok sözlük bul…"))}</a></p>
         </div>"""
         self.set_html(body)
 
@@ -233,10 +258,10 @@ class DefinitionView(QWidget):
             return
         self.word, self.entries, self.suggestions = word, list(entries), []
         p = self.prefs
-        is_open = "" if p["article.collapsed"] else " open"
+        all_open = not p["article.collapsed"]
         head_cls = "" if p["article.show_dict_headers"] else " nohead"
         if not p["article.show_dict_headers"]:
-            is_open = " open"
+            all_open = True
         dark = bool(themes.current(p)["dark"])
         if self._html_mode == "text":
             self.set_html(self._plain_entries(entries, dark))
@@ -244,6 +269,13 @@ class DefinitionView(QWidget):
         parts: list[str] = []
         for i, (dict_name, items) in enumerate(group_by_dictionary(entries)):
             lk = dicticons.look(dict_name)
+            v = lk.view
+            is_open = " open" if all_open and (not v.get("closed") or head_cls) else ""
+            cls = head_cls + (" noimg" if v.get("no_images") else "") + (" rtl" if v.get("rtl") else "")
+            own = (f"font-size:{v['scale']}%;" if v.get("scale") else "")
+            if v.get("font"):
+                own += f"font-family:{html.escape(themes._css_name(v['font']))};"
+            note = f'<div class="dnote">{html.escape(v["note"])}</div>' if v.get("note") else ""
             tint = themes._mix(lk.color, "#1b1f26" if dark else "#ffffff", 0.80 if dark else 0.88)
             ink = themes._mix(lk.color, "#ffffff", 0.40) if dark else lk.color
             count = f'<span class="count">{t("{n} madde", n=len(items))}</span>' if len(items) > 1 else ""
@@ -251,13 +283,13 @@ class DefinitionView(QWidget):
                      if lk.langs else "")
             fmt = f'<span class="chip fmt">{html.escape(lk.fmt)}</span>' if lk.fmt else ""
             parts.append(
-                f'<details class="dict{head_cls}" id="dict-{i}" style="--dc:{lk.color};--dt:{tint};--dk:{ink}"{is_open}>'
+                f'<details class="dict{cls}" id="dict-{i}" style="--dc:{lk.color};--dt:{tint};--dk:{ink}"{is_open}>'
                 f'<summary title="{html.escape(lk.tooltip())}">'
                 f'{dicticons.badge_html(dict_name)}<span class="dname">{html.escape(lk.title)}</span>'
                 f'{langs}{fmt}{count}'
                 f'<span class="actions"><a href="dictz-action:copy:{i}" title="{t("Makaleyi kopyala")}">⧉</a>'
                 f'<a href="dictz-action:only:{i}" title="{t("Yalnızca bu sözlükte ara")}">◎</a></span>'
-                f'<span class="chev">▾</span></summary><div class="dbody">'
+                f'<span class="chev">▾</span></summary><div class="dbody" style="{own}">{note}'
             )
             for e in items:
                 parts.append(self._article(e, dark, say=self._say_lang(lk.langs, e.headword)))
@@ -279,6 +311,10 @@ class DefinitionView(QWidget):
     @staticmethod
     def _article(e: DictionaryEntry, dark: bool, plain: bool = False, say: str = "") -> str:
         definition = plainview.readable_colors(e.definition, dark)
+        if not plain:
+            read = resource
+            definition = plainview.own_css(
+                definition, lambda name: read(e.dictionary_id, name) if read is not None else None, dark)
         if htmltext.looks_like_html(definition):
             body = f'<div class="definition">{definition}</div>'
         else:
@@ -315,12 +351,21 @@ class DefinitionView(QWidget):
                     t("Makaleyi kopyala"), t("Yalnızca bu sözlükte ara")))
             else:
                 parts.append(f'<a name="dict-{i}"></a>')
-            parts.append('<div style="margin: 2px 12px 8px 14px; line-height: 135%">')
+            v = lk.view
+            own = f"font-family: '{v['font'].replace(chr(39), '')}';" if v.get("font") else ""
+            if v.get("scale"):
+                own += f"font-size: {round(int(p['article.font_size']) * v['scale'] / 100)}px;"
+            parts.append(f'<div {"dir=rtl " if v.get("rtl") else ""}'
+                         f'style="margin: 2px 12px 8px 14px; line-height: 135%; {html.escape(own)}">')
+            if v.get("note"):
+                parts.append(f'<p style="color: {art["muted"]}"><i>{html.escape(v["note"])}</i></p>')
             for j, e in enumerate(items):
                 if j:
                     parts.append(sep)
-                parts.append(plainview.plain_body(
-                    self._article(e, dark, plain=True, say=self._say_lang(lk.langs, e.headword)), speaker, max_w, max_h))
+                body = self._article(e, dark, plain=True, say=self._say_lang(lk.langs, e.headword))
+                if v.get("no_images"):
+                    body = re.sub(r"(?i)<img\b[^>]*>", "", body)
+                parts.append(plainview.plain_body(body, speaker, max_w, max_h))
             parts.append("</div>")
         return "\n".join(parts)
 
@@ -338,7 +383,7 @@ class DefinitionView(QWidget):
 
     def set_html(self, body_html: str) -> None:
         self._body = body_html
-        css = themes.definition_css(self.prefs) if self._html_mode == "web" else self._plain_css()
+        css = self._web_css() if self._html_mode == "web" else self._plain_css()
         full = (f"<!doctype html><html><head><meta charset='utf-8'><style>{css}</style></head>"
                 f"<body><main>{body_html}</main></body></html>")
         if self._html_mode == "web":
@@ -348,6 +393,11 @@ class DefinitionView(QWidget):
             QTimer.singleShot(300, self._watch_double_clicks)
         else:
             self._view.setHtml(full)  # type: ignore[attr-defined]
+
+    def _web_css(self) -> str:
+        """The article style, then the reader's own (``article.css``)."""
+        own = themes.user_css(self.prefs.path.parent) if self.prefs.path is not None else ""
+        return themes.definition_css(self.prefs) + own.replace("</", "<\\/")
 
     def _plain_css(self) -> str:
         p = self.prefs
@@ -418,6 +468,6 @@ class DefinitionView(QWidget):
         return "\n".join(out).rstrip() + "\n"
 
     def article_html(self) -> str:
-        css = themes.definition_css(self.prefs)
+        css = self._web_css()
         return (f"<!doctype html><html><head><meta charset='utf-8'><title>{html.escape(self.word)} — dictz</title>"
                 f"<style>{css}</style></head><body><main>{self._body}</main></body></html>")

@@ -21,6 +21,7 @@ include = [
     "src/center/languages.json",
     "src/gui/themes.json",
     "src/translit.json",
+    "src/chinese.txt",
     "src/voices.json",
     "src/serve.html",
     "src/keyboards.json",
@@ -67,7 +68,7 @@ gui = ["dep:eframe", "dep:egui_extras", "dep:rfd", "dep:image", "dep:raw-window-
 audio = ["dep:rodio", "dep:symphonia"]
 update = ["dep:ureq", "dep:tar", "dep:rustls", "dep:rustls-native-certs", "dep:webpki-roots"]
 # the Dictionary Center: sources, catalogs, downloads, install, import / export
-center = ["dep:ureq", "dep:tar", "dep:rustls", "dep:rustls-native-certs", "dep:webpki-roots", "dep:sha2", "dep:md-5", "dep:lzma-rs", "dep:bzip2"]
+center = ["dep:ureq", "dep:tar", "dep:rustls", "dep:rustls-native-certs", "dep:webpki-roots", "dep:sha2", "dep:md-5", "dep:lzma-rs", "dep:bzip2", "dep:ruzstd"]
 voice = ["dep:sherpa-onnx", "center"]
 scan = ["gui", "dep:arboard", "dep:clipboard-master", "dep:global-hotkey", "dep:mouse_position",
         "dep:tray-icon", "dep:ksni", "dep:x11rb"]
@@ -92,6 +93,8 @@ sha2 = { version = "0.10", optional = true }
 md-5 = { version = "0.10", optional = true }
 lzma-rs = { version = "0.3", optional = true }
 bzip2 = { version = "0.6", optional = true }
+# ZIM (Kiwix) clusters, pure Rust
+ruzstd = { version = "0.8", optional = true }
 # the AI voice of Read aloud (0.3.8); 2.x reads Piper voices differently, so this one exactly
 sherpa-onnx = { version = "=1.13.8", optional = true }
 
@@ -116,8 +119,11 @@ unicode-bidi = { version = "0.3", optional = true }
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_System_Console", "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Globalization"] }
+windows-sys = { version = "0.59", features = ["Win32_System_Console", "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Globalization", "Win32_Storage_FileSystem"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 tray-icon = { version = "0.21", optional = true, default-features = false }

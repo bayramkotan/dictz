@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import importlib
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -23,7 +24,7 @@ from ..storage import articles, fulltext
 
 @dataclass
 class Problem:
-    kind: str  # part | moved | missing | damaged | leftover | database
+    kind: str  # part | moved | missing | damaged | duplicate | leftover | database
     name: str
     detail: str
     fix: str = ""  # what --fix does; "" = only the user can
@@ -143,6 +144,30 @@ def _damaged(store: Path) -> bool:
         return True
 
 
+def _start(path: Path) -> bytes:
+    try:
+        with open(path, "rb") as f:
+            return f.read(65536)
+    except OSError:
+        return b""
+
+
+def _twin(r: dict, before: list[dict]) -> dict | None:
+    """The dictionary of ``before`` that ``r`` repeats: as many words, and the
+    same name or the same file (0.4.4)."""
+    if not r["enabled"] or not r["word_count"]:
+        return None
+
+    def base(x: dict) -> str:
+        return re.sub(r" \(\d+\)$", "", x["name"]).strip().lower()
+
+    for b in before:
+        if b["enabled"] and b["word_count"] == r["word_count"] and Path(b["path"]).exists() and (
+                base(b) == base(r) or _start(Path(b["path"])) == _start(Path(r["path"]))):
+            return b
+    return None
+
+
 def check_data(data_dir: Path | str, rows: list[dict], folders: Iterable[Path | str] = (),
                deep: bool = True) -> list[Problem]:
     """Everything wrong with the data folder, in list order."""
@@ -152,9 +177,12 @@ def check_data(data_dir: Path | str, rows: list[dict], folders: Iterable[Path | 
     out: list[Problem] = []
     known = {norm_path(r["path"]) for r in rows}
     places = [Path(f) for f in folders]
-    for r in rows:
+    for i, r in enumerate(rows):
         path = Path(r["path"])
         if path.exists():
+            twin = _twin(r, rows[:i])
+            if twin is not None:
+                out.append(Problem("duplicate", r["name"], f"the same as {twin['name']}", "switch it off", r["name"]))
             store = articles.store_path(data_dir, r["id"])
             if deep and store.is_file() and _damaged(store):
                 out.append(Problem("damaged", r["name"], str(store), "read the dictionary again", r["id"]))
@@ -202,6 +230,9 @@ def fix_data(problem: Problem, index, reopen: Callable[[str], None] | None = Non
         index.registry._edit(problem.name, stamp="")
         if reopen is not None:
             reopen(problem.name)
+        return True
+    if problem.kind == "duplicate":
+        index.registry.set_enabled(problem.name, False)
         return True
     if problem.kind == "leftover":
         with contextlib.suppress(OSError):

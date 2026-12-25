@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import base64
 import html
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRectF, Qt
@@ -41,6 +41,7 @@ class DictLook:
     fmt: str
     words: int
     image: QImage | None  # the dictionary's real icon
+    view: dict = field(default_factory=dict)  # set for it alone (core.look)
 
     @property
     def title(self) -> str:
@@ -96,6 +97,7 @@ def look(name: str) -> DictLook:
         fmt=dictident.format_label(m.format) if m and m.format else "",
         words=m.word_count if m else 0,
         image=_load_image(Path(path), name) if path else None,
+        view=_qm.view(name) if _qm is not None and hasattr(_qm, "view") else {},
     )
     _cache[key] = lk
     return lk

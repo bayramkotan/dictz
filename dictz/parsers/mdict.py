@@ -24,7 +24,8 @@ import threading
 import zlib
 from pathlib import Path
 
-from .pyglossary_base import PyGlossaryDictionary, PyGlossaryError
+from .dictdata import read_part
+from .pyglossary_base import BROKEN, PyGlossaryDictionary, PyGlossaryError
 
 # --------------------------------------------------------------- ripemd-128
 
@@ -212,7 +213,7 @@ class MdictFile:
         with open(self.path, "rb") as fh:
             data = fh.read(4)
             n = struct.unpack(">L", data)[0]
-            self.info = _header(fh.read(n))
+            self.info = _header(read_part(fh, n))
             fh.read(4)
             try:
                 self.version = float(self.info.get("GeneratedByEngineVersion", "2.0") or "2.0")
@@ -237,7 +238,7 @@ class MdictFile:
             nblocks, _nentries, _info_dec, info_size, kb_size = (self._num(head, i * w) for i in range(5))
         else:
             nblocks, _nentries, info_size, kb_size = (self._num(head, i * w) for i in range(4))
-        info = fh.read(info_size)
+        info = read_part(fh, info_size)
         if v2:
             if self.encrypted & 2:
                 info = _unscramble(info)
@@ -247,6 +248,8 @@ class MdictFile:
         sizes: list[int] = []
         i = 0
         for _ in range(nblocks):
+            if i >= len(info):
+                break
             i += w  # entries in the block
             for _end in range(2):  # first and last key
                 if v2:
@@ -257,7 +260,7 @@ class MdictFile:
                     i += 1 + n * cw
             sizes.append(self._num(info, i))
             i += 2 * w
-        blocks = fh.read(kb_size)
+        blocks = read_part(fh, kb_size)
         keys: list[tuple[int, str]] = []
         pos = 0
         for comp in sizes:
@@ -291,11 +294,11 @@ class MdictFile:
         w = 8 if self.version >= 2 else 4
         head = fh.read(4 * w)
         nblocks, _n, info_size, _size = (self._num(head, i * w) for i in range(4))
-        info = fh.read(info_size)
+        info = read_part(fh, info_size)
         self.blocks: list[tuple[int, int, int, int]] = []  # file offset, comp, decomp start, decomp size
         file_at = fh.tell()
         dec_at = 0
-        for b in range(nblocks):
+        for b in range(min(nblocks, len(info) // (2 * w))):
             comp, dec = self._num(info, b * 2 * w), self._num(info, b * 2 * w + w)
             self.blocks.append((file_at, comp, dec_at, dec))
             file_at += comp
@@ -317,7 +320,10 @@ class MdictFile:
                 else:
                     with open(self.path, "rb") as fh:
                         fh.seek(file_at)
-                        data = _block(fh.read(comp))
+                        try:
+                            data = _block(read_part(fh, comp))
+                        except BROKEN:
+                            data = b""  # a damaged block: the other articles still open
                     self._cache = (k, data)
                 out += data[max(0, offset - start):end - start]
         return out
@@ -338,7 +344,7 @@ class MdictDictionary(PyGlossaryDictionary):
             raise PyGlossaryError(f"File not found: {self.path}")
         try:
             self._mdx = MdictFile(self.path)
-        except (OSError, ValueError, struct.error, zlib.error) as exc:
+        except BROKEN as exc:
             raise PyGlossaryError(f"{self.path}: {exc}") from exc
         info = self._mdx.info
         title = (info.get("Title") or "").strip()

@@ -93,7 +93,7 @@ class StarDictDictionary(Dictionary):
         n = len(data)
         while pos < n:
             null_pos = data.find(b"\x00", pos)
-            if null_pos == -1 or null_pos + entry_tail_size > n:
+            if null_pos == -1 or null_pos + 1 + entry_tail_size > n:
                 break
             try:
                 word = data[pos:null_pos].decode("utf-8")

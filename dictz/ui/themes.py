@@ -2,6 +2,9 @@
 table (``dictz/resources/themes.json``, also read by the Rust edition)."""
 from __future__ import annotations
 
+from pathlib import Path
+
+from ..core import look
 from ..core.themes import DEFAULT_ACCENT, resolve, theme
 from ..storage.settings import Preferences
 
@@ -103,10 +106,10 @@ QMenu::separator {{ height: 1px; background: {border}; margin: 3px 6px; }}
 QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox, QFontComboBox {{ background: {panel}; border: 1px solid {border}; border-radius: 3px; padding: 3px 6px; selection-background-color: {sel_bg}; selection-color: {sel_fg}; color: {text}; }}
 QLineEdit#search_box {{ padding: 4px 6px; font-size: {size + 1}px; }}
 QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{ border-color: {accent}; }}
-QListWidget, QTreeWidget, QTableWidget {{ background: {panel}; border: 1px solid {border}; border-radius: 0; padding: 0; color: {text}; outline: 0; }}
-QListWidget::item, QTreeWidget::item {{ padding: 2px 5px; border: none; }}
-QListWidget::item:hover, QTreeWidget::item:hover, QTableWidget::item:hover {{ background: {hover}; }}
-QListWidget::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected {{ background: {sel_bg}; color: {sel_fg}; }}
+QListWidget, QListView, QTreeWidget, QTableWidget, QPlainTextEdit {{ background: {panel}; border: 1px solid {border}; border-radius: 0; padding: 0; color: {text}; outline: 0; }}
+QListWidget::item, QListView::item, QTreeWidget::item {{ padding: 2px 5px; border: none; }}
+QListWidget::item:hover, QListView::item:hover, QTreeWidget::item:hover, QTableWidget::item:hover {{ background: {hover}; }}
+QListWidget::item:selected, QListView::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected {{ background: {sel_bg}; color: {sel_fg}; }}
 QListWidget#word_list::item {{ padding: 1px 5px; }}
 QHeaderView::section {{ background: {header}; color: {muted}; border: none; border-right: 1px solid {border}; border-bottom: 1px solid {border}; padding: 3px 5px; }}
 QTabWidget::pane {{ border: 1px solid {border}; border-radius: 0; background: {panel}; top: -1px; }}
@@ -153,6 +156,19 @@ QSizeGrip {{ background: transparent; }}
 """
 
 
+def _css_name(name: str) -> str:
+    """A font name as a CSS string."""
+    return '"' + name.replace("\\", "").replace('"', "") + '"'
+
+
+def user_css(data_dir) -> str:
+    """The reader's own style sheet, ``article.css`` in the data folder."""
+    try:
+        return (Path(data_dir) / "article.css").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return ""
+
+
 def definition_css(prefs: Preferences) -> str:
     """Article style like GoldenDict: a thin header strip per dictionary, then
     the text — no cards, no shadows, little padding."""
@@ -161,10 +177,22 @@ def definition_css(prefs: Preferences) -> str:
     accent = accent_of(prefs)
     fam = prefs["article.font_family"] or prefs["appearance.ui_font_family"]
     family = f'"{fam}", ' if fam else ""
+    ready = look.style(prefs["article.style"])
+    if ready["serif"] and not prefs["article.font_family"]:
+        family = ", ".join(f'"{f}"' for f in look.SERIF) + ", serif, "
+    # a script with a font of its own: a face that has only its letters
+    faces = ""
+    for key, ranges in look.SCRIPTS.items():
+        if prefs[key]:
+            tag = "dz-" + key.rsplit("_", 1)[1]
+            own = _css_name(prefs[key])
+            faces += f"@font-face {{ font-family: {tag}; src: local({own}); unicode-range: {ranges}; }}\n"
+            family = f"{tag}, {family}"
     size = int(prefs["article.font_size"])
-    spacing = float(prefs["article.line_spacing"])
-    head = float(prefs["article.headword_scale"])
-    maxw = int(prefs["article.max_width"])
+    spacing = round(float(prefs["article.line_spacing"]) * ready["spacing"], 3)
+    head = float(prefs["article.headword_scale"]) * ready["head"]
+    maxw = int(prefs["article.max_width"]) or ready["width"]
+    pad = ready["pad"]
     img_h = int(prefs["article.image_height"])
     hl = prefs["article.highlight_color"]
     art = th["article"]
@@ -173,15 +201,19 @@ def definition_css(prefs: Preferences) -> str:
         head_fg, link = _mix(accent, "#ffffff", 0.55), _mix(accent, "#ffffff", 0.35)
     else:
         head_fg, link = _mix(accent, "#000000", 0.35), accent
-    width = f"max-width: {maxw}px;" if maxw else ""
+    # the reader's own colours ("" = the theme's)
+    bg, fg = prefs["article.background"] or bg, prefs["article.text_color"] or fg
+    head_fg, link = prefs["article.headword_color"] or head_fg, prefs["article.link_color"] or link
+    width = f"max-width: {maxw}px; margin: 0 auto;" if maxw else ""
     # the parts of the dictz-data dictionaries and DSL's (0.3.0): the same
     # hues as dictz-mobile, lighter on a dark page
     def hue(c: str) -> str:
         return _mix(c, "#ffffff", 0.3) if dark else c
 
     pos, teal, violet, green = hue("#b46a08"), hue("#0b8493"), hue("#7c4ddb"), hue("#2e7d46")
+    green = prefs["article.example_color"] or green
     teal_bg, green_bar, pos_bg = _mix(bg, teal, 0.14), _mix(bg, green, 0.45), _mix(bg, pos, 0.14)
-    return f"""
+    return f"""{faces}
 html {{ background: {bg}; }}
 body {{ background: {bg}; color: {fg}; font-family: {family}"Segoe UI", "Inter", "Noto Sans", sans-serif;
         font-size: {size}px; line-height: {spacing}; padding: 0; margin: 0; }}
@@ -216,10 +248,13 @@ details.dict > summary .actions a:hover {{ color: {link}; }}
 details.dict > summary .chev {{ flex: none; color: {muted}; font-size: .9em; display: inline-block;
         transform: rotate(-90deg); }}
 details.dict[open] > summary .chev {{ transform: none; }}
-.dbody {{ padding: 4px 12px 8px 14px; }}
+.dbody {{ padding: {4 * pad:.0f}px {12 * pad:.0f}px {8 * pad:.0f}px {14 * pad:.0f}px; }}
+details.noimg .definition img {{ display: none; }}
+details.rtl .dbody {{ direction: rtl; text-align: right; }}
+.dnote {{ color: {muted}; font-size: .85em; border-left: 3px solid var(--dc, {accent}); padding: 1px 8px; margin: 2px 0 6px 0; }}
 .nohead {{ border: none; }}
 .nohead > summary {{ display: none !important; }}
-.nohead > .dbody {{ padding: 4px 12px; }}
+.nohead > .dbody {{ padding: {4 * pad:.0f}px {12 * pad:.0f}px; }}
 .article {{ padding: 2px 0 4px 0; }}
 .article + .article {{ border-top: 1px dotted {border}; margin-top: 4px; padding-top: 6px; }}
 .headword {{ font-size: {head:.2f}em; font-weight: 700; color: {head_fg}; margin: 2px 0 2px 0; line-height: 1.25; }}
@@ -257,6 +292,9 @@ a.dz-audio svg.dz-speaker {{ width: 1.3em; height: 1.3em; display: block; }}
 .headword a.dz-say:hover {{ opacity: 1; background: var(--dt, {card}); }}
 ul.did-you-mean {{ list-style: none; padding-left: 0; }}
 ul.did-you-mean li {{ margin: 3px 0; }}
+a.big {{ font-size: 1.35em; font-weight: 600; text-decoration: none; }}
+.day {{ max-width: 34em; margin: 34px auto 0; padding: 6px 20px 10px; border-radius: 14px; background: {card}; }}
+.day p {{ margin: 6px 0; }}
 .score {{ color: {muted}; font-size: 0.8em; margin-left: 6px; }}
 .muted {{ color: {muted}; }}
 .page {{ padding: 10px 14px; }}

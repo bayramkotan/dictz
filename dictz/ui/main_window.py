@@ -69,6 +69,7 @@ from .dictbar import DictionaryStrip
 from .dictionary_manager import file_filter, info_html
 from .extras import ExtrasMixin
 from .icons import app_icon, icon
+from .more_windows import MoreMixin
 from .pairfilter import LangsDialog, PairButton
 from .preferences_dialog import PreferencesDialog
 from .scan_popup import ScanPopup
@@ -159,7 +160,7 @@ class UpdateChecker(QThread):
             self.result.emit("", str(exc))
 
 
-class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
+class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
     hotkey_pressed = Signal(str)
     remote_request = Signal(dict)
     _suggest_result = Signal(str, str, object)  # kind, query, result (from the suggestion thread)
@@ -260,6 +261,9 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
 
         definition_view.welcome_state = lambda: (not self._loading_done,
                                                  len(self.query_manager.loaded_names()))
+        definition_view.not_found_extra = self._not_found_extra
+        definition_view.word_of_day = self._word_of_day
+        definition_view.resource = self._resource
         self.tabs = DefinitionTabs(self.prefs)
         self.tabs.link_activated.connect(self._on_definition_link)
         self.tabs.context_requested.connect(self._article_menu)
@@ -434,7 +438,7 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         self._rerun_current()
 
     def _edit_langs(self, name: str) -> None:
-        """Right click → Diller ve tür…: a dictionary's languages and kind by hand."""
+        """Right click → Sözlük ayarları…: a dictionary's languages and kind by hand."""
         if LangsDialog(self.query_manager, name, self).exec():
             dicticons.clear_cache()
             self._refresh_dictionaries()
@@ -464,6 +468,9 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         self.sidebar.clear_history_requested.connect(self._clear_history)
         self.sidebar.history_remove_requested.connect(self._remove_history_word)
         self.sidebar.favorite_remove_requested.connect(self._remove_favorite)
+        self.sidebar.favorite_menu_requested.connect(self._favorite_menu)
+        self.sidebar.favorite_folder_chosen.connect(lambda _f: self._refresh_favorites_pane())
+        self.sidebar.folder_rename_requested.connect(self._rename_folder)
         self.sidebar.export_favorites_requested.connect(lambda: self._export_items("favorites"))
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self.sidebar)
         self.sidebar.setMinimumWidth(170)
@@ -562,6 +569,7 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         v.addAction(self.zoom_in_action)
         v.addAction(self.zoom_out_action)
         v.addAction(self._act(t("Yakınlaştırmayı sıfırla"), self._zoom_reset, "Ctrl+0"))
+        v.addAction(self._act(t("Kendi makale stilin (article.css)…"), self._open_user_css))
         v.addMenu(self.theme_menu)
 
         g = mb.addMenu(t("&Git"))
@@ -589,11 +597,13 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         d.addAction(self._act(t("Bağlantıdan sözlük ekle…"), self._add_from_link, "Ctrl+Shift+L", "link"))
         d.addAction(self._act(t("Sözlük klasörleri…"), lambda: self.open_center(TAB_FOLDERS)))
         d.addSeparator()
+        d.addAction(self._act(t("Dillerimi seç, sözlükleri kur…"), self._tour))
         d.addAction(self._act(t("Sözlük indir (katalog)…"), lambda: self.open_center(TAB_CATALOG), "Ctrl+Shift+M",
                               "center"))
         d.addAction(self._act(t("Kaynaklar (sunucular)…"), lambda: self.open_center(TAB_SOURCES), None, "server"))
         d.addAction(self._act(t("Kurulumu dışa / içe aktar…"), lambda: self.open_center(TAB_TRANSFER), None, "upload"))
         d.addSeparator()
+        d.addAction(self._act(t("Kelime listesi…"), lambda: self._headwords()))
         d.addAction(self._act(t("Grupları düzenle…"), self._edit_groups))
         d.addAction(self._act(t("Kendi sözlüğünü yap…"), self._own_dictionary, None, "new"))
         d.addAction(self._act(t("Dönüştür veya birleştir…"), lambda: self._convert_dialog()))
@@ -607,6 +617,7 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         h.addAction(self._act(t("Kısayollar"), self._show_shortcuts, "F1", "help"))
         h.addAction(self._act(t("Komut satırı (CLI)"), self._show_cli_help))
         h.addAction(self._act(t("Sorunları bul ve onar…"), self._repair_dialog))
+        h.addAction(self._act(t("Sorun bildir…"), self._report_dialog))
         h.addAction(self._act(t("Güncellemeleri denetle…"), lambda: self._check_updates(silent=False)))
         h.addAction(self._act(t("Veri klasörünü aç"), self._open_data_dir, None, "folder"))
         h.addSeparator()
@@ -614,6 +625,8 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
 
     def _build_shortcuts(self) -> None:
         QShortcut(QKeySequence("Escape"), self.find_bar).activated.connect(self._close_find)
+        for i in range(10):  # Alt+0 = every dictionary, Alt+1 … 9 = the groups in order (0.4.4)
+            QShortcut(QKeySequence(f"Alt+{i}"), self).activated.connect(lambda i=i: self._group_key(i))
 
     def eventFilter(self, obj, event):  # noqa: N802
         from PySide6.QtCore import QEvent
@@ -762,6 +775,9 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         self.progress.hide()
         self._loading_done = True
         self._refresh_dictionaries()
+        QTimer.singleShot(400, self._first_run)
+        if not self.tabs.current_word():  # the welcome page: ready, and the word of the day
+            QTimer.singleShot(0, lambda: self.tabs.current_word() or self.tabs.current_view().show_welcome())
         if self._pending_popup is not None:
             word, self._pending_popup = self._pending_popup, None
             QTimer.singleShot(0, lambda: self.popup_lookup(word))
@@ -901,7 +917,7 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         entries = self._case_filter(
             query, qm.search(query, exact=True, dictionaries=dictionaries, max_articles=limit))
         # kalemler → kalem, books → book, privet → привет (0.3.6)
-        if (p["morphology.enabled"] or self._translit) and (not entries or p["morphology.always"]):
+        if not entries or p["morphology.always"]:
             entries += self._morph_entries(query, dictionaries, limit - len(entries), entries)
         if dictionaries is None:
             entries += self._sound_entries(query)
@@ -1031,6 +1047,14 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         self.search_box.setText(word)
         self.search_box.blockSignals(False)
         self._open_word(word)
+
+    def _resource(self, dictionary: str, name: str) -> bytes | None:
+        """A file of the dictionary (its style sheet, 0.4.4)."""
+        r = self.query_manager.media(dictionary)
+        try:
+            return r.read(name) if r is not None else None
+        except OSError:
+            return None
 
     def _with_media(self, entries: list[DictionaryEntry]) -> list[DictionaryEntry]:
         out = []
@@ -1340,7 +1364,9 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         self.favorite_action.setIcon(icons.icon("star-filled" if on else "star"))
 
     def _refresh_favorites_pane(self) -> None:
-        self.sidebar.set_favorites(self.history.favorites(int(self.prefs["history.favorites_limit"])))
+        limit = int(self.prefs["history.favorites_limit"])
+        folder = self.sidebar.set_favorite_folders(self.history.folders())
+        self.sidebar.set_favorites(self.history.favorites_in(folder, limit) if folder else self.history.favorites(limit))
 
     def _refresh_history_pane(self) -> None:
         self.sidebar.set_history(self.history.recent(int(self.prefs["history.limit"])))
@@ -1477,7 +1503,8 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
         menu.addAction(t("Tümünü etkinleştir"), lambda: self._enable_all(True))
         menu.addSeparator()
         menu.addAction(t("Yeniden adlandır…"), lambda: self._rename_dictionary(name))
-        menu.addAction(t("Diller ve tür…"), lambda: self._edit_langs(name))
+        menu.addAction(t("Sözlük ayarları") + "…", lambda: self._edit_langs(name))
+        menu.addAction(t("Kelime listesi…"), lambda: self._headwords(name))
         menu.addAction(icon("help"), t("Bilgi"), lambda: self._show_dictionary_info(name))
         menu.addAction(icon("refresh"), t("Yeniden indeksle"), lambda: self.rebuild_dictionaries([name]))
         menu.addSeparator()
@@ -1567,8 +1594,8 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
 
         return folder_sources(self.prefs)
 
-    def open_center(self, tab: int = 0):
-        """The Dictionary Center (one window, kept while dictz runs)."""
+    def _ensure_center(self):
+        """The Dictionaries window (one, kept while dictz runs), not shown."""
         from .dictionary_center import DictionaryCenter
 
         store = self.query_manager.index_store
@@ -1588,6 +1615,12 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
             c.before_replace.connect(self._remove_all_dictionaries)
             c.imported.connect(self._after_import)
             self._center = c
+        return c
+
+    def open_center(self, tab: int = 0):
+        c = self._ensure_center()
+        if c is None:
+            return None
         c.tabs.setCurrentIndex(tab)
         c.show()
         c.raise_()
@@ -1661,6 +1694,17 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
 
     def _zoom_out(self) -> None:
         self._zoom(float(self.prefs["article.zoom"]) - 0.1)
+
+    def _open_user_css(self) -> None:
+        """The reader's own style sheet for the articles, in the data folder."""
+        path = Path(self.prefs.path).parent / "article.css"
+        if not path.exists():
+            path.write_text("/* dictz: kendi makale stilin. Kaydettikten sonra yeni bir kelime aç.\n"
+                            "   Your own article style: save, then look a word up.\n\n"
+                            ".headword { color: #b91c1c; }\n"
+                            ".definition { letter-spacing: .1px; }\n"
+                            ".dz-ex, span.ex { font-style: italic; }\n*/\n", encoding="utf-8")
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
     def _zoom_reset(self) -> None:
         self._zoom(1.0)
@@ -1790,6 +1834,17 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
             i = int(idx)
             if action == "articles":
                 self._article_search(v.word)
+                return
+            if action == "tour":
+                self._tour()
+                return
+            if action == "more":
+                self.open_center(2)
+                return
+            if action == "use":
+                hidden = self._not_found_extra(v.word)
+                if i < len(hidden):
+                    self._use_hidden(hidden[i][0])
                 return
             if action == "copy":
                 self._copy_article(i)
@@ -2299,7 +2354,8 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
 
     def _ensure_popup(self) -> ScanPopup:
         if self.scan_popup is None:
-            self.scan_popup = ScanPopup(self.prefs)
+            self.scan_popup = ScanPopup(self.prefs, groups=self.groups)
+            self.scan_popup.group_chosen.connect(self._popup_group)
             self.scan_popup.lookup_requested.connect(self.popup_lookup)
             self.scan_popup.open_in_main.connect(self._open_in_main)
             self.scan_popup.link_activated.connect(self._on_popup_link)
@@ -2349,8 +2405,19 @@ class MainWindow(ExtrasMixin, ToolsMixin, QMainWindow):
             view = self.scan_popup.view if self.scan_popup else None
             if view is None:
                 return
+            if action in ("articles", "more", "tour"):
+                self._open_in_main("")
+                {"articles": lambda: self._article_search(view.word), "more": lambda: self.open_center(2),
+                 "tour": self._tour}[action]()
+                return
             groups = group_by_dictionary(view.entries)
             i = int(idx)
+            if action == "use":
+                hidden = self._not_found_extra(view.word)
+                if i < len(hidden):
+                    self._use_hidden(hidden[i][0])
+                    self.popup_lookup(view.word)
+                return
             if i >= len(groups):
                 return
             if action == "copy":

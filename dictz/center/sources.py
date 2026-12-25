@@ -28,7 +28,7 @@ from . import CENTER_DIR
 from .store import JsonFile
 
 TYPES = ("dictz-catalog", "freedict", "github-releases", "github-folder", "http-index", "webdav",
-         "nextcloud-share", "archive-org", "local", "telegram")
+         "nextcloud-share", "archive-org", "local", "telegram", "kiwix")
 AUTH = ("none", "basic", "bearer", "header")
 SOURCE_KEYS = ("id", "name", "type", "url", "enabled", "builtin", "homepage", "description", "license",
                "source_lang", "target_lang", "filter", "name_pattern", "depth", "auth", "user", "notes")
@@ -71,6 +71,11 @@ BUILTIN: tuple[dict, ...] = (
          filter=r"\.(tar\.bz2|tar\.gz|tgz|zip)$", depth=2,
          description="The huzheng.org StarDict archive (the oldest, largest, many languages), recovered from the "
                      "Internet Archive; download.huzheng.org itself is gone. Licences are mostly not stated."),
+    _src(id="kiwix", name="Kiwix (Wikipedia, Wiktionary)", type="kiwix",
+         url="https://library.kiwix.org/catalog/v2/entries?count=-1", homepage="https://library.kiwix.org/",
+         license="CC-BY-SA-4.0", filter=r"^(wiktionary|wikipedia|wikiquote)_",
+         description="Wikipedia, Wiktionary and Wikiquote in hundreds of languages, with pictures, to read offline (ZIM). "
+                     "Big files: from a few MB to 100 GB."),
     _src(id="archive-org", name="Internet Archive", type="archive-org", url="https://archive.org",
          homepage="https://archive.org/", license="unknown",
          filter=r'(stardict OR "babylon bgl" OR "lingvo dsl" OR goldendict) AND mediatype:(data OR software OR texts)',
@@ -156,6 +161,8 @@ def guess_type(url: str) -> str:
         return "github-folder"
     if "/index.php/s/" in u or "/s/" in u and "cloud" in u:
         return "nextcloud-share"
+    if "/catalog/v2/entries" in u or "library.kiwix.org" in u:
+        return "kiwix"
     if "archive.org" in u:
         return "archive-org"
     if "t.me/" in u:

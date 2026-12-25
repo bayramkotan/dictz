@@ -23,7 +23,8 @@ Same file and rules as the Rust edition (``dictz-rs/src/registry.rs``):
 ]}
 ```
 
-``"title"`` (the name shown, set by Yeniden adlandır) is written only when set.
+``"title"`` (the name shown, set by Yeniden adlandır) and ``"view"`` (how its
+articles look, a note: :mod:`dictz.core.look`) are written only when set.
 """
 from __future__ import annotations
 
@@ -36,6 +37,8 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Iterator
+
+from ..core.look import clean_view
 
 REGISTRY_FILE = "dictionaries.json"
 _THREAD_LOCK = threading.RLock()
@@ -153,6 +156,10 @@ class Registry:
         for k in ("lang_from", "lang_to", "kind"):
             if str(d.get(k) or "").strip():
                 out[k] = str(d[k]).strip()
+        # how its articles look, a note … (core.look; written only when set)
+        view = clean_view(d.get("view"))
+        if view:
+            out["view"] = view
         return out
 
     def save(self) -> None:
@@ -289,6 +296,17 @@ class Registry:
                             d[k] = v.strip()
                         else:
                             d.pop(k, None)
+                    self.save()
+                    return
+
+    def set_view(self, name: str, view: dict) -> None:
+        """How its articles look, a note … (``core.look.VIEW_KEYS``; {} = as the others)."""
+        with self._locked():
+            for d in self.items:
+                if d["name"] == name:
+                    d.pop("view", None)
+                    if clean_view(view):
+                        d["view"] = clean_view(view)
                     self.save()
                     return
 

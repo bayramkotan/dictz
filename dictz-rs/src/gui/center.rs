@@ -129,6 +129,7 @@ pub fn type_text(tp: &str) -> String {
         "webdav" => "WebDAV".into(),
         "nextcloud-share" => tr("Nextcloud paylaşımı"),
         "archive-org" => "Internet Archive".into(),
+        "kiwix" => "Kiwix".into(),
         "local" => tr("Yerel klasör"),
         "telegram" => tr("Telegram kanalı"),
         t => t.to_string(),
@@ -703,6 +704,38 @@ impl CenterWindow {
     }
 
     // ------------------------------------------------------------ refresh
+
+    /// A catalog is being read.
+    pub fn is_refreshing(&self) -> bool {
+        self.refreshing
+    }
+
+    /// Some catalog was read before.
+    pub fn has_entries(&self) -> bool {
+        !self.entries.is_empty()
+    }
+
+    /// What the catalogs offer.
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    /// This catalog entry is installed.
+    pub fn is_installed(&self, id: &str) -> bool {
+        self.installer.installed().contains_key(id)
+    }
+
+    /// Read every catalog (the first run).
+    pub fn read_all(&mut self) {
+        self.refresh(None);
+    }
+
+    /// Download and install these.
+    pub fn install_all(&self, entries: Vec<Entry>) {
+        for e in entries {
+            self.queue.add(e);
+        }
+    }
 
     fn refresh(&mut self, ids: Option<Vec<String>>) {
         if self.refreshing {

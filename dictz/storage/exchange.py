@@ -7,7 +7,7 @@ Formats (chosen by the file's extension): ``.txt`` (one word a line),
 another program (GoldenDict's history file is one word a line) is read too.
 
 A record is a dict: ``word``, ``time`` (seconds since 1970, UTC), and
-optionally ``count`` (history), ``note`` (favourites) and ``definition``
+optionally ``count`` (history), ``note`` and ``folder`` (favourites) and ``definition``
 (the article as text, for ``.tsv`` / ``.html``).
 
 Same output byte for byte as ``dictz-rs/src/exchange.rs``
@@ -69,10 +69,12 @@ def export(kind: str, records: list[dict], fmt: str) -> str:
     fav = kind == "favorites"
     if fmt == "csv":
         head = "word,added,note" if fav else "word,last_looked_up,count"
-        rows = [head]
+        folders = fav and any(r.get("folder") for r in records)
+        rows = [head + (",folder" if folders else "")]
         for r in records:
             third = r.get("note", "") if fav else str(int(r.get("count", 1) or 1))
-            rows.append(",".join(_csv_cell(x) for x in (r["word"], iso(r.get("time", 0)), third)))
+            cells = [r["word"], iso(r.get("time", 0)), third] + ([r.get("folder", "")] if folders else [])
+            rows.append(",".join(_csv_cell(x) for x in cells))
         return "\n".join(rows) + "\n"
     if fmt == "tsv":
         # Anki's import: front TAB back (newlines in the back as <br>)
@@ -87,6 +89,8 @@ def export(kind: str, records: list[dict], fmt: str) -> str:
             item: dict = {"word": r["word"], "time": iso(r.get("time", 0))}
             if fav and r.get("note"):
                 item["note"] = r["note"]
+            if fav and r.get("folder"):
+                item["folder"] = r["folder"]
             if not fav:
                 item["count"] = int(r.get("count", 1) or 1)
             if r.get("definition"):
@@ -183,6 +187,8 @@ def parse(text: str, fmt: str) -> list[dict]:
                 r: dict = {"word": it["word"], "time": parse_iso(str(it.get("time", "") or ""))}
                 if isinstance(it.get("note"), str) and it["note"]:
                     r["note"] = it["note"]
+                if isinstance(it.get("folder"), str) and it["folder"].strip():
+                    r["folder"] = _one_line(it["folder"])
                 if isinstance(it.get("count"), int) and it["count"] > 0:
                     r["count"] = it["count"]
                 out.append(r)
@@ -198,6 +204,8 @@ def parse(text: str, fmt: str) -> list[dict]:
                     rec["count"] = int(r[2].strip())
                 else:
                     rec["note"] = r[2]
+            if fmt == "csv" and len(r) > 3 and r[3].strip():
+                rec["folder"] = _one_line(r[3])
             out.append(rec)
     elif fmt == "html":
         for m in _LI.finditer(text):

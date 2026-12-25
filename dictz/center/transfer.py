@@ -128,8 +128,10 @@ def _history_dump(data_dir: Path) -> dict:
             out["history"] = [{"word": w, "dictionary": d or "", "looked_up": t}
                               for w, d, t in con.execute("SELECT word, dictionary, looked_up FROM history ORDER BY id")]
         with contextlib.suppress(sqlite3.Error):
-            out["favorites"] = [{"word": w, "note": n or "", "added_at": t}
-                                for w, n, t in con.execute("SELECT word, note, added_at FROM favorites ORDER BY id")]
+            has = any(r[1] == "folder" for r in con.execute("PRAGMA table_info(favorites)"))  # 0.4.4
+            sql = f"SELECT word, note, added_at, {'folder' if has else repr('')} FROM favorites ORDER BY id"  # noqa: S608
+            out["favorites"] = [{"word": w, "note": n or "", "added_at": t, **({"folder": f} if f else {})}
+                                for w, n, t, f in con.execute(sql)]
     finally:
         con.close()
     return out
@@ -205,6 +207,13 @@ def import_setup(zip_path: Path | str, data_dir: Path | str, replace: bool = Fal
                 name = reg.register(r.get("name") or Path(path).stem, path, **fields)
                 if not r.get("enabled", True):
                     reg.set_enabled(name, False)
+                # what was set by hand comes along (0.4.4)
+                if r.get("title"):
+                    reg.set_title(name, str(r["title"]))
+                if any(r.get(k) for k in ("lang_from", "lang_to", "kind")):
+                    reg.set_langs(name, *(str(r.get(k) or "") for k in ("lang_from", "lang_to", "kind")))
+                if r.get("view"):
+                    reg.set_view(name, r["view"])
                 row = reg.get(name)
                 if row is not None:
                     res["added"].append(row)
@@ -274,8 +283,8 @@ def _history_load(data_dir: Path, h: dict, replace: bool) -> tuple[int, int]:
         for r in h.get("favorites") or []:
             w = str(r.get("word", ""))
             if w:
-                cur = con.execute("INSERT OR IGNORE INTO favorites (word, note, added_at) VALUES (?, ?, ?)",
-                                  (w, str(r.get("note") or ""), float(r.get("added_at") or 0)))
+                cur = con.execute("INSERT OR IGNORE INTO favorites (word, note, added_at, folder) VALUES (?, ?, ?, ?)",
+                                  (w, str(r.get("note") or ""), float(r.get("added_at") or 0), str(r.get("folder") or "")))
                 nf += cur.rowcount
         con.commit()
     finally:

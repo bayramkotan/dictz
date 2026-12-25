@@ -71,9 +71,10 @@ class ScanPopup(QWidget):
     lookup_requested = Signal(str)
     open_in_main = Signal(str)
     link_activated = Signal(str)
+    group_chosen = Signal(str)
     play_requested = Signal()  # the first sound of the articles shown
 
-    def __init__(self, prefs: Preferences, parent: QWidget | None = None) -> None:
+    def __init__(self, prefs: Preferences, parent: QWidget | None = None, groups=None) -> None:
         super().__init__(parent, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint)
         self.prefs = prefs
         self.setWindowTitle(t("dictz — tarama"))
@@ -117,6 +118,12 @@ class ScanPopup(QWidget):
         self.dict_strip.setObjectName("popup_dicts")
         self.dict_strip.setAcceptDrops(False)
         self.dict_strip.jump_requested.connect(self._jump)
+        self.group_btn = None
+        if groups is not None:  # the active group (0.4.4), as in the main window
+            from .tools_windows import GroupButton
+
+            self.group_btn = GroupButton(groups, frame, edit=False)
+            self.group_btn.changed.connect(self.group_chosen)
         self.info = QLabel(frame)
         self.info.setObjectName("hint")
         dict_row = QWidget(frame)
@@ -125,6 +132,8 @@ class ScanPopup(QWidget):
         dl = QHBoxLayout(dict_row)
         dl.setContentsMargins(4, 0, 6, 0)
         dl.setSpacing(4)
+        if self.group_btn is not None:
+            dl.addWidget(self.group_btn)
         dl.addWidget(self.dict_strip, 1)
         dl.addWidget(self.info)
         self.dict_row = dict_row
@@ -193,6 +202,9 @@ class ScanPopup(QWidget):
     # ------------------------------------------------------------ showing
     def show_result(self, word: str, entries, fuzzy, near_cursor: bool) -> None:
         self.word = word
+        if self.group_btn is not None:
+            self.group_btn.refresh()
+            self.group_btn.setVisible(bool(self.group_btn.groups.items))
         self.word_box.setText(word)
         if not self._going and word and (self._pos < 0 or self._history[self._pos] != word):
             del self._history[self._pos + 1:]

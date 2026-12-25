@@ -38,6 +38,8 @@ class HistoryStore:
         self._conn = sqlite3.connect(str(self.db_path))
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(self.SCHEMA)
+        if not any(r["name"] == "folder" for r in self._conn.execute("PRAGMA table_info(favorites)")):
+            self._conn.execute("ALTER TABLE favorites ADD COLUMN folder TEXT DEFAULT ''")  # 0.4.4
         self._conn.commit()
 
     def close(self) -> None:
@@ -134,6 +136,34 @@ class HistoryStore:
             cur.execute("SELECT word FROM favorites ORDER BY added_at DESC LIMIT ?", (limit,))
             return [row["word"] for row in cur.fetchall()]
 
+    # ------------------------------------------------------------ folders (0.4.4)
+    def folders(self) -> list[tuple[str, int]]:
+        """The folders of the favourites with their word counts, by name."""
+        with self._cursor() as cur:
+            cur.execute("SELECT folder AS f, COUNT(*) AS n FROM favorites WHERE COALESCE(folder, '') <> '' GROUP BY f")
+            return sorted(((r["f"], int(r["n"])) for r in cur.fetchall()), key=lambda x: (x[0].lower(), x[0]))
+
+    def favorites_in(self, folder: str, limit: int = 500) -> list[str]:
+        with self._cursor() as cur:
+            cur.execute("SELECT word FROM favorites WHERE folder = ? ORDER BY added_at DESC LIMIT ?", (folder, limit))
+            return [row["word"] for row in cur.fetchall()]
+
+    def folder_of(self, word: str) -> str:
+        with self._cursor() as cur:
+            cur.execute("SELECT COALESCE(folder, '') AS f FROM favorites WHERE word = ?", (word,))
+            row = cur.fetchone()
+            return row["f"] if row else ""
+
+    def set_folder(self, word: str, folder: str) -> None:
+        """Put a favourite in a folder ("" = none)."""
+        with self._cursor() as cur:
+            cur.execute("UPDATE favorites SET folder = ? WHERE word = ?", (" ".join(folder.split()), word))
+
+    def rename_folder(self, old: str, new: str) -> None:
+        """Rename a folder; ``new`` empty = its words stay, without a folder."""
+        with self._cursor() as cur:
+            cur.execute("UPDATE favorites SET folder = ? WHERE folder = ?", (" ".join(new.split()), old))
+
     def set_note(self, word: str, note: str) -> None:
         with self._cursor() as cur:
             cur.execute("UPDATE favorites SET note = ? WHERE word = ?", (note, word))
@@ -154,11 +184,12 @@ class HistoryStore:
             return [{"word": r["word"], "time": float(r["t"]), "count": int(r["n"])} for r in cur.fetchall()]
 
     def favorite_items(self, limit: int = 1_000_000) -> list[dict]:
-        """``{word, time, note}`` per favourite, the newest first."""
+        """``{word, time, note, folder}`` per favourite, the newest first."""
         with self._cursor() as cur:
-            cur.execute("SELECT word, note, added_at FROM favorites ORDER BY added_at DESC LIMIT ?", (limit,))
-            return [{"word": r["word"], "time": float(r["added_at"]), "note": r["note"] or ""}
-                    for r in cur.fetchall()]
+            cur.execute("SELECT word, note, added_at, COALESCE(folder, '') AS folder FROM favorites "
+                        "ORDER BY added_at DESC LIMIT ?", (limit,))
+            return [{"word": r["word"], "time": float(r["added_at"]), "note": r["note"] or "",
+                     "folder": r["folder"]} for r in cur.fetchall()]
 
     def import_history(self, records: list[dict]) -> int:
         """Add the words that are not in the history yet. Returns how many."""
@@ -183,10 +214,13 @@ class HistoryStore:
         with self._cursor() as cur:
             for r in reversed(records):
                 t = float(r.get("time") or 0) or now
-                cur.execute("INSERT OR IGNORE INTO favorites (word, note, added_at) VALUES (?, ?, ?)",
-                            (r["word"], r.get("note", ""), t))
+                cur.execute("INSERT OR IGNORE INTO favorites (word, note, added_at, folder) VALUES (?, ?, ?, ?)",
+                            (r["word"], r.get("note", ""), t, r.get("folder", "")))
                 if cur.rowcount:
                     added += 1
-                elif r.get("note"):
-                    cur.execute("UPDATE favorites SET note = ? WHERE word = ? AND note = ''", (r["note"], r["word"]))
+                    continue
+                for what in ("note", "folder"):
+                    if r.get(what):
+                        cur.execute(f"UPDATE favorites SET {what} = ? WHERE word = ? AND COALESCE({what}, '') = ''",
+                                    (r[what], r["word"]))
         return added

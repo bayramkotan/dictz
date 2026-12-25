@@ -116,6 +116,8 @@ pub struct Entry {
     pub lang_to: String,
     /// Kind set by hand (one of `dictident::KINDS`, `""` = found).
     pub kind: String,
+    /// How its articles look, a note … (written only when set).
+    pub view: crate::look::View,
 }
 
 fn s(v: &Value, k: &str) -> String {
@@ -149,6 +151,7 @@ impl Entry {
             lang_from: String::new(),
             lang_to: String::new(),
             kind: String::new(),
+            view: Default::default(),
         }
     }
 
@@ -186,6 +189,10 @@ impl Entry {
             lang_from: s(v, "lang_from").trim().to_string(),
             lang_to: s(v, "lang_to").trim().to_string(),
             kind: s(v, "kind").trim().to_string(),
+            view: v
+                .get("view")
+                .map(crate::look::View::from_value)
+                .unwrap_or_default(),
             path,
         })
     }
@@ -218,6 +225,9 @@ impl Entry {
             if !v.is_empty() {
                 m.insert(k.into(), json!(v));
             }
+        }
+        if !self.view.is_empty() {
+            m.insert("view".into(), self.view.to_value());
         }
         Value::Object(m)
     }
@@ -549,6 +559,12 @@ impl Registry {
             e.lang_to = t;
             e.kind = k;
         });
+    }
+
+    /// How its articles look, a note … (an empty view = as the others).
+    pub fn set_view(&mut self, name: &str, view: &crate::look::View) {
+        let view = crate::look::View::from_value(&view.to_value());
+        self.edit(name, |e| e.view = view);
     }
 
     /// From the list in memory: (source_lang, target_lang, lang_from,

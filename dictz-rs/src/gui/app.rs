@@ -35,7 +35,9 @@ use crate::scantext::{clean_scan_text, DoubleCopy};
 mod extras;
 mod keyboard;
 mod learn;
+mod more;
 mod tools;
+use more::More;
 use tools::Tool;
 
 const NEW_TAB: &str = "Yeni sekme";
@@ -111,6 +113,25 @@ enum Confirm {
 #[derive(Clone)]
 struct DictDrag(String);
 
+/// The fonts registered now (they are registered again when this changes).
+#[derive(PartialEq)]
+struct FontsKey {
+    ui: String,
+    article: String,
+    scripts: Vec<String>,
+    own: Vec<String>,
+}
+
+/// The "Sözlük ayarları" window of one dictionary.
+#[derive(Clone)]
+struct DictEdit {
+    name: String,
+    from: String,
+    to: String,
+    kind: String,
+    view: crate::look::View,
+}
+
 /// A right click in an article (0.3.4): where, how far the copy got (0 =
 /// ask the articles to copy, 1 = wait, 2 = read the clipboard, 3 = shown),
 /// the clipboard before, and the selected text ("" = none).
@@ -150,10 +171,12 @@ enum Action {
     PlaySound(usize),
     /// The From / To filter (0.3.3): from, to, both directions.
     SetPairFilter(String, String, bool),
-    /// Right click → Diller ve tür…
+    /// Right click → Sözlük ayarları…
     EditLangs(String),
     /// The tools of 0.4.3 (app/tools.rs).
     Tool(Tool),
+    /// The windows of 0.4.4 (app/more.rs).
+    More(More),
     /// The article menu (0.3.4): look a word up, in a new tab or not.
     OpenWordTab(String, bool),
     /// The article menu: favourite on / off for this word.
@@ -421,17 +444,20 @@ pub struct DictzApp {
     info: Option<String>,
     /// Yeniden adlandır: (dictionary, the name being typed).
     rename: Option<(String, String)>,
-    /// The "Diller ve tür…" window: (name, from, to, kind).
-    langs_edit: Option<(String, String, String, String)>,
+    /// The "Sözlük ayarları" window.
+    langs_edit: Option<DictEdit>,
     /// Right click in an article (0.3.4), see [`ArticleMenu`].
     art_menu: Option<ArticleMenu>,
+    more: more::MoreState,
+    /// The number of today, for the word of the day.
+    today: i64,
     /// Where the articles were drawn last frame.
     content_rect: egui::Rect,
     update_rx: Option<Receiver<Result<String, String>>>,
     update_silent: bool,
     update_msg: Option<String>,
 
-    fonts_key: Option<(String, String)>,
+    fonts_key: Option<FontsKey>,
     media_cache: HashMap<(String, String), Option<Arc<[u8]>>>,
     dict_looks: super::dictbadge::DictLooks,
     flags: super::langflags::Flags,
@@ -575,6 +601,8 @@ impl DictzApp {
             online_due: None,
             anki_tx: anki.0,
             anki_rx: anki.1,
+            more: Default::default(),
+            today: crate::course::today(),
             content_rect: egui::Rect::NOTHING,
             update_rx: None,
             update_silent: true,
@@ -1093,6 +1121,15 @@ impl DictzApp {
         }
         let id = egui::ViewportId::from_hash_of("dictz-scan-popup");
         let mut close = false;
+        let hidden = match &self.popup.content {
+            Content::NotFound { query, .. } => {
+                let q = query.clone();
+                self.hidden_for(&q)
+            }
+            _ => Vec::new(),
+        };
+        let mut use_hidden: Option<String> = None;
+        let mut use_group: Option<String> = None;
         let mut lookup: Option<String> = None;
         let mut open_main: Option<String> = None;
         let mut play_first = false;
@@ -1238,7 +1275,10 @@ impl DictzApp {
                         .iter()
                         .map(|g| self.dict_looks.get(ctx, &self.qm, &g.dict))
                         .collect();
-                    let n: usize = groups.iter().map(|g| g.articles.len()).sum();
+                    let (n, m) = (
+                        groups.iter().map(|g| g.articles.len()).sum::<usize>(),
+                        groups.len(),
+                    );
                     egui::TopBottomPanel::top("popup-dicts")
                         .frame(
                             egui::Frame::NONE
@@ -1248,6 +1288,12 @@ impl DictzApp {
                         .show(ctx, |ui| {
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 4.0;
+                                let mut acts = Vec::new();
+                                self.group_menu(ui, &mut acts, false);
+                                use_group = acts.into_iter().find_map(|a| match a {
+                                    Action::Tool(Tool::UseGroup(n)) => Some(n),
+                                    _ => None,
+                                });
                                 for (i, look) in looks.iter().enumerate() {
                                     let r = super::dictbadge::badge(ui, look, 18.0)
                                         .on_hover_text(look.tooltip())
@@ -1261,7 +1307,7 @@ impl DictzApp {
                                     |ui| {
                                         ui.weak(tr_args(
                                             "{n} madde · {m} sözlük",
-                                            &[("n", &n), ("m", &groups.len())],
+                                            &[("n", &n), ("m", &m)],
                                         ));
                                     },
                                 );
@@ -1272,15 +1318,20 @@ impl DictzApp {
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE.fill(ctx.style().visuals.extreme_bg_color))
                 .show(ctx, |ui| {
-                    let ready =
-                        ui.fonts(|f| f.families().contains(&FontFamily::Name(fonts::BOLD.into())));
+                    let ready = ui.fonts(|f| {
+                        f.families()
+                            .contains(&FontFamily::Name(fonts::ARTICLE_BOLD.into()))
+                    });
                     if !ready {
                         ui.ctx().request_repaint();
                         return;
                     }
                     let opts = self.article_opts(ui, false);
                     let size = opts.size;
-                    let head_scale = self.prefs.float("article.headword_scale") as f32;
+                    let head_scale = (self.prefs.float("article.headword_scale")
+                        * crate::look::style(&self.prefs.str("article.style")).head)
+                        as f32;
+                    let head_color = self.article_colors(ui);
                     let say = SaySettings::from_prefs(&self.prefs);
                     let mut find = render::Find::default();
                     let scroll_to = self.popup.scroll_to.take();
@@ -1338,6 +1389,8 @@ impl DictzApp {
                                     if scroll_to == Some(gi) {
                                         hdr.response.scroll_to_me(Some(egui::Align::TOP));
                                     }
+                                    let opts = opts.for_dictionary(ui.ctx(), &look.view);
+                                    let size = opts.size;
                                     egui::Frame::NONE
                                         .inner_margin(egui::Margin {
                                             left: 12,
@@ -1354,10 +1407,12 @@ impl DictzApp {
                                                             .font(egui::FontId::new(
                                                                 size * head_scale,
                                                                 FontFamily::Name(
-                                                                    fonts::BOLD.into(),
+                                                                    fonts::ARTICLE_BOLD.into(),
                                                                 ),
                                                             ))
-                                                            .color(ui.visuals().hyperlink_color),
+                                                            .color(head_color.unwrap_or(
+                                                                ui.visuals().hyperlink_color,
+                                                            )),
                                                     );
                                                     if let Some(c) = say_button(
                                                         ui,
@@ -1414,6 +1469,9 @@ impl DictzApp {
                                                     }
                                                 });
                                             }
+                                        }
+                                        if let Some(n) = Self::hidden_list(ui, &hidden, size) {
+                                            use_hidden = Some(n);
                                         }
                                     });
                                 });
@@ -1484,6 +1542,14 @@ impl DictzApp {
                 }
             }
         });
+        if let Some(n) = use_hidden {
+            self.more(ctx, More::Use(n));
+            lookup = Some(self.popup.word.clone());
+        }
+        if let Some(n) = use_group {
+            self.open_tool(ctx, Tool::UseGroup(n));
+            lookup = Some(self.popup.word.clone());
+        }
         if toggle_bar {
             self.set_pref("scan.dictionary_bar", Value::from(!show_bar));
         }
@@ -1565,15 +1631,60 @@ impl DictzApp {
         }
     }
 
+    /// Register the fonts the settings and the dictionaries ask for.
+    fn refresh_fonts(&mut self, ctx: &egui::Context) {
+        let p = &self.prefs;
+        let mut article = p.str("article.font_family");
+        if article.trim().is_empty() && crate::look::style(&p.str("article.style")).serif {
+            article = fonts::SERIF.into();
+        }
+        let mut own: Vec<String> = self
+            .qm
+            .loaded_names()
+            .iter()
+            .map(|n| self.qm.view(n).font)
+            .filter(|f| !f.is_empty())
+            .collect();
+        own.sort();
+        own.dedup();
+        let key = FontsKey {
+            ui: p.str("appearance.ui_font_family"),
+            article,
+            scripts: crate::look::SCRIPTS.iter().map(|k| p.str(k)).collect(),
+            own,
+        };
+        if self.fonts_key.as_ref() != Some(&key) {
+            fonts::install(ctx, &key.ui, &key.article, &key.scripts, &key.own);
+            self.fonts_key = Some(key);
+        }
+    }
+
+    /// The reader's own article colours (background, text, links) on `ui`;
+    /// returns the headword's.
+    fn article_colors(&self, ui: &mut egui::Ui) -> Option<Color32> {
+        let own = |k: &str| prefs_window::parse_hex(&self.prefs.str(k));
+        if let Some(c) = own("article.background") {
+            ui.painter().rect_filled(ui.max_rect().expand(20.0), 0.0, c);
+        }
+        if let Some(c) = own("article.text_color") {
+            ui.visuals_mut().override_text_color = Some(c);
+        }
+        if let Some(c) = own("article.link_color") {
+            ui.visuals_mut().hyperlink_color = c;
+        }
+        own("article.headword_color")
+    }
+
     /// Article drawing options from the preferences.
     fn article_opts(&self, ui: &egui::Ui, with_find: bool) -> render::Opts {
         let p = &self.prefs;
         let size = p.int("article.font_size") as f32 * p.float("article.zoom") as f32;
-        let line_spacing = p.float("article.line_spacing") as f32;
+        let style = crate::look::style(&p.str("article.style"));
+        let line_spacing = (p.float("article.line_spacing") * style.spacing) as f32;
         let family = if self
             .fonts_key
             .as_ref()
-            .map(|k| k.1.trim().is_empty())
+            .map(|k| k.article.trim().is_empty() && k.scripts.iter().all(|s| s.is_empty()))
             .unwrap_or(true)
         {
             FontFamily::Proportional
@@ -1586,6 +1697,8 @@ impl DictzApp {
             row_gap: (size * (line_spacing - 1.0) * 0.6).max(0.0),
             family,
             show_images: p.bool("article.show_images"),
+            rtl: false,
+            example: prefs_window::parse_hex(&p.str("article.example_color")),
             max_image_height: p.int("article.image_height") as f32,
             find: if with_find && self.find_open {
                 render::lower_chars(self.find_text.trim())
@@ -1685,14 +1798,8 @@ impl DictzApp {
         if (ctx.zoom_factor() - zoom).abs() > 0.001 {
             ctx.set_zoom_factor(zoom);
         }
-        let key = (
-            p.str("appearance.ui_font_family"),
-            p.str("article.font_family"),
-        );
-        if self.fonts_key.as_ref() != Some(&key) {
-            fonts::install(ctx, &key.0, &key.1);
-            self.fonts_key = Some(key);
-        }
+        self.refresh_fonts(ctx);
+        let p = &self.prefs;
         let level = if p.bool("general.always_on_top") {
             egui::WindowLevel::AlwaysOnTop
         } else {
@@ -1923,6 +2030,7 @@ impl DictzApp {
             self.refresh_lists();
             return;
         }
+        self.first_run(ctx);
         if let Some(w) = self.pending_popup.take() {
             self.popup_lookup(ctx, &w);
         }
@@ -2039,9 +2147,17 @@ impl DictzApp {
 
     fn refresh_lists(&mut self) {
         if let Some(h) = &self.history {
-            self.favorites = h
-                .favorites(self.prefs.int("history.favorites_limit").max(1) as usize)
-                .unwrap_or_default();
+            self.more.folders = h.folders().unwrap_or_default();
+            if !self.more.folders.iter().any(|f| f.0 == self.more.folder) {
+                self.more.folder.clear();
+            }
+            let limit = self.prefs.int("history.favorites_limit").max(1) as usize;
+            self.favorites = if self.more.folder.is_empty() {
+                h.favorites(limit)
+            } else {
+                h.favorites_in(&self.more.folder, limit)
+            }
+            .unwrap_or_default();
             self.recent = h
                 .recent(self.prefs.int("history.limit").max(1) as usize)
                 .unwrap_or_default();
@@ -2659,16 +2775,20 @@ impl DictzApp {
     // ------------------------------------------------------------ center
 
     /// The Dictionary Center (one window, kept while dictz runs).
-    fn open_center(&mut self, ctx: &egui::Context, tab: usize) {
-        if self.qm.index.is_none() {
-            return;
-        }
-        if self.center.is_none() {
+    fn ensure_center(&mut self, ctx: &egui::Context) {
+        if self.center.is_none() && self.qm.index.is_some() {
             self.center = Some(super::center::CenterWindow::new(
                 ctx,
                 &self.data_dir,
                 &self.prefs,
             ));
+        }
+    }
+
+    fn open_center(&mut self, ctx: &egui::Context, tab: usize) {
+        self.ensure_center(ctx);
+        if self.center.is_none() {
+            return;
         }
         if let Some(c) = &mut self.center {
             c.tab = tab;
@@ -3076,13 +3196,16 @@ impl DictzApp {
                     .set_title(tr("Sözlük dosyası seçin"))
                     .add_filter(
                         tr("Tüm sözlükler"),
-                        &["ifo", "dsl", "dz", "bgl", "index", "xdxf", "mdx", "slob"],
+                        &[
+                            "ifo", "dsl", "dz", "bgl", "index", "xdxf", "mdx", "slob", "zim",
+                        ],
                     )
                     .add_filter("StarDict", &["ifo"])
                     .add_filter(tr("DSL / Lingvo"), &["dsl", "dz"])
                     .add_filter(tr("Babylon"), &["bgl"])
                     .add_filter("DictD", &["index"])
                     .add_filter("Slob / Aard 2", &["slob"])
+                    .add_filter("ZIM / Kiwix", &["zim"])
                     .add_filter("XDXF", &["xdxf", "dz"])
                     .add_filter("MDict", &["mdx"])
                     .add_filter(tr("Tüm dosyalar"), &["*"])
@@ -3354,6 +3477,7 @@ impl DictzApp {
                 self.refresh_lists();
                 self.update_favorite_flag();
             }
+            Action::More(m) => self.more(ctx, m),
             Action::EditLangs(name) => {
                 let (ff, ft, fk) = self.qm.langs_fixed(&name);
                 let found = self.qm.langs(&name);
@@ -3367,7 +3491,14 @@ impl DictzApp {
                 } else {
                     ft
                 };
-                self.langs_edit = Some((name, f, t, fk));
+                let view = self.qm.view(&name);
+                self.langs_edit = Some(DictEdit {
+                    name,
+                    from: f,
+                    to: t,
+                    kind: fk,
+                    view,
+                });
             }
 
             Action::RemoveHistory(w) => {
@@ -3463,6 +3594,7 @@ impl DictzApp {
                 }
             }
         }
+        self.group_keys(ctx, actions);
         if self.fullscreen && ctx.input(|i| i.key_pressed(Key::Escape)) && !self.find_open {
             actions.push(Action::Fullscreen);
         }
@@ -3673,6 +3805,9 @@ impl DictzApp {
                     actions.push(Action::OpenCenter(TAB_FOLDERS));
                 }
                 ui.separator();
+                if item(ui, &tr("Dillerimi seç, sözlükleri kur…"), "") {
+                    actions.push(Action::More(More::Tour));
+                }
                 if item(ui, &tr("Sözlük indir (katalog)…"), &k("catalog")) {
                     actions.push(Action::OpenCenter(TAB_CATALOG));
                 }
@@ -3683,6 +3818,9 @@ impl DictzApp {
                     actions.push(Action::OpenCenter(TAB_TRANSFER));
                 }
                 ui.separator();
+                if item(ui, &tr("Kelime listesi…"), "") {
+                    actions.push(Action::More(More::Words(String::new())));
+                }
                 if item(ui, &tr("Grupları düzenle…"), "") {
                     actions.push(Action::Tool(Tool::Groups));
                 }
@@ -3713,6 +3851,9 @@ impl DictzApp {
                 }
                 if item(ui, &tr("Sorunları bul ve onar…"), "") {
                     actions.push(Action::Tool(Tool::Repair));
+                }
+                if item(ui, &tr("Sorun bildir…"), "") {
+                    actions.push(Action::More(More::Report));
                 }
                 if item(ui, &tr("Güncellemeleri denetle…"), "") {
                     actions.push(Action::CheckUpdates);
@@ -4419,7 +4560,7 @@ impl DictzApp {
                 .unwrap_or(0);
             if unknown > 0 {
                 ui.weak(tr_args(
-                    "{n} sözlüğün dili bilinmiyor — sağ tık → Diller ve tür…",
+                    "{n} sözlüğün dili bilinmiyor — sağ tık → Sözlük ayarları…",
                     &[("n", &unknown.to_string())],
                 ));
             }
@@ -4440,7 +4581,7 @@ impl DictzApp {
 
     fn dictionary_bar(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         self.pair_menu(ui, actions);
-        self.group_menu(ui, actions);
+        self.group_menu(ui, actions, true);
         let all_names = self.qm.loaded_names();
         let names: Vec<String> = all_names
             .iter()
@@ -4576,8 +4717,13 @@ impl DictzApp {
         );
         b(
             ui,
-            tr("Diller ve tür…"),
+            format!("{}…", tr("Sözlük ayarları")),
             Action::EditLangs(name.to_string()),
+        );
+        b(
+            ui,
+            tr("Kelime listesi…"),
+            Action::More(More::Words(name.to_string())),
         );
         b(ui, tr("Bilgi"), Action::Info(name.to_string()));
         b(
@@ -4771,13 +4917,14 @@ impl DictzApp {
             }
             SidebarTab::Favorites => {
                 ui.horizontal(|ui| {
-                    ui.strong(format!("Favoriler ({})", self.favorites.len()));
+                    ui.strong(format!("{} ({})", tr("Favoriler"), self.favorites.len()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.small_button(tr("Dışa aktar…")).clicked() {
                             actions.push(Action::ExportItems("favorites"));
                         }
                     });
                 });
+                self.folder_row(ui, actions);
                 egui::ScrollArea::vertical()
                     .id_salt("side-favs")
                     .show(ui, |ui| {
@@ -4797,6 +4944,7 @@ impl DictzApp {
                                     });
                                     ui.close_menu();
                                 }
+                                self.folder_menu(ui, w, actions);
                                 if ui.button(tr("Favorilerden çıkar")).clicked() {
                                     actions.push(Action::RemoveFavorite(w.clone()));
                                     ui.close_menu();
@@ -5067,44 +5215,37 @@ impl DictzApp {
         let ready = ui.fonts(|f| {
             let fam = f.families();
             fam.contains(&FontFamily::Name(fonts::BOLD.into()))
+                && fam.contains(&FontFamily::Name(fonts::ARTICLE_BOLD.into()))
                 && fam.contains(&FontFamily::Name(fonts::ARTICLE.into()))
         });
         if !ready {
             ui.ctx().request_repaint();
             return;
         }
+        // what the welcome and the not-found page need (kept between the frames)
+        let (mut day, mut hidden) = (None, Vec::new());
+        match self.tabs.get(self.current).map(|t| &t.content) {
+            Some(Content::Welcome) => day = self.word_of_day(),
+            Some(Content::NotFound { query, .. }) => {
+                let q = query.clone();
+                hidden = self.hidden_for(&q);
+            }
+            _ => {}
+        }
+        let head_color = self.article_colors(ui);
+        let opts = self.article_opts(ui, true);
+        let size = opts.size;
         let p = &self.prefs;
-        let size = p.int("article.font_size") as f32 * p.float("article.zoom") as f32;
-        let line_spacing = p.float("article.line_spacing") as f32;
-        let family = if self
-            .fonts_key
-            .as_ref()
-            .map(|k| k.1.trim().is_empty())
-            .unwrap_or(true)
-        {
-            FontFamily::Proportional
-        } else {
-            FontFamily::Name(fonts::ARTICLE.into())
-        };
-        let opts = render::Opts {
-            size,
-            row_gap: (size * (line_spacing - 1.0) * 0.6).max(0.0),
-            family,
-            show_images: p.bool("article.show_images"),
-            max_image_height: p.int("article.image_height") as f32,
-            find: if self.find_open {
-                render::lower_chars(self.find_text.trim())
-            } else {
-                Vec::new()
-            },
-            highlight: prefs_window::parse_hex(&p.str("article.highlight_color"))
-                .unwrap_or(Color32::YELLOW),
-        };
-        let head_scale = p.float("article.headword_scale") as f32;
+        let style = crate::look::style(&p.str("article.style"));
+        let head_scale = (p.float("article.headword_scale") * style.head) as f32;
+        let pad_x = style.pad as f32;
         let say = SaySettings::from_prefs(p);
         let show_headers = p.bool("article.show_dict_headers");
         let collapsed = p.bool("article.collapsed");
-        let max_width = p.int("article.max_width") as f32;
+        let max_width = match p.int("article.max_width") {
+            0 => style.width,
+            w => w,
+        } as f32;
         let accent = ui.visuals().hyperlink_color;
         let mut find = render::Find {
             counter: 0,
@@ -5188,6 +5329,31 @@ impl DictzApp {
                                         tr_args("{n} sözlük hazır. Aramak için yazmaya başlayın.", &[("n", &self.qm.loaded_names().len())])
                                     };
                                     ui.label(RichText::new(msg).size(size * 0.9).weak());
+                                    if self.loader.is_none() && self.qm.loaded_names().is_empty() {
+                                        ui.add_space(18.0);
+                                        if ui.link(RichText::new(tr("Dillerimi seç, sözlükleri kur…")).size(size * 1.2).color(accent)).clicked() {
+                                            actions.push(Action::More(More::Tour));
+                                        }
+                                    }
+                                    if let Some((word, text, dict)) = &day {
+                                        ui.add_space(26.0);
+                                        egui::Frame::new()
+                                            .fill(ui.visuals().faint_bg_color)
+                                            .corner_radius(14.0)
+                                            .inner_margin(egui::Margin::symmetric(20, 12))
+                                            .show(ui, |ui| {
+                                                ui.set_width((ui.available_width() - 40.0).clamp(200.0, 460.0));
+                                                ui.label(RichText::new(tr("Günün kelimesi")).size(size * 0.9).weak());
+                                                ui.add_space(4.0);
+                                                if ui.link(RichText::new(crate::i18n::visual_ltr(word)).size(size * 1.35).color(accent)).clicked() {
+                                                    actions.push(Action::OpenWord(word.clone()));
+                                                }
+                                                ui.add_space(4.0);
+                                                ui.label(RichText::new(text).size(size));
+                                                ui.add_space(4.0);
+                                                ui.label(RichText::new(dict).size(size * 0.85).weak());
+                                            });
+                                    }
                                     ui.add_space(36.0);
                                     ui.label(RichText::new(tr("Ctrl+F ara · Ctrl+T yeni sekme · Ctrl+R rastgele · Ctrl+D favori · F1 kısayollar")).size(size * 0.8).weak());
                                 });
@@ -5215,9 +5381,16 @@ impl DictzApp {
                                         });
                                     }
                                 }
+                                if let Some(n) = Self::hidden_list(ui, &hidden, size) {
+                                    actions.push(Action::More(More::Use(n)));
+                                }
                                 ui.add_space(16.0);
                                 if ui.link(RichText::new(tr("Makalelerin içinde ara…")).size(size)).clicked() {
                                     actions.push(Action::Tool(Tool::Articles(query.clone())));
+                                }
+                                ui.add_space(6.0);
+                                if ui.link(RichText::new(tr("Daha çok sözlük bul…")).size(size)).clicked() {
+                                    actions.push(Action::OpenCenter(super::center::TAB_CATALOG));
                                 }
                             });
                             }
@@ -5225,7 +5398,9 @@ impl DictzApp {
                                 let mut clicks: Vec<(String, Click)> = Vec::new();
                                 for (gi, g) in groups.iter().enumerate() {
                                     let id = ui.make_persistent_id(("dict-group", tab_gen, gi));
-                                    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, !collapsed);
+                                    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, !collapsed && !(show_headers && looks.get(gi).is_some_and(|l| l.view.closed)));
+                                    let opts = looks.get(gi).map(|l| opts.for_dictionary(ui.ctx(), &l.view)).unwrap_or_else(|| opts.clone());
+                                    let note = looks.get(gi).map(|l| l.view.note.clone()).unwrap_or_default();
                                     if let Some(on) = expand_all {
                                         state.set_open(on);
                                     }
@@ -5235,12 +5410,16 @@ impl DictzApp {
                                     let say_pair = looks.get(gi).and_then(|l| l.langs.clone());
                                     let say_ink = looks.get(gi).map(|l| l.ink(dark)).unwrap_or(accent);
                                     let mut body = |ui: &mut egui::Ui, find: &mut render::Find| {
+                                        if !note.is_empty() {
+                                            ui.label(RichText::new(&note).size(size * 0.85).italics().weak());
+                                        }
+                                        let size = opts.size;
                                         for a in &g.articles {
                                             let hw_size = size * head_scale;
-                                            let hw_family = FontFamily::Name(fonts::BOLD.into());
+                                            let hw_family = FontFamily::Name(fonts::ARTICLE_BOLD.into());
                                             let mut local = Vec::new();
                                             ui.horizontal_wrapped(|ui| {
-                                                render::highlighted(ui, &a.headword, &|rt| rt.font(egui::FontId::new(hw_size, hw_family.clone())).strong(), &opts, find, None, if a.headword.chars().any(render::is_rtl_char) { render::Dir::Rtl } else { render::Dir::Ltr });
+                                                render::highlighted(ui, &a.headword, &|rt| { let rt = rt.font(egui::FontId::new(hw_size, hw_family.clone())).strong(); match head_color { Some(c) => rt.color(c), None => rt } }, &opts, find, None, if a.headword.chars().any(render::is_rtl_char) { render::Dir::Rtl } else { render::Dir::Ltr });
                                                 if let Some(c) = say_button(ui, &say, say_pair.as_ref(), &a.headword, hw_size, say_ink) {
                                                     local.push(c);
                                                 }
@@ -5306,7 +5485,7 @@ impl DictzApp {
                                         ui.painter().line_segment([r.left_top(), r.right_top()], egui::Stroke::new(1.0_f32, border));
                                         state.show_body_unindented(ui, |ui| {
                                             egui::Frame::NONE
-                                                .inner_margin(egui::Margin { left: 14, right: 12, top: 4, bottom: 6 })
+                                                .inner_margin(egui::Margin { left: (14.0 * pad_x) as i8, right: (12.0 * pad_x) as i8, top: (4.0 * pad_x) as i8, bottom: (6.0 * pad_x) as i8 })
                                                 .show(ui, |ui| {
                                                     ui.set_width(ui.available_width());
                                                     body(ui, &mut find);
@@ -5329,6 +5508,12 @@ impl DictzApp {
                     });
                 });
             });
+        if looks
+            .iter()
+            .any(|l| !l.view.font.is_empty() && !fonts::ready(ui.ctx(), &l.view.font))
+        {
+            self.refresh_fonts(ui.ctx());
+        }
         self.find_count = find.counter;
         self.find_scroll = false;
         if self.find_current >= self.find_count.max(1) {
@@ -5664,7 +5849,14 @@ impl DictzApp {
             }
         }
 
-        if let Some((name, mut f, mut t, mut k)) = self.langs_edit.clone() {
+        if let Some(DictEdit {
+            name,
+            from: mut f,
+            to: mut t,
+            kind: mut k,
+            mut view,
+        }) = self.langs_edit.clone()
+        {
             // a dictionary's languages and kind by hand (0.3.3)
             let mut done: Option<u8> = None; // 1 = save, 2 = automatic, 0 = cancel
             let kinds = [
@@ -5675,7 +5867,7 @@ impl DictzApp {
                 ("encyclopedia", tr("Ansiklopedi")),
                 ("unknown", tr("Bilinmiyor")),
             ];
-            egui::Window::new(tr("Diller ve tür…"))
+            egui::Window::new(tr("Sözlük ayarları"))
                 .collapsible(false)
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
@@ -5706,6 +5898,37 @@ impl DictzApp {
                     ui.weak(tr(
                         "Dil kodu: en, tr, de, ar … Boş bırakılırsa dosyadan ve adından bulunur.",
                     ));
+                    ui.separator();
+                    ui.checkbox(&mut view.closed, tr("Makalesi kapalı açılsın"));
+                    ui.checkbox(&mut view.no_images, tr("Resimlerini gizle"));
+                    ui.checkbox(&mut view.rtl, tr("Sağdan sola yazılsın"));
+                    ui.checkbox(
+                        &mut view.no_fulltext,
+                        tr("Makalelerin içinde aramaya katma"),
+                    );
+                    egui::Grid::new("dict_look").num_columns(2).show(ui, |ui| {
+                        ui.label(tr("Yazı büyüklüğü"));
+                        let mut n = if view.scale == 0 { 100 } else { view.scale };
+                        let drag = egui::DragValue::new(&mut n).range(50..=300).suffix(" %");
+                        if ui.add(drag).changed() {
+                            view.scale = if n == 100 { 0 } else { n };
+                        }
+                        ui.end_row();
+                        ui.label(tr("Yazı tipi"));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut view.font)
+                                .hint_text(tr("Makale yazı tipi"))
+                                .desired_width(220.0),
+                        );
+                        ui.end_row();
+                        ui.label(tr("Notun"));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut view.note)
+                                .hint_text(tr("Makalenin üstünde görünür"))
+                                .desired_width(220.0),
+                        );
+                        ui.end_row();
+                    });
                     ui.horizontal(|ui| {
                         if ui.button(tr("Tamam")).clicked() {
                             done = Some(1);
@@ -5738,11 +5961,23 @@ impl DictzApp {
                         t2.clear(); // the same as found: nothing to keep by hand
                     }
                     self.qm.set_langs(&name, &f2, &t2, &k2);
+                    if done == Some(2) {
+                        view = Default::default();
+                    }
+                    self.qm.set_view(&name, &view);
                     self.dict_looks.clear();
                     self.rerun_current();
                 }
                 Some(_) => self.langs_edit = None,
-                None => self.langs_edit = Some((name, f, t, k)),
+                None => {
+                    self.langs_edit = Some(DictEdit {
+                        name,
+                        from: f,
+                        to: t,
+                        kind: k,
+                        view,
+                    })
+                }
             }
         }
 

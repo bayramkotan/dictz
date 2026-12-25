@@ -81,7 +81,7 @@ def test_adapter_details() -> None:
     fd = {x["id"]: x for x in e["freedict"]}
     assert fd["freedict:afr-eng"]["format"] == "stardict" and fd["freedict:afr-eng"]["files"][0]["sha512"] == "bb22"
     assert fd["freedict:afr-eng"]["name"] == "FreeDict Afrikaans → English"
-    assert fd["freedict:eng-tur"]["format"] == "slob" and fd["freedict:eng-tur"]["supported"] is False
+    assert fd["freedict:eng-tur"]["format"] == "slob" and fd["freedict:eng-tur"]["supported"] is True
     assert len(fd) == 2  # no releases / software entries skipped
     gh = {x["name"]: x for x in e["wiktionary-xxyzz"]}
     assert set(gh) == {"en_en", "de_en"} and gh["de_en"]["source_lang"] == "de" and gh["en_en"]["kind"] == "monolingual"

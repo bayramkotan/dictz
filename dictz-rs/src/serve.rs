@@ -282,8 +282,7 @@ fn handle(mut s: TcpStream, service: &Mutex<Service>, bound: &str) -> std::io::R
 
 /// Answer requests until the program ends. A thread reads each request, the
 /// dictionaries answer one at a time.
-pub fn run(listener: TcpListener, service: Service, bound: &str) {
-    let service = Arc::new(Mutex::new(service));
+pub fn run(listener: TcpListener, service: Arc<Mutex<Service>>, bound: &str) {
     let open = Arc::new(AtomicUsize::new(0));
     for s in listener.incoming().flatten() {
         if open.load(Ordering::Relaxed) >= MAX_CONNECTIONS {

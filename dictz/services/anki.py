@@ -4,8 +4,10 @@ GoldenDict's "Send word to Anki". Same request as ``dictz-rs/src/anki.rs``.
 """
 from __future__ import annotations
 
+import base64
 import html
 import json
+import re
 
 
 def note_back(text: str) -> str:
@@ -13,8 +15,18 @@ def note_back(text: str) -> str:
     return html.escape(text.strip()).replace("\n", "<br>")
 
 
-def note_request(prefs, front: str, back_html: str) -> dict:
+def sound_name(front: str, file: str) -> str:
+    """A name of its own in Anki's media folder: ``dictz_apple.mp3``."""
+    word = re.sub(r"[^\w-]+", "_", front.lower()).strip("_")[:60] or "word"
+    return f"dictz_{word}.{file.rsplit('.', 1)[-1].lower()}"
+
+
+def note_request(prefs, front: str, back_html: str, sound: tuple[str, bytes] | None = None) -> dict:
+    """``sound``: (file name, data) of the pronunciation, played on the back (0.4.4)."""
     tags = [t for t in str(prefs["anki.tags"]).replace(",", " ").split() if t]
+    back = str(prefs["anki.back_field"]) or "Back"
+    audio = {"audio": [{"filename": sound_name(front, sound[0]), "data": base64.b64encode(sound[1]).decode(),
+                        "fields": [back]}]} if sound else {}
     return {
         "action": "addNote",
         "version": 6,
@@ -22,10 +34,11 @@ def note_request(prefs, front: str, back_html: str) -> dict:
             "deckName": str(prefs["anki.deck"]) or "Default",
             "modelName": str(prefs["anki.model"]) or "Basic",
             "fields": {str(prefs["anki.front_field"]) or "Front": front,
-                       str(prefs["anki.back_field"]) or "Back": back_html},
+                       back: back_html},
             "options": {"allowDuplicate": bool(prefs["anki.allow_duplicates"]),
                         "duplicateScope": "deck"},
             "tags": tags,
+            **audio,
         }},
     }
 
@@ -41,11 +54,11 @@ def answer_error(text: str) -> str | None:
     return None
 
 
-def add_note(prefs, front: str, back_html: str, timeout: float = 6.0) -> str | None:
+def add_note(prefs, front: str, back_html: str, sound: tuple[str, bytes] | None = None, timeout: float = 6.0) -> str | None:
     """Send the card; ``None`` when it was added, else why not."""
     import urllib.request
 
-    body = json.dumps(note_request(prefs, front, back_html)).encode()
+    body = json.dumps(note_request(prefs, front, back_html, sound)).encode()
     url = str(prefs["anki.url"]).strip() or "http://127.0.0.1:8765"
     try:
         req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})

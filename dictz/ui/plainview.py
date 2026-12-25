@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import html
 import re
+from collections.abc import Callable
 
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 from PySide6.QtGui import QColor, QImage, QPixmap
@@ -63,6 +64,51 @@ def readable_colors(body: str, dark: bool) -> str:
     if "color" not in body.lower():
         return body
     return _STYLE_ATTR.sub(style, _COLOR_ATTR.sub(attr, body))
+
+
+_CSS_LINK = re.compile(r"<link\b[^>]*?\bhref\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))[^>]*>", re.IGNORECASE)
+_CSS_URL = re.compile(r"url\(\s*(['\"]?)([^'\")]+)\1\s*\)", re.IGNORECASE)
+_CSS_TOP = re.compile(r"@(?:import|charset|namespace)\b[^;]*;|@font-face\s*\{[^}]*\}", re.IGNORECASE)
+_CSS_BACK = re.compile(r"(?i)(?<![\w-])background(?:-color|-image)?\s*:[^;}]*")
+_CSS_COLOR = re.compile(r"((?<![-\w])color\s*:\s*)([^;}!]+)", re.IGNORECASE)
+CSS_MAX, CSS_PICTURE_MAX = 200_000, 64_000
+
+
+def own_css(body: str, read: Callable[[str], bytes | None], dark: bool) -> str:
+    """The dictionary's own style sheets (an MDict's ``<link href="x.css">``)
+    put into the article (0.4.4). ``@scope`` keeps each one inside its article:
+    it changes neither the other dictionaries nor dictz itself."""
+    def link(m: re.Match) -> str:
+        name = html.unescape(m.group(1) or m.group(2) or m.group(3) or "")
+        if not name.lower().split("?")[0].endswith(".css") or "://" in name:
+            return ""
+        raw = read(name)
+        if not raw or len(raw) > CSS_MAX:
+            return ""
+        css = _CSS_TOP.sub("", re.sub(r"/\*.*?\*/", "", raw.decode("utf-8", "replace").lstrip("\ufeff"), flags=re.S))
+
+        def picture(u: re.Match) -> str:
+            ref = u.group(2).strip()
+            data = None if ref.startswith("data:") or "://" in ref else read(ref)
+            if ref.startswith("data:"):
+                return u.group(0)
+            if not data or len(data) > CSS_PICTURE_MAX:
+                return "none"
+            kind = {"svg": "image/svg+xml", "jpg": "image/jpeg"}.get(ref.rsplit(".", 1)[-1].lower(),
+                                                                    "image/" + ref.rsplit(".", 1)[-1].lower())
+            return f"url(data:{kind};base64,{base64.b64encode(data).decode('ascii')})"
+
+        if dark:  # white boxes and dark letters are for a white page
+            css = _CSS_BACK.sub("", css)
+
+            def colour(s: re.Match) -> str:
+                new = adjust(s.group(2), True)
+                return s.group(0) if new is None else f"{s.group(1)}{new}"
+            css = _CSS_COLOR.sub(colour, css)
+        css = _CSS_URL.sub(picture, css).replace("</", "<\\/")
+        return f"<style>@scope {{{css}}}</style>"
+
+    return _CSS_LINK.sub(link, body) if "<link" in body.lower() else body
 
 
 def png_uri(pm: QPixmap | QImage) -> str:

@@ -460,7 +460,21 @@ fn day(now: f64, days: i64) -> String {
         .unwrap_or_default()
 }
 
-fn now() -> f64 {
+/// The number of today (1 = the first day of the year 1).
+pub fn today() -> i64 {
+    rusqlite::Connection::open_in_memory()
+        .and_then(|c| {
+            c.query_row(
+                "SELECT CAST(julianday(date('now', 'localtime')) - 1721424.5 AS INTEGER)",
+                [],
+                |r| r.get(0),
+            )
+        })
+        .unwrap_or(1)
+}
+
+/// Seconds since 1970.
+pub fn now() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64())
@@ -615,6 +629,22 @@ impl Progress {
         }
     }
 
+    /// Of `words` (the favourites): those whose time has come, the longest
+    /// waiting first, then the ones never asked, in their order (0.4.4).
+    pub fn due_words(&self, lang: &str, words: &[String], now: f64) -> Vec<String> {
+        let t = (now * 1000.0) as i64;
+        let (mut old, mut new) = (Vec::new(), Vec::new());
+        for w in words {
+            match self.cards.get(&format!("{lang}|{w}")).filter(|c| c.s > 0) {
+                None => new.push(w.clone()),
+                Some(c) if c.d <= t => old.push((c.d, w.clone())),
+                Some(_) => {}
+            }
+        }
+        old.sort_by_key(|x| x.0);
+        old.into_iter().map(|x| x.1).chain(new).collect()
+    }
+
     /// The course's words whose time has come, the longest waiting first.
     pub fn due(&self, lang: &str) -> Vec<Word> {
         let t = (now() * 1000.0) as i64;
@@ -660,6 +690,10 @@ mod tests {
         assert_eq!((p.cards["en|apple"].b, p.streak, p.today), (2, 2, 1));
         p.grade_at("en", "apple", false, t + 86400.0);
         assert_eq!(p.cards["en|apple"].b, 0);
+        let some = ["yeni", "apple", "eski"].map(String::from);
+        p.grade_at("fav", "eski", false, t);
+        p.grade_at("fav", "apple", true, t);
+        assert_eq!(p.due_words("fav", &some, t + 200.0), ["eski", "yeni"]);
         p.finish("en", "fruit", 0, 3);
         p.finish("en", "fruit", 0, 1);
         assert_eq!(

@@ -246,5 +246,37 @@
     "<i class=\"p\" title=\"intransitive\"><font color=\"green\"><i>v. i.</i></font></i> koşmak <i class=\"p\" title=\"research &amp; development &lt;x&gt;\"><font color=\"green\">R&amp;D</font></i>"
    ]
   ]
+ },
+ "zim": {
+  "name": "dictz parity ZIM",
+  "description": "A small ZIM",
+  "source": "eng",
+  "target": "eng",
+  "author": "dictz",
+  "entries": [
+   [
+    "Apple",
+    "<h1>Apple</h1><p>A fruit, see <a href=\"bword://Fruit tree\">fruit tree</a>, <a href=\"bword://Pear\">pear</a>, <a href=\"https://kiwix.org/\">Kiwix</a>.</p><img src=\"img/apple.png\">"
+   ],
+   [
+    "Fruit tree",
+    "<p>A tree with fruit. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. Çok güzel ağaç. </p>"
+   ],
+   [
+    "pear",
+    "<p>Another fruit &amp; its <b>juice</b> 梨</p>"
+   ]
+  ],
+  "synonyms": [
+   [
+    "Malus",
+    "Apple"
+   ],
+   [
+    "Pears",
+    "pear"
+   ]
+  ],
+  "picture": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63f8cfc000000301010018dd8db00000000049454e44ae426082"
  }
 }

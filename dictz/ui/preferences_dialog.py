@@ -40,7 +40,8 @@ from PySide6.QtWidgets import (
 from ..core.i18n import t
 from ..storage.settings import SCHEMA, SECTIONS, Preferences, Setting
 
-FONT_KEYS = {"appearance.ui_font_family", "article.font_family"}
+FONT_KEYS = {"appearance.ui_font_family", "article.font_family", "article.font_arabic", "article.font_cjk",
+             "article.font_cyrillic", "article.font_indic", "article.font_hebrew"}
 
 
 class _ColorButton(QPushButton):
@@ -54,6 +55,10 @@ class _ColorButton(QPushButton):
         self._paint()
 
     def _paint(self) -> None:
+        if not self.value:  # the theme's colour
+            self.setText(t("Temanın rengi"))
+            self.setStyleSheet("border-radius:6px; padding:4px;")
+            return
         c = QColor(self.value)
         fg = "#000" if c.lightness() > 140 else "#fff"
         self.setText(self.value)

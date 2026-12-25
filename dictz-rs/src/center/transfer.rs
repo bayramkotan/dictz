@@ -120,12 +120,23 @@ fn history_dump(data_dir: &Path) -> Value {
                     h.extend(rows.flatten());
                 }
             }
-            if let Ok(mut st) =
-                con.prepare("SELECT word, note, added_at FROM favorites ORDER BY id")
-            {
+            // the folder came with 0.4.4
+            let st = con
+                .prepare(
+                    "SELECT word, note, added_at, COALESCE(folder, '') FROM favorites ORDER BY id",
+                )
+                .or_else(|_| {
+                    con.prepare("SELECT word, note, added_at, '' FROM favorites ORDER BY id")
+                });
+            if let Ok(mut st) = st {
                 let rows = st.query_map([], |r| {
-                    Ok(json!({"word": r.get::<_, String>(0)?, "note": r.get::<_, Option<String>>(1)?.unwrap_or_default(),
-                              "added_at": r.get::<_, f64>(2)?}))
+                    let mut v = json!({"word": r.get::<_, String>(0)?, "note": r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                              "added_at": r.get::<_, f64>(2)?});
+                    let folder: String = r.get(3)?;
+                    if !folder.is_empty() {
+                        v["folder"] = json!(folder);
+                    }
+                    Ok(v)
                 });
                 if let Ok(rows) = rows {
                     f.extend(rows.flatten());
@@ -382,6 +393,18 @@ pub fn import_setup(
             if !r.get("enabled").and_then(|v| v.as_bool()).unwrap_or(true) {
                 reg.set_enabled(&name, false);
             }
+            // what was set by hand comes along (0.4.4)
+            let g = |k: &str| r[k].as_str().unwrap_or("").to_string();
+            let (title, from, to, kind) = (g("title"), g("lang_from"), g("lang_to"), g("kind"));
+            if !title.is_empty() {
+                reg.set_title(&name, &title);
+            }
+            if !(from.is_empty() && to.is_empty() && kind.is_empty()) {
+                reg.set_langs(&name, &from, &to, &kind);
+            }
+            if r["view"].is_object() {
+                reg.set_view(&name, &crate::look::View::from_value(&r["view"]));
+            }
             if !Path::new(&path).exists() {
                 res.missing.push(path.clone());
             }
@@ -519,11 +542,12 @@ fn history_load(
         if !w.is_empty() {
             nf += tx
                 .execute(
-                    "INSERT OR IGNORE INTO favorites (word, note, added_at) VALUES (?1, ?2, ?3)",
+                    "INSERT OR IGNORE INTO favorites (word, note, added_at, folder) VALUES (?1, ?2, ?3, ?4)",
                     rusqlite::params![
                         w,
                         r["note"].as_str().unwrap_or(""),
-                        r["added_at"].as_f64().unwrap_or(0.0)
+                        r["added_at"].as_f64().unwrap_or(0.0),
+                        r["folder"].as_str().unwrap_or("")
                     ],
                 )
                 .map_err(crate::DictzError::from)?;

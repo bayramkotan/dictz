@@ -168,8 +168,9 @@ impl SlobFile {
         for (k, kind) in kinds.iter().enumerate() {
             let at = 4 * n + num(4 * k)?;
             let size = num(at)?;
-            let end = (at + 4 + size).min(data.len());
-            out.push((*kind, data[at + 4..end].to_vec()));
+            let end = (at + 4).saturating_add(size).min(data.len());
+            let item = data.get(at + 4..end).ok_or_else(|| bad("short bin"))?;
+            out.push((*kind, item.to_vec()));
         }
         let out = Arc::new(out);
         *self.last.lock().map_err(bad)? = Some((i, out.clone()));

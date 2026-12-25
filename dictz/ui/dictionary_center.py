@@ -95,7 +95,7 @@ def type_text(tp: str) -> str:
     return {"dictz-catalog": t("dictz kataloğu (sunucu)"), "freedict": "FreeDict",
             "github-releases": t("GitHub sürümleri"), "github-folder": t("GitHub klasörü"),
             "http-index": t("Web klasör listesi"), "webdav": "WebDAV", "nextcloud-share": t("Nextcloud paylaşımı"),
-            "archive-org": "Internet Archive", "local": t("Yerel klasör"), "telegram": t("Telegram kanalı")}.get(tp, tp)
+            "archive-org": "Internet Archive", "kiwix": "Kiwix", "local": t("Yerel klasör"), "telegram": t("Telegram kanalı")}.get(tp, tp)
 
 
 class _Bridge(QObject):

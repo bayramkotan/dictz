@@ -292,6 +292,19 @@ class Progress:
         today = date.today()
         return self.streak if self.last_day in (today.isoformat(), (today - timedelta(days=1)).isoformat()) else 0
 
+    def due_words(self, lang: str, words: list[str], now: float | None = None) -> list[str]:
+        """Of ``words`` (the favourites): those whose time has come, the longest
+        waiting first, then the ones never asked, in their order (0.4.4)."""
+        t = (time.time() if now is None else now) * 1000
+        old, new = [], []
+        for w in words:
+            c = self.cards.get(f"{lang}|{w}")
+            if not c or not c.get("s"):
+                new.append(w)
+            elif c.get("d", 0) <= t:
+                old.append((c["d"], w))
+        return [w for _, w in sorted(old, key=lambda x: x[0])] + new
+
     def due(self, course: Course, lang: str, now: float | None = None) -> list[Word]:
         """The course's words whose time has come, the longest waiting first."""
         t = (time.time() if now is None else now) * 1000

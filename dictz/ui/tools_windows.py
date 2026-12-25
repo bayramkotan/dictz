@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import convert, dictident, repair
+from ..core.htmltext import to_text, without_files
 from ..core.i18n import t
 from ..storage import fulltext
 from . import dicticons, themes
@@ -150,7 +151,7 @@ class ArticleSearchWindow(QDialog):
         self.box.returnPressed.connect(self.search)
         self.mode = QComboBox()
         for key, label in (("all", t("Bütün kelimeler")), ("any", t("Herhangi bir kelime")),
-                           ("phrase", t("Tam ifade")), ("near", t("Yakın kelimeler"))):
+                           ("phrase", t("Tam ifade")), ("near", t("Yakın kelimeler")), ("regex", t("Düzenli ifade (regex)"))):
             self.mode.addItem(label, key)
         self.mode.activated.connect(lambda _i: self.search())
         go = QPushButton(t("Ara"))
@@ -283,9 +284,9 @@ class GroupButton(QToolButton):
     changed = Signal(str)
     edit_requested = Signal()
 
-    def __init__(self, groups, parent: QWidget | None = None):
+    def __init__(self, groups, parent: QWidget | None = None, edit: bool = True):
         super().__init__(parent)
-        self.groups = groups
+        self.groups, self._edit = groups, edit
         self.setObjectName("group_button")
         self.setAutoRaise(True)
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -315,8 +316,9 @@ class GroupButton(QToolButton):
             a.setCheckable(True)
             a.setChecked(name == self.groups.active)
             a.triggered.connect(lambda _c=False, n=name: self.changed.emit(n))
-        self._menu.addSeparator()
-        self._menu.addAction(t("Grupları düzenle…")).triggered.connect(self.edit_requested)
+        if self._edit:
+            self._menu.addSeparator()
+            self._menu.addAction(t("Grupları düzenle…")).triggered.connect(self.edit_requested)
 
 
 class GroupsDialog(QDialog):
@@ -707,7 +709,7 @@ class OwnDictionaryDialog(QDialog):
 def problem_text(kind: str) -> str:
     return {"part": t("Eksik parça"), "moved": t("Dosyanın yeri değişmiş"), "missing": t("Dosya bulunamadı"),
             "damaged": t("Dizin bozulmuş"), "leftover": t("Kaldırılan sözlükten kalan dosya"),
-            "database": t("Veritabanı bozulmuş")}.get(kind, kind)
+            "database": t("Veritabanı bozulmuş"), "duplicate": t("Aynı sözlük iki kez")}.get(kind, kind)
 
 
 class RepairDialog(QDialog):
@@ -715,6 +717,7 @@ class RepairDialog(QDialog):
 
     data_fixed = Signal(list)  # names of dictionaries to open again
     restart_requested = Signal()
+    switched = Signal()  # a dictionary was switched off
 
     def __init__(self, qm, prefs, parent: QWidget | None = None):
         super().__init__(parent)
@@ -795,6 +798,11 @@ class RepairDialog(QDialog):
         for p in [p for p in self.problems if p.kind != "part" and p.fix]:
             if p.kind == "damaged" and p.name in self.qm.dictionaries:
                 self.qm.dictionaries[p.name].close()  # Windows: an open store cannot be deleted
+            if p.kind == "duplicate":
+                self.qm.set_enabled(p.name, False)
+                self.switched.emit()
+                done += 1
+                continue
             if repair.fix_data(p, self.qm.index_store):
                 done += 1
                 if p.kind in ("moved", "damaged"):
@@ -866,6 +874,18 @@ class ToolsMixin:
         self.groups.set_active(name)
         self._groups_changed()
 
+    def _group_key(self, i: int) -> None:
+        """Alt+0 … Alt+9."""
+        names = ["", *self.groups.names()]
+        if i < len(names):
+            self._set_group(names[i])
+            self.statusBar().showMessage(names[i] or t("Tüm sözlükler"), 2500)
+
+    def _popup_group(self, name: str) -> None:
+        self._set_group(name)
+        if self.scan_popup is not None and self.scan_popup.word:
+            self.popup_lookup(self.scan_popup.word)
+
     def _groups_changed(self) -> None:
         g = self.groups
         self.query_manager.set_group(g.ids(g.active) if g.active else None)
@@ -915,6 +935,13 @@ class ToolsMixin:
         self._refresh_dictionary_bar()
         self._rerun_current()
 
+    def _card_text(self, word: str) -> str:
+        """The back of a favourite's card: your note, then the articles as text."""
+        note = self.history.get_note(word)
+        entries = self._search_with_fallback(word)[0][:4]
+        parts = [f"{self.query_manager.title(e.dictionary_id)}\n{without_files(to_text(e.definition)).strip()}" for e in entries]
+        return "\n\n".join([note] * bool(note) + parts)[:6000]
+
     def _learn(self) -> None:
         """The picture course (``ui/learn_window.py``)."""
         from ..core import voices
@@ -930,7 +957,7 @@ class ToolsMixin:
 
             w = self._learn_window = LearnWindow(
                 self.query_manager.data_dir, lambda lang, word: self._reader().say(lang, word, self._learn_window),
-                can_hear, self)
+                can_hear, self, words=lambda: self.history.favorites(100_000), article=self._card_text)
         w.show()
         w.raise_()
         w.activateWindow()
@@ -938,6 +965,7 @@ class ToolsMixin:
     def _repair_dialog(self) -> None:
         dlg = RepairDialog(self.query_manager, self.prefs, self)
         dlg.data_fixed.connect(self._reopen_fixed)
+        dlg.switched.connect(lambda: (self._refresh_dictionaries(), self._rerun_current()))
 
         def restart() -> None:
             self._restart_requested = True

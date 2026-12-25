@@ -15,6 +15,7 @@ import argparse
 import json
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -25,6 +26,8 @@ TOOL_COMMANDS = [
     ("groups", "named sets of dictionaries: list, show, set, add, drop, rename, delete, use"),
     ("serve", "the dictionaries as a local web page and JSON service"),
     ("learn", "learn words by topic: 28 languages, lessons, days in a row"),
+    ("view", "how one dictionary's articles look: folded, pictures, size, font, a note"),
+    ("report", "what a problem report says about this computer (nothing is sent)"),
 ]
 GROUP_ACTIONS = ("list", "show", "set", "add", "drop", "rename", "delete", "use")
 
@@ -89,12 +92,68 @@ def add_parsers(add) -> None:
     le.add_argument("--json", action="store_true")
     le.add_argument("--seed", type=int, default=None, help=argparse.SUPPRESS)
 
+    vw = add("view")
+    vw.add_argument("name", help="the dictionary")
+    for flag, what in (("closed", "start folded"), ("no-images", "hide its pictures"),
+                       ("rtl", "text from right to left"), ("no-fulltext", "leave it out of `dictz search`")):
+        vw.add_argument(f"--{flag}", choices=("on", "off"), help=what)
+    vw.add_argument("--scale", type=int, metavar="PERCENT", help="text size, 50 - 300")
+    vw.add_argument("--font", metavar="NAME", help="font of its articles (\"\" = as the others)")
+    vw.add_argument("--note", metavar="TEXT", help="your note above its articles")
+    vw.add_argument("--clear", action="store_true", help="back to the defaults")
+    vw.add_argument("--json", action="store_true")
+
+    add("report").add_argument("--open", action="store_true", help="open the page the report is sent from")
+
     sv = add("serve")
     sv.add_argument("-p", "--port", type=int, default=8765, metavar="N")
     sv.add_argument("--host", default="127.0.0.1", metavar="ADDRESS",
                     help="0.0.0.0 opens it to your network (anyone there can read the dictionaries)")
+    sv.add_argument("--dict-port", type=int, default=0, metavar="N",
+                    help="also answer DICT clients (RFC 2229: dict, GNOME Dictionary, Emacs) here; usual port: 2628")
     sv.add_argument("-g", "--group", metavar="GROUP", help="only the dictionaries of this group")
     sv.add_argument("--open", action="store_true", help="open the page in the browser")
+
+
+def cmd_report(ctx, args) -> int:
+    from .core import report
+
+    edition, system, extra = report.here()
+    text = report.build(edition, system, ctx.prefs["general.language"] or "-", ctx.rows(), doctor_problems(ctx), extra)
+    print(text, end="")
+    if args.open:
+        import webbrowser
+
+        webbrowser.open(report.issue_url("", "\n\n---\n" + text))
+    return 0
+
+
+def cmd_view(ctx, args) -> int:
+    """What is set for one dictionary alone (:mod:`dictz.core.look`)."""
+    (name,) = ctx.resolve_names([args.name])
+    reg = ctx.index.registry
+    view = {} if args.clear else dict((reg.get(name) or {}).get("view", {}))
+    for key in ("closed", "no_images", "rtl", "no_fulltext"):
+        value = getattr(args, key)
+        if value is not None:
+            view[key] = value == "on"
+    for key in ("scale", "font", "note"):
+        value = getattr(args, key)
+        if value is not None:
+            view[key] = value
+    if args.clear or any(getattr(args, k) is not None
+                         for k in ("closed", "no_images", "rtl", "no_fulltext", "scale", "font", "note")):
+        reg.set_view(name, view)
+    view = (reg.get(name) or {}).get("view", {})
+    if args.json:
+        _print_json({"name": name, "view": view})
+        return 0
+    print(name)
+    for key, value in view.items():
+        print(f"  {key.replace('_', '-')}: {'on' if value is True else value}")
+    if not view:
+        print("  as the others")
+    return 0
 
 
 def group_names(ctx, group: str) -> list[str]:
@@ -340,9 +399,22 @@ def cmd_serve(ctx, args) -> int:
     except OSError as e:
         print(f"error: cannot listen on {args.host}:{args.port}: {e.strerror}", file=sys.stderr)
         return 1
+    ask = None
+    if args.dict_port:
+        from .core import dictserve
+
+        try:
+            ask = dictserve.make_server(service, args.host, args.dict_port)
+        except OSError as e:
+            srv.server_close()
+            print(f"error: cannot listen on {args.host}:{args.dict_port}: {e.strerror}", file=sys.stderr)
+            return 1
+        threading.Thread(target=ask.serve_forever, daemon=True).start()
     shown = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
     url = f"http://{shown}:{srv.server_address[1]}/"
     print(f"dictz: {len(qm.loaded_names())} dictionaries at {url}  (Ctrl+C stops it)", flush=True)
+    if ask is not None:
+        print(f"dictz: DICT protocol at dict://{shown}:{ask.server_address[1]}/", flush=True)
     if args.open:
         import webbrowser
 
@@ -353,6 +425,9 @@ def cmd_serve(ctx, args) -> int:
         print()
     finally:
         srv.server_close()
+        if ask is not None:
+            ask.shutdown()
+            ask.server_close()
     return 0
 
 
@@ -515,4 +590,4 @@ def _lesson(crs, p, unit, lesson: int, lang: str, native: str, seed: int) -> int
 
 
 HANDLERS = {"search": cmd_search, "words": cmd_words, "convert": cmd_convert, "groups": cmd_groups,
-            "serve": cmd_serve, "learn": cmd_learn}
+            "serve": cmd_serve, "learn": cmd_learn, "view": cmd_view, "report": cmd_report}

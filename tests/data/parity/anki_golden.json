@@ -32,6 +32,38 @@
    }
   }
  },
+ "with_sound": {
+  "action": "addNote",
+  "version": 6,
+  "params": {
+   "note": {
+    "deckName": "Default",
+    "modelName": "Basic",
+    "fields": {
+     "Front": "Ice cream!",
+     "Back": "x"
+    },
+    "options": {
+     "allowDuplicate": true,
+     "duplicateScope": "deck"
+    },
+    "tags": [
+     "dictz",
+     "vocab",
+     "en"
+    ],
+    "audio": [
+     {
+      "filename": "dictz_ice_cream.mp3",
+      "data": "AAFzbmQ=",
+      "fields": [
+       "Back"
+      ]
+     }
+    ]
+   }
+  }
+ },
  "errors": [
   [
    "{\"result\": 1, \"error\": null}",

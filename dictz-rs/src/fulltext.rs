@@ -18,7 +18,7 @@ pub const INDEX_VERSION: &str = "1";
 /// Folder inside the data folder.
 pub const INDEX_DIR: &str = "fulltext";
 /// How the searched words are joined.
-pub const MODES: &[&str] = &["all", "any", "phrase", "near"];
+pub const MODES: &[&str] = &["all", "any", "phrase", "near", "regex"];
 const NEAR: usize = 10;
 /// Before a found word in a snippet.
 pub const OPEN: char = '\u{2}';
@@ -176,6 +176,15 @@ fn open_ro(path: &Path) -> rusqlite::Result<Connection> {
     )
 }
 
+/// The dictionary file of a store (ZIM articles are read from it).
+fn source(data_dir: &Path, dict_id: &str) -> Option<std::path::PathBuf> {
+    crate::registry::Registry::new(Some(data_dir.join("dictionaries.json")))
+        .items
+        .iter()
+        .find(|e| e.id == dict_id)
+        .map(|e| e.path.clone().into())
+}
+
 /// Index one dictionary's articles; returns their count, or `None` when
 /// `progress(done, total)` answered `false` (stop). Written to a temporary
 /// file and renamed: a stopped build leaves nothing half done.
@@ -191,6 +200,7 @@ pub fn build(
         .get("word_count")
         .and_then(|n| n.parse().ok())
         .unwrap_or(0);
+    let source = source(data_dir, dict_id);
     let target = index_path(data_dir, dict_id);
     std::fs::create_dir_all(data_dir.join(INDEX_DIR))?;
     let tmp = data_dir
@@ -218,7 +228,10 @@ pub fn build(
                 let id: i64 = r.get(0)?;
                 let z: i64 = r.get(1)?;
                 let body = r.get_ref(2)?.as_bytes().unwrap_or_default();
-                ins.execute(params![id, index_text(&articles::unpack(z, body))])?;
+                ins.execute(params![
+                    id,
+                    index_text(&articles::unpack(z, body, source.as_deref()))
+                ])?;
                 n += 1;
                 if n.is_multiple_of(2000) && !progress(n, total.max(n)) {
                     return Ok(None);
@@ -320,6 +333,7 @@ pub fn search_one(
     if ids.is_empty() {
         return Ok(Vec::new());
     }
+    let source = source(data_dir, dict_id);
     let src = open_ro(&articles::store_path(data_dir, dict_id))?;
     let mut st = src.prepare("SELECT word, z, body FROM articles WHERE id = ?1")?;
     let mut rows: Vec<(String, String)> = Vec::new();
@@ -334,7 +348,7 @@ pub fn search_one(
             })
             .optional()?;
         if let Some((w, z, b)) = row {
-            rows.push((w, articles::unpack(z, &b)));
+            rows.push((w, articles::unpack(z, &b, source.as_deref())));
         }
     }
     let texts = snippets(&rows, query)?;
@@ -349,9 +363,85 @@ pub fn search_one(
         .collect())
 }
 
+/// The found part marked, with some words around it.
+fn around(text: &[char], a: usize, b: usize) -> String {
+    let (mut start, mut end) = (a.saturating_sub(60), (b + 80).min(text.len()));
+    while start > 0 && !text[start - 1].is_whitespace() && a - start < 80 {
+        start -= 1;
+    }
+    while end < text.len() && !text[end].is_whitespace() && end - b < 100 {
+        end += 1;
+    }
+    let part = |x: usize, y: usize| text[x..y].iter().collect::<String>();
+    format!(
+        "{}{}{OPEN}{}{CLOSE}{}{}",
+        if start > 0 { "…" } else { "" },
+        part(start, a),
+        part(a, b),
+        part(b, end),
+        if end < text.len() { "…" } else { "" }
+    )
+}
+
+/// Articles whose text `rx` matches, in the dictionary's order. Reads every
+/// article (no index can answer this), stops at `limit`; `None` when
+/// `progress(done, total)` answered `false`.
+pub fn search_regex(
+    data_dir: &Path,
+    dict_id: &str,
+    name: &str,
+    rx: &regex::Regex,
+    limit: usize,
+    progress: &mut dyn FnMut(usize, usize) -> bool,
+) -> Result<Option<Vec<Hit>>, DictzError> {
+    let store = articles::store_path(data_dir, dict_id);
+    let total: usize = articles::read_meta(&store)
+        .and_then(|m| m.get("word_count").and_then(|n| n.parse().ok()))
+        .unwrap_or(0);
+    let source = source(data_dir, dict_id);
+    let src = open_ro(&store)?;
+    let mut st = src.prepare("SELECT word, z, body FROM articles ORDER BY id")?;
+    let mut rows = st.query([])?;
+    let (mut out, mut n) = (Vec::new(), 0usize);
+    while let Some(r) = rows.next()? {
+        if n.is_multiple_of(2000) && !progress(n, total.max(n + 1)) {
+            return Ok(None);
+        }
+        n += 1;
+        let body = r.get_ref(2)?.as_bytes().unwrap_or_default();
+        let text = index_text(&articles::unpack(r.get(1)?, body, source.as_deref()));
+        let text = join_cjk(&text.split_whitespace().collect::<Vec<_>>().join(" "));
+        if let Some(m) = rx.find(&text).filter(|m| !m.is_empty()) {
+            let a = text[..m.start()].chars().count();
+            let b = a + m.as_str().chars().count();
+            out.push(Hit {
+                dictionary: name.to_string(),
+                headword: r.get(0)?,
+                snippet: around(&text.chars().collect::<Vec<_>>(), a, b),
+            });
+            if out.len() >= limit {
+                break;
+            }
+        }
+    }
+    progress(total.max(1), total.max(1));
+    Ok(Some(out))
+}
+
+/// Dictionaries the reader took out of this search (`no_fulltext`).
+fn left_out(data_dir: &Path) -> Vec<String> {
+    crate::registry::Registry::new(Some(data_dir.join("dictionaries.json")))
+        .items
+        .iter()
+        .filter(|e| e.view.no_fulltext)
+        .map(|e| e.id.clone())
+        .collect()
+}
+
 /// Search dictionaries `(id, name)` in order, at most `limit` articles each.
 /// A missing index is built first; `on_build(name, done, total)` answers
-/// `false` to stop (then `None`).
+/// `false` to stop (then `None`). `regex`: a regular expression, read from
+/// the articles themselves.
 pub fn search(
     data_dir: &Path,
     rows: &[(String, String)],
@@ -360,8 +450,33 @@ pub fn search(
     limit: usize,
     on_build: &mut dyn FnMut(&str, usize, usize) -> bool,
 ) -> Option<Vec<Hit>> {
-    let q = match_query(text, mode);
+    let skip = if rows.len() > 1 {
+        left_out(data_dir)
+    } else {
+        Vec::new()
+    };
+    let rows = rows.iter().filter(|r| !skip.contains(&r.0));
     let mut out = Vec::new();
+    if mode == "regex" {
+        let text = crate::text::py_strip(text);
+        let Ok(rx) = regex::RegexBuilder::new(text)
+            .case_insensitive(true)
+            .build()
+        else {
+            return Some(out);
+        };
+        for (id, name) in rows.filter(|_| !text.is_empty()) {
+            match search_regex(data_dir, id, name, &rx, limit, &mut |d, t| {
+                on_build(name, d, t)
+            }) {
+                Ok(Some(hits)) => out.extend(hits),
+                Ok(None) => return None,
+                Err(_) => {}
+            }
+        }
+        return Some(out);
+    }
+    let q = match_query(text, mode);
     if q.is_empty() {
         return Some(out);
     }

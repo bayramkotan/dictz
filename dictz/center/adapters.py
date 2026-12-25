@@ -251,6 +251,40 @@ def read_freedict(source: dict, http) -> list[dict]:
     return out
 
 
+def _xml(entry: str, tag: str) -> str:
+    m = re.search(rf"<{tag}>([^<]*)</{tag}>", entry)
+    return " ".join(html.unescape(m.group(1)).split()) if m else ""
+
+
+def read_kiwix(source: dict, http) -> list[dict]:
+    """Kiwix's OPDS catalog: one entry per ZIM whose name the filter takes."""
+    text = http.get(source["url"]).decode("utf-8", "replace")
+    out = []
+    for m in re.finditer(r"(?s)<entry>(.*?)</entry>", text):
+        e = m.group(1)
+        name = _xml(e, "name")
+        link = re.search(r'<link\s[^>]*type="application/x-zim"[^>]*>', e)
+        if not name or link is None or not _wanted(name, source["filter"]):
+            continue
+        href = re.search(r'\shref="([^"]*)"', link.group(0))
+        size = re.search(r'\slength="(\d+)"', link.group(0))
+        url = html.unescape(href.group(1)).removesuffix(".meta4") if href else ""
+        if not url:
+            continue
+        flavour = _xml(e, "flavour")
+        lang = langs.norm(_xml(e, "language").split(",")[0])
+        out.append({
+            "id": f"{name}_{flavour}" if flavour else name,
+            "name": (_xml(e, "title") or name) + (f" ({flavour})" if flavour else ""),
+            "source_lang": lang, "target_lang": [lang] if lang else [],
+            "headwords": int(_xml(e, "articleCount") or 0) or None, "date": _xml(e, "updated")[:10],
+            "description": _xml(e, "summary"), "author": _xml(re.sub(r"(?s).*<author>", "", e), "name") if "<author>" in e else "",
+            "homepage": source["homepage"], "format": "zim",
+            "files": [{"url": url, "size": int(size.group(1)) if size else None}],
+        })
+    return out
+
+
 def _github(url: str) -> tuple[str, str, str, str]:
     """``https://github.com/o/r[/tree/ref/path]`` → (owner, repo, ref, path)."""
     p = urlsplit(url)
@@ -569,6 +603,8 @@ def read(source: dict, http, password: str = "", token: str = "") -> list[dict]:
         raw = read_nextcloud_share(source, http, password)
     elif t == "archive-org":
         raw = read_archive_org(source, http)
+    elif t == "kiwix":
+        raw = read_kiwix(source, http)
     elif t == "local":
         raw = read_local(source)
     elif t == "telegram":

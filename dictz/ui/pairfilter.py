@@ -16,12 +16,15 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFontComboBox,
     QFormLayout,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMenu,
     QPushButton,
+    QSpinBox,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -160,7 +163,7 @@ class PairButton(QToolButton):
             lay.addLayout(grid)
         unknown = counts.get(("?", "?"), 0)
         if unknown:
-            note = QLabel(t("{n} sözlüğün dili bilinmiyor — sağ tık → Diller ve tür…", n=unknown))
+            note = QLabel(t("{n} sözlüğün dili bilinmiyor — sağ tık → Sözlük ayarları…", n=unknown))
             note.setObjectName("hint")
             note.setWordWrap(True)
             lay.addWidget(note)
@@ -174,13 +177,13 @@ class PairButton(QToolButton):
 
 
 class LangsDialog(QDialog):
-    """A dictionary's languages and kind, set by hand ("Otomatik" = found
-    from the file and its name again)."""
+    """What is set for one dictionary: languages and kind ("Otomatik" = found
+    from the file and its name again), how its articles look, a note."""
 
     def __init__(self, qm, name: str, parent: QWidget | None = None):
         super().__init__(parent)
         self.qm, self.name = qm, name
-        self.setWindowTitle(t("Diller ve tür…"))
+        self.setWindowTitle(t("Sözlük ayarları"))
         ff, ft, fk = qm.langs_fixed(name)
         found = qm.langs(name)
         lay = QVBoxLayout(self)
@@ -208,6 +211,30 @@ class LangsDialog(QDialog):
         hint.setObjectName("hint")
         hint.setWordWrap(True)
         lay.addWidget(hint)
+        v = qm.view(name)
+        form = QFormLayout()
+        self.flags = {}
+        for key, label in (("closed", t("Makalesi kapalı açılsın")), ("no_images", t("Resimlerini gizle")),
+                           ("rtl", t("Sağdan sola yazılsın")), ("no_fulltext", t("Makalelerin içinde aramaya katma"))):
+            box = QCheckBox(label)
+            box.setChecked(bool(v.get(key)))
+            self.flags[key] = box
+            form.addRow("", box)
+        self.scale = QSpinBox()
+        self.scale.setRange(50, 300)
+        self.scale.setSingleStep(10)
+        self.scale.setSuffix(" %")
+        self.scale.setValue(int(v.get("scale", 100)))
+        form.addRow(t("Yazı büyüklüğü"), self.scale)
+        self.font_box = QFontComboBox()
+        self.font_box.setEditable(True)
+        self.font_box.setEditText(v.get("font", ""))
+        self.font_box.lineEdit().setPlaceholderText(t("Makale yazı tipi"))
+        form.addRow(t("Yazı tipi"), self.font_box)
+        self.note = QLineEdit(v.get("note", ""))
+        self.note.setPlaceholderText(t("Makalenin üstünde görünür"))
+        form.addRow(t("Notun"), self.note)
+        lay.addLayout(form)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         auto = bb.addButton(t("Otomatik"), QDialogButtonBox.ButtonRole.ResetRole)
         auto.clicked.connect(self._auto)
@@ -217,6 +244,7 @@ class LangsDialog(QDialog):
 
     def _auto(self) -> None:
         self.qm.set_langs(self.name, "", "", "")
+        self.qm.set_view(self.name, {})
         self.accept()
 
     def _save(self) -> None:
@@ -227,4 +255,6 @@ class LangsDialog(QDialog):
         if found and (dictident.dict_langs("", "", "", f, to) == found) and not self.qm.langs_fixed(self.name)[0]:
             f = to = ""  # the same as found: nothing to keep by hand
         self.qm.set_langs(self.name, f, to, self.ck.currentData() or "")
+        self.qm.set_view(self.name, {**{k: b.isChecked() for k, b in self.flags.items()}, "scale": self.scale.value(),
+                                     "font": self.font_box.currentText(), "note": self.note.text()})
         self.accept()

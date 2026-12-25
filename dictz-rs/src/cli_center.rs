@@ -99,8 +99,22 @@ pub enum CenterCmd {
     Catalog(CatalogArgs),
     /// download and install dictionaries from the catalog or a link
     Install {
-        #[arg(required = true, value_name = "ID|NAME|URL")]
+        #[arg(value_name = "ID|NAME|URL")]
         targets: Vec<String>,
+        /// the dictionaries to begin with for these languages (de fr): into yours and from it
+        #[arg(long, num_args = 1.., value_name = "LANG")]
+        starter: Vec<String>,
+        /// --starter: your language (default: the interface's)
+        #[arg(
+            long,
+            value_name = "LANG",
+            default_value = "",
+            hide_default_value = true
+        )]
+        own: String,
+        /// --starter: only say which ones
+        #[arg(long)]
+        list: bool,
         /// skip checksums
         #[arg(long)]
         no_verify: bool,
@@ -343,12 +357,26 @@ pub fn run(ctx: &mut Ctx, cmd: CenterCmd) -> i32 {
         } => cmd_sources(ctx, &action, &args, &opts, replace, mine, json),
         CenterCmd::Catalog(a) => cmd_catalog(ctx, a),
         CenterCmd::Install {
-            targets,
+            mut targets,
+            starter,
+            own,
+            list,
             no_verify,
             keep_archive,
             no_add,
             refresh,
-        } => cmd_install(ctx, &targets, no_verify, keep_archive, no_add, refresh),
+        } => {
+            if !starter.is_empty() {
+                match starter_ids(ctx, &starter, &own, list) {
+                    Ok(ids) => targets.extend(ids),
+                    Err(rc) => return rc,
+                }
+            }
+            if targets.is_empty() {
+                die("error: what to install? (ID, NAME, URL or --starter LANG)");
+            }
+            cmd_install(ctx, &targets, no_verify, keep_archive, no_add, refresh)
+        }
         CenterCmd::Uninstall {
             targets,
             keep_files,
@@ -844,6 +872,39 @@ fn catalog_check(ctx: &mut Ctx, rest: &[String]) -> i32 {
 }
 
 // ------------------------------------------------------------------ install
+
+/// `install --starter`: the ids to install, or the exit code after `--list`.
+fn starter_ids(
+    ctx: &mut Ctx,
+    languages: &[String],
+    own: &str,
+    list: bool,
+) -> Result<Vec<String>, i32> {
+    let cat = Catalog::new(&ctx.data_dir);
+    if cat.entries(false).is_empty() {
+        refresh(ctx, &cat, None, false);
+    }
+    let own = if own.is_empty() {
+        crate::i18n::resolve(&ctx.prefs().str("general.language"))
+    } else {
+        own.to_string()
+    };
+    let languages: Vec<String> = languages.iter().map(|l| langs::norm(l)).collect();
+    let some = crate::center::model::starter(&cat.entries(false), &languages, &langs::norm(&own));
+    if list || some.is_empty() {
+        for e in &some {
+            println!(
+                "{}  {}  {}  ({})",
+                e.id,
+                pair_text(e),
+                e.name,
+                human_size(e.size)
+            );
+        }
+        return Err(some.is_empty() as i32);
+    }
+    Ok(some.into_iter().map(|e| e.id).collect())
+}
 
 fn cmd_install(
     ctx: &mut Ctx,

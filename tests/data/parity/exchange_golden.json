@@ -389,6 +389,38 @@
      "time": 0.0
     }
    ]
+  ],
+  [
+   "csv",
+   "word,added,note,folder\nkalem,2025-12-12T00:40:00Z,\"pen, pencil\",\"Okul, 5. sınıf\"\nkitap,,,\n",
+   [
+    {
+     "word": "kalem",
+     "time": 1765500000.0,
+     "note": "pen, pencil",
+     "folder": "Okul, 5. sınıf"
+    },
+    {
+     "word": "kitap",
+     "time": 0.0
+    }
+   ]
+  ],
+  [
+   "json",
+   "{\n \"dictz\": \"favorites\",\n \"version\": 1,\n \"items\": [\n  {\n   \"word\": \"kalem\",\n   \"time\": \"2025-12-12T00:40:00Z\",\n   \"note\": \"pen, pencil\",\n   \"folder\": \"Okul, 5. sınıf\"\n  },\n  {\n   \"word\": \"kitap\",\n   \"time\": \"\"\n  }\n ]\n}\n",
+   [
+    {
+     "word": "kalem",
+     "time": 1765500000.0,
+     "note": "pen, pencil",
+     "folder": "Okul, 5. sınıf"
+    },
+    {
+     "word": "kitap",
+     "time": 0.0
+    }
+   ]
   ]
  ],
  "format_of": [

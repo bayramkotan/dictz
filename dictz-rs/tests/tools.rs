@@ -207,6 +207,27 @@ fn search_groups_and_service() {
             assert_eq!(json!(md5(&body)), want[2], "{t}");
         }
     }
+    let mut me = dictz::dictserve::Session::default();
+    for c in g["dict"].as_array().unwrap() {
+        let got = me
+            .answer(&mut s, c[0].as_str().unwrap())
+            .replace(env!("CARGO_PKG_VERSION"), "VERSION");
+        assert_eq!(got, c[1].as_str().unwrap(), "{}", c[0]);
+    }
+    for c in g["of_day"].as_array().unwrap() {
+        let e = s.qm.word_of_day(c[0].as_i64().unwrap());
+        let got = e.map_or(Value::Null, |e| json!([e.dictionary_id, e.headword]));
+        assert_eq!(got, c[1], "{}", c[0]);
+    }
+    let first = s.qm.loaded_names()[0].clone();
+    s.qm.set_enabled(&first, false);
+    for (w, want) in g["hidden"].as_object().unwrap() {
+        assert_eq!(json!(s.qm.hidden_in(w)), *want, "{w}");
+    }
+    s.qm.set_enabled(&first, true);
+    for (w, want) in g["chinese"].as_object().unwrap() {
+        assert_eq!(json!(dictz::chinese::alternatives(w)), *want, "{w}");
+    }
     s.qm.close_all();
     drop(s);
     let _ = std::fs::remove_dir_all(data);

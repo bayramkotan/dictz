@@ -118,11 +118,11 @@ const FORMAT_NAMES: [&str; 7] = [
 ];
 
 /// A menu text as a window title.
-fn plain(text: String) -> String {
+pub(super) fn plain(text: String) -> String {
     text.trim_end_matches('…').to_string()
 }
 
-fn window(title: String, size: [f32; 2]) -> egui::Window<'static> {
+pub(super) fn window(title: String, size: [f32; 2]) -> egui::Window<'static> {
     egui::Window::new(title)
         .collapsible(false)
         .resizable(true)
@@ -130,7 +130,7 @@ fn window(title: String, size: [f32; 2]) -> egui::Window<'static> {
         .pivot(egui::Align2::CENTER_CENTER)
 }
 
-fn primary(ui: &mut egui::Ui, on: bool, text: String) -> bool {
+pub(super) fn primary(ui: &mut egui::Ui, on: bool, text: String) -> bool {
     let fill = ui.visuals().hyperlink_color;
     let ink = if fill.r() as u32 * 3 + fill.g() as u32 * 6 + fill.b() as u32 > 1500 {
         egui::Color32::BLACK
@@ -172,6 +172,7 @@ fn problem_text(kind: &str) -> String {
         "moved" => tr("Dosyanın yeri değişmiş"),
         "missing" => tr("Dosya bulunamadı"),
         "damaged" => tr("Dizin bozulmuş"),
+        "duplicate" => tr("Aynı sözlük iki kez"),
         "leftover" => tr("Kaldırılan sözlükten kalan dosya"),
         _ => tr("Veritabanı bozulmuş"),
     }
@@ -190,8 +191,41 @@ impl DictzApp {
         self.qm.set_group(ids.as_deref());
     }
 
+    /// Alt+0 = every dictionary, Alt+1 … 9 = the groups in order (0.4.4).
+    pub(super) fn group_keys(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        use egui::Key;
+        const KEYS: [Key; 10] = [
+            Key::Num0,
+            Key::Num1,
+            Key::Num2,
+            Key::Num3,
+            Key::Num4,
+            Key::Num5,
+            Key::Num6,
+            Key::Num7,
+            Key::Num8,
+            Key::Num9,
+        ];
+        if self.tools.groups.items.is_empty() {
+            return;
+        }
+        let mut names = vec![String::new()];
+        names.extend(self.tools.groups.names());
+        for (key, name) in KEYS.into_iter().zip(names) {
+            if ctx.input_mut(|i| i.consume_key(egui::Modifiers::ALT, key)) {
+                let shown = if name.is_empty() {
+                    tr("Tüm sözlükler")
+                } else {
+                    name.clone()
+                };
+                self.set_status(shown, 3);
+                actions.push(Action::Tool(Tool::UseGroup(name)));
+            }
+        }
+    }
+
     /// The group chooser left of the dictionary icons (only with groups).
-    pub(super) fn group_menu(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+    pub(super) fn group_menu(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>, edit: bool) {
         if self.tools.groups.items.is_empty() {
             return;
         }
@@ -215,10 +249,12 @@ impl DictzApp {
                     ui.close_menu();
                 }
             }
-            ui.separator();
-            if ui.button(tr("Grupları düzenle…")).clicked() {
-                actions.push(Action::Tool(Tool::Groups));
-                ui.close_menu();
+            if edit {
+                ui.separator();
+                if ui.button(tr("Grupları düzenle…")).clicked() {
+                    actions.push(Action::Tool(Tool::Groups));
+                    ui.close_menu();
+                }
             }
         })
         .response
@@ -383,6 +419,7 @@ impl DictzApp {
                         tr("Herhangi bir kelime"),
                         tr("Tam ifade"),
                         tr("Yakın kelimeler"),
+                        tr("Düzenli ifade (regex)"),
                     ];
                     let w = (ui.available_width() - 250.0).max(140.0);
                     let r = ui.add(
@@ -1055,6 +1092,11 @@ impl DictzApp {
             let Some(index) = self.qm.index.as_ref() else {
                 return;
             };
+            if p.kind == "duplicate" {
+                self.qm.set_enabled(&p.name, false);
+                n += 1;
+                continue;
+            }
             if repair::fix_data(&self.data_dir, index, p) {
                 n += 1;
                 if p.kind != "leftover" {
@@ -1080,5 +1122,6 @@ impl DictzApp {
         self.repair_window(ctx);
         self.learn_window(ctx);
         self.keyboard_window(ctx, actions);
+        self.more_windows(ctx, actions);
     }
 }

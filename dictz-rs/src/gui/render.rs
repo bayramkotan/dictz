@@ -5,7 +5,7 @@ use eframe::egui::{self, Align, Color32, CursorIcon, FontFamily, FontId, RichTex
 
 use crate::html::{Inline, Line, Rgb};
 
-use super::fonts::BOLD;
+use super::fonts::ARTICLE_BOLD;
 
 /// What the user clicked inside an article.
 #[derive(Debug, Clone)]
@@ -23,6 +23,7 @@ pub trait MediaSource {
 }
 
 /// Drawing options (from the preferences).
+#[derive(Clone)]
 pub struct Opts {
     /// Base font size in points (zoom applied).
     pub size: f32,
@@ -32,12 +33,30 @@ pub struct Opts {
     pub family: FontFamily,
     /// Draw pictures (otherwise `[name]`).
     pub show_images: bool,
+    /// Every line runs from the right (set for the dictionary).
+    pub rtl: bool,
+    /// Colour of the example sentences, when the reader chose one.
+    pub example: Option<Color32>,
     /// Picture height limit in points.
     pub max_image_height: f32,
     /// Find-in-page text, lowercased chars (empty = no highlighting).
     pub find: Vec<char>,
     /// Highlight background.
     pub highlight: Color32,
+}
+
+impl Opts {
+    /// The same, with what is set for one dictionary.
+    pub fn for_dictionary(&self, ctx: &egui::Context, v: &crate::look::View) -> Self {
+        let mut o = self.clone();
+        o.size *= v.factor();
+        o.show_images &= !v.no_images;
+        o.rtl |= v.rtl;
+        if !v.font.is_empty() && super::fonts::ready(ctx, &v.font) {
+            o.family = FontFamily::Name(super::fonts::own(&v.font).into());
+        }
+        o
+    }
 }
 
 /// Find-in-page state shared across one frame's drawing.
@@ -229,7 +248,7 @@ pub fn lines(
             ui.add_space(size * 0.5);
             continue;
         }
-        let dir = line_dir(line);
+        let dir = if opts.rtl { Dir::Rtl } else { line_dir(line) };
         // a right-to-left line is laid out from the right, one word per label,
         // so it wraps like Arabic / Persian / Hebrew text should
         let layout = match dir {
@@ -260,7 +279,7 @@ pub fn lines(
                             let family = if st.monospace {
                                 FontFamily::Monospace
                             } else if st.bold {
-                                FontFamily::Name(BOLD.into())
+                                FontFamily::Name(ARTICLE_BOLD.into())
                             } else {
                                 opts.family.clone()
                             };
@@ -282,7 +301,9 @@ pub fn lines(
                                 if st.sup {
                                     rt = rt.raised();
                                 }
-                                if let Some(c) = st.color {
+                                if let Some(c) = opts.example.filter(|_| line.quote) {
+                                    rt = rt.color(c);
+                                } else if let Some(c) = st.color {
                                     rt = rt.color(adjust(c, dark));
                                 } else if link.is_some() {
                                     rt = rt.color(link_color);

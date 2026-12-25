@@ -12,8 +12,8 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
+from ..core import chinese, translit
 from ..core import shortcuts as _sc
-from ..core import translit
 from ..core.htmltext import article_sounds, to_text
 from ..core.i18n import t
 from ..core.morph import Morphology
@@ -48,14 +48,15 @@ class _OnlineWorker(QThread):
 class _AnkiWorker(QThread):
     done = Signal(str, object)  # word, error or None
 
-    def __init__(self, prefs, front: str, back: str, parent: QObject | None = None) -> None:
+    def __init__(self, prefs, front: str, back: str, sound: tuple[str, bytes] | None = None,
+                 parent: QObject | None = None) -> None:
         super().__init__(parent)
-        self.prefs, self.front, self.back = prefs, front, back
+        self.prefs, self.front, self.back, self.sound = prefs, front, back, sound
 
     def run(self) -> None:
         from ..services.anki import add_note
 
-        self.done.emit(self.front, add_note(self.prefs, self.front, self.back))
+        self.done.emit(self.front, add_note(self.prefs, self.front, self.back, self.sound))
 
 
 class ExtrasMixin:
@@ -97,7 +98,7 @@ class ExtrasMixin:
 
     # ------------------------------------------------------------ morphology
     def _alt_forms(self, word: str) -> list[str]:
-        out: list[str] = []
+        out = chinese.alternatives(word)  # 漢語 ↔ 汉语
         if self._translit:
             out += translit.alternatives(word, self._translit)
         if self._morph is not None:
@@ -236,11 +237,20 @@ class ExtrasMixin:
         if back is None:
             v = self.tabs.current_view()
             back = v.article_text() if v is not None and v.word == word else ""
-        w = _AnkiWorker(p, word, note_back(back), self)
+        w = _AnkiWorker(p, word, note_back(back), self._anki_sound(word) if p["anki.sound"] else None, self)
         w.done.connect(self._anki_done)
         w.finished.connect(lambda w=w: self._anki_workers.remove(w) if w in self._anki_workers else None)
         self._anki_workers.append(w)
         w.start()
+
+    def _anki_sound(self, word: str) -> tuple[str, bytes] | None:
+        """The first sound the dictionaries on this computer have for ``word``."""
+        for e in self.query_manager.search(word, exact=True, max_articles=20):
+            media = self.query_manager.media(e.dictionary_id)
+            for name, _label in article_sounds(e.definition) if media is not None else []:
+                if "://" not in name and (data := media.read(name)):
+                    return name, data
+        return None
 
     def _anki_done(self, word: str, error) -> None:
         if error is None:

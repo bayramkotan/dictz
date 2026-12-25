@@ -183,6 +183,15 @@ jobs:
           QTWEBENGINE_DISABLE_SANDBOX: "1"
           QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu"
         run: pytest -v --cov=dictz --cov-report=term
+      # damaged files, other ones every time: says what it finds, stops nothing
+      - name: Damaged files with a new seed
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        shell: bash
+        run: |
+          for i in 1 2 3 4 5 6 7 8; do
+            DICTZ_FUZZ_SEED="${{ github.run_id }}$i" pytest -q tests/test_robust.py || { echo "::warning::damaged files: seed ${{ github.run_id }}$i"; exit 1; }
+          done
 
   # ===================================================================
   # 3) Rust check + test
@@ -220,6 +229,16 @@ jobs:
       - run: cargo test --locked --all-targets
       - name: Library-only build (no GUI / audio dependencies)
         run: cargo test --locked --no-default-features --lib
+      - name: C library (dictz-rs/capi)
+        if: runner.os == 'Linux'
+        run: CARGO_TARGET_DIR="$PWD/target" cargo test --locked --manifest-path capi/Cargo.toml
+      - name: Damaged files with a new seed
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          for i in 1 2 3 4 5 6 7 8; do
+            DICTZ_FUZZ_SEED="${{ github.run_id }}$i" cargo test --locked --test robust || { echo "::warning::damaged files: seed ${{ github.run_id }}$i"; exit 1; }
+          done
       - name: Selftest (debug binary)
         shell: bash
         run: |
@@ -475,6 +494,10 @@ jobs:
         run: |
           bash packaging/appimage/build_appimage_rs.sh dictz-rs/target/release/dictz ${{ matrix.artifact }}.AppImage
           APPIMAGE_EXTRACT_AND_RUN=1 ./${{ matrix.artifact }}.AppImage --selftest
+      - name: Debian package (Rust, Linux)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: bash packaging/deb/build_deb.sh dictz-rs/target/release/dictz "${GITHUB_REF_NAME#v}" dictz-linux-amd64.deb
       - name: Package (zip)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -489,6 +512,7 @@ jobs:
             ${{ matrix.artifact }}.tar.gz
             ${{ matrix.artifact }}.zip
             ${{ matrix.artifact }}.AppImage
+            *.deb
           if-no-files-found: error
           retention-days: 7
 
@@ -526,13 +550,14 @@ jobs:
                  "failed or was skipped; fix that job, not this step"
             exit 1
           fi
-          find artifacts -type f \( -name "*.tar.gz" -o -name "*.zip" -o -name "*.AppImage" -o -name "*.whl" \) \
+          find artifacts -type f \( -name "*.tar.gz" -o -name "*.zip" -o -name "*.AppImage" -o -name "*.deb" -o -name "*.whl" \) \
             -exec cp -v {} release/ \;
           if [ -z "$(ls -A release)" ]; then
             echo "::error::artifacts were downloaded but none of them is a "\
                  "release file (.tar.gz, .zip, .AppImage, .whl)"
             exit 1
           fi
+          (cd release && sha256sum -- * > SHA256SUMS.txt)
           ls -lh release/
       - uses: softprops/action-gh-release@v2
         with:
@@ -553,11 +578,15 @@ jobs:
             - **crates.io:** `cargo install dictz` (app) · `cargo add dictz` (library)
             - **Portable (single binary):**
               - Linux: `dictz-rs-linux-x86_64.AppImage` (`chmod +x` then run) or `dictz-rs-linux-x86_64.tar.gz` → `dictz-rs/dictz`
+              - Debian, Ubuntu, Mint: `dictz-linux-amd64.deb` → `sudo apt install ./dictz-linux-amd64.deb`
+              - Linux on ARM (Raspberry Pi 5 …): `dictz-rs-linux-arm64.tar.gz` (added a little later)
               - Windows: `dictz-rs-windows-x86_64.zip` → `dictz-rs\dictz.exe`
               - macOS (Apple Silicon): `dictz-rs-macos-arm64.tar.gz` → `dictz-rs/dictz` (added a little later)
 
             Both editions install the short name **`dct`** too (`dct -V`, `dct update`, `dct shortcut`).
             Both editions share the dictionary list, history and favorites (same data folder).
+
+            Checksums: `SHA256SUMS.txt` (`sha256sum -c SHA256SUMS.txt --ignore-missing`).
 
             See [CHANGELOG.md](https://github.com/bayramkotan/dictz/blob/main/CHANGELOG.md).
 
@@ -616,6 +645,37 @@ jobs:
           cp LICENSE dictz-rs/README.md pkg/dictz-rs/
           tar -C pkg -czf dictz-rs-macos-arm64.tar.gz dictz-rs
           gh release upload "$GITHUB_REF_NAME" dictz-rs-macos-arm64.tar.gz --clobber
+
+  # ===================================================================
+  # 8a2) Linux on ARM (0.4.4) — also after the release, nothing waits for it.
+  # ===================================================================
+  linux-arm64:
+    name: Linux ARM (added to the release later)
+    needs: github-release
+    if: ${{ !cancelled() && needs.github-release.result == 'success' }}
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 60
+    continue-on-error: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux audio headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config
+      - name: Build, selftest, add to the release
+        run: |
+          (cd dictz-rs && cargo build --release --locked)
+          ./dictz-rs/target/release/dictz --selftest
+          mkdir -p pkg/dictz-rs
+          cp dictz-rs/target/release/dictz LICENSE dictz-rs/README.md pkg/dictz-rs/
+          ln -sf dictz pkg/dictz-rs/dct   # short name
+          tar -C pkg -czf dictz-rs-linux-arm64.tar.gz dictz-rs
+          gh release upload "$GITHUB_REF_NAME" dictz-rs-linux-arm64.tar.gz --clobber
+          bash packaging/deb/build_deb.sh dictz-rs/target/release/dictz "${GITHUB_REF_NAME#v}" dictz-linux-arm64.deb
+          gh release upload "$GITHUB_REF_NAME" dictz-linux-arm64.deb --clobber
 
   # ===================================================================
   # 8b) npm (0.3.9): the "dictz-js" package on npmjs.com (npm refused "dictz": too close to "docz") — a small wrapper that

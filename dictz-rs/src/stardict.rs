@@ -142,7 +142,7 @@ impl StarDictDictionary {
             let Some(nul) = data[pos..].iter().position(|&b| b == 0).map(|p| p + pos) else {
                 break;
             };
-            if nul + tail > data.len() {
+            if nul + 1 + tail > data.len() {
                 break;
             }
             let word = String::from_utf8_lossy(&data[pos..nul]).into_owned();

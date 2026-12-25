@@ -76,6 +76,8 @@ pub fn latest_version() -> Result<String, String> {
 pub enum InstallKind {
     /// `cargo install dictz`
     Cargo,
+    /// `apt install ./dictz-linux-amd64.deb`
+    Deb,
     /// a binary from GitHub Releases (or built by hand)
     Portable,
 }
@@ -119,6 +121,14 @@ pub fn detect_install() -> Install {
             detail: "cargo install".into(),
             exe,
         }
+    } else if exe == Path::new("/usr/bin/dictz")
+        && Path::new("/var/lib/dpkg/info/dictz.list").exists()
+    {
+        Install {
+            kind: InstallKind::Deb,
+            detail: "Debian package".into(),
+            exe,
+        }
     } else {
         Install {
             kind: InstallKind::Portable,
@@ -132,6 +142,8 @@ pub fn detect_install() -> Install {
 pub fn asset_name() -> Option<&'static str> {
     if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
         Some("dictz-rs-linux-x86_64.tar.gz")
+    } else if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        Some("dictz-rs-linux-arm64.tar.gz")
     } else if cfg!(all(windows, target_arch = "x86_64")) {
         Some("dictz-rs-windows-x86_64.zip")
     } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
@@ -252,6 +264,19 @@ pub fn run_update(check_only: bool, assume_yes: bool) -> i32 {
     if inst.kind == InstallKind::Cargo {
         println!("Update command: {}", cmd);
     }
+    if inst.kind == InstallKind::Deb {
+        // apt owns the file: the next package replaces it
+        let arch = if cfg!(target_arch = "aarch64") {
+            "arm64"
+        } else {
+            "amd64"
+        };
+        let deb = format!("dictz-linux-{arch}.deb");
+        println!(
+            "Update command: curl -LO https://github.com/bayramkotan/dictz/releases/download/v{latest}/{deb} && sudo apt install ./{deb}"
+        );
+        return 0;
+    }
     if check_only {
         println!("Update available: {} -> {}", VERSION, latest);
         return 0;
@@ -286,7 +311,7 @@ pub fn run_update(check_only: bool, assume_yes: bool) -> i32 {
                 }
             }
         }
-        InstallKind::Portable => {
+        InstallKind::Deb | InstallKind::Portable => {
             let Some(asset) = asset_name() else {
                 println!("No prebuilt binary for this platform; use: {}", cmd);
                 return 1;

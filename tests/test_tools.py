@@ -212,3 +212,23 @@ def test_web_service(tmp_path, qm) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_view_of_one_dictionary(data_dir, tmp_path_factory, capsys) -> None:  # noqa: F811
+    place = tmp_path_factory.mktemp("dicts")
+    for n in ("a", "b"):
+        (place / n).mkdir()
+        shutil.copy(PARITY / "sample.dsl", place / n / "sample.dsl")
+        assert run(capsys, "add", str(place / n / "sample.dsl"))[0] == 0
+    first = "dictz parity sample"
+    rc, out, _ = run(capsys, "view", first, "--closed", "on", "--scale", "500", "--note", "okul", "--json")
+    assert rc == 0 and json.loads(out)["view"] == {"closed": True, "scale": 300, "note": "okul"}
+    hits = json.loads(run(capsys, "search", "elma", "--json")[1])
+    assert len({h["dictionary"] for h in hits}) == 2
+    run(capsys, "view", first, "--no-fulltext", "on")
+    hits = json.loads(run(capsys, "search", "elma", "--json")[1])
+    assert {h["dictionary"] for h in hits} == {first + " (2)"}
+    # asked for by name, it is searched
+    assert json.loads(run(capsys, "search", "elma", "-d", first, "--json")[1])
+    run(capsys, "view", first, "--clear")
+    assert json.loads(run(capsys, "view", first, "--json")[1])["view"] == {}

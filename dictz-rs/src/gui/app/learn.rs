@@ -28,6 +28,7 @@ const GOLD: Color32 = Color32::from_rgb(0xff, 0xc2, 0x33);
 const GOOD: Color32 = Color32::from_rgb(0x2e, 0x9e, 0x6b);
 const BAD: Color32 = Color32::from_rgb(0xd6, 0x45, 0x45);
 const REVIEW: usize = 2; // the hue of "Tekrar zamanı"
+const CARDS: usize = 5; // … and of the favourites' cards
 
 fn mix(a: Color32, b: Color32, part: f32) -> Color32 {
     let m = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * part).round() as u8;
@@ -76,6 +77,8 @@ enum Page {
     Topic,
     Lesson,
     End,
+    /// A card of the favourites (0.4.4).
+    Card,
 }
 
 /// The answer to the open step.
@@ -114,6 +117,14 @@ pub(super) struct Learn {
     right: usize,
     missed: HashSet<String>,
     scroll: bool,
+    /// The favourites whose time has come, and the cards being asked.
+    mine: Vec<String>,
+    mine_known: bool,
+    deck: Vec<String>,
+    deck_all: usize,
+    /// The back of the card, once it is turned.
+    back: Option<String>,
+    turn: bool,
 }
 
 /// How a chunky button looks.
@@ -149,6 +160,27 @@ fn star(p: &egui::Painter, at: Pos2, r: f32, color: Color32) {
         outline,
         Stroke::new(r * 0.24, color),
     ));
+}
+
+/// `apple [♪ a.wav] [a.png]` → `apple`.
+pub(super) fn without_files(line: &str) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some((a, b)) = rest.split_once('[') {
+        let Some((tag, after)) = b.split_once(']') else {
+            break;
+        };
+        let file = tag.starts_with('♪')
+            || tag
+                .rsplit_once('.')
+                .is_some_and(|(_, e)| (3..=4).contains(&e.len()) && e.is_ascii());
+        out += a;
+        if !file {
+            out += &format!("[{tag}]");
+        }
+        rest = after;
+    }
+    (out + rest).trim_end().to_string()
 }
 
 impl Learn {
@@ -388,6 +420,30 @@ impl Learn {
                 return;
             }
         }
+        if !self.mine.is_empty() {
+            let text = format!(
+                "{} · {}",
+                tr("Favorilerinden kartlar"),
+                tr_args("{n} kelime", &[("n", &self.mine.len())])
+            );
+            let w = ui.available_width();
+            if self.chunky(
+                ui,
+                vec2(w, 46.0),
+                Look {
+                    text: &text,
+                    size: 15.0,
+                    hue: Some(HUES[CARDS]),
+                    ..Default::default()
+                },
+            ) {
+                self.deck = self.mine.iter().take(20).cloned().collect();
+                self.deck_all = self.deck.len();
+                self.back = None;
+                self.page = Page::Card;
+                return;
+            }
+        }
         let now = self.progress.current(&lang);
         let scroll = std::mem::take(&mut self.scroll);
         egui::ScrollArea::vertical()
@@ -487,6 +543,107 @@ impl Learn {
         }
         r.on_hover_cursor(egui::CursorIcon::PointingHand)
             .on_hover_text(tr_args("{n} kelime", &[("n", &u.words.len())]))
+    }
+
+    // ------------------------------------------------------------ cards from the favourites (0.4.4)
+
+    /// A favourite, its article behind "Göster", known or not: the boxes of
+    /// the course decide when it comes again.
+    fn card(&mut self, ui: &mut egui::Ui) {
+        let hue = HUES[CARDS];
+        let Some(word) = self.deck.first().cloned() else {
+            self.page = Page::Topics;
+            return;
+        };
+        let mut leave = false;
+        ui.horizontal(|ui| {
+            leave = Self::back(ui);
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 16.0), Sense::hover());
+            let v = ui.visuals();
+            let p = ui.painter();
+            p.rect_filled(r, 8.0, mix(v.window_fill, v.text_color(), 0.13));
+            let part = 1.0 - self.deck.len() as f32 / self.deck_all.max(1) as f32;
+            if part > 0.0 {
+                let w = (r.width() * part).max(16.0);
+                p.rect_filled(Rect::from_min_size(r.min, vec2(w, 16.0)), 8.0, hue);
+            }
+        });
+        if leave {
+            self.end_cards();
+            return;
+        }
+        let text = self.back.clone();
+        let h = ui.available_height() - 66.0;
+        let mut show = false;
+        let mut known = None;
+        ui.allocate_ui(vec2(ui.available_width(), h), |ui| {
+            ui.set_min_height(h);
+            ui.vertical_centered(|ui| {
+                ui.add_space(if text.is_some() { 16.0 } else { h * 0.4 });
+                ui.label(RichText::new(visual_ltr(&word)).size(36.0).strong());
+            });
+            if let Some(t) = &text {
+                ui.add_space(12.0);
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| {
+                        ui.label(RichText::new(t).size(16.0));
+                    });
+            }
+        });
+        let w = ui.available_width();
+        fn look(text: &str, hue: Color32) -> Look<'_> {
+            Look {
+                text,
+                size: 17.0,
+                hue: Some(hue),
+                ..Default::default()
+            }
+        }
+        if text.is_none() {
+            show = self.chunky(ui, vec2(w, 50.0), look(&tr("Göster"), hue));
+        } else {
+            ui.horizontal(|ui| {
+                let half = vec2((w - ui.spacing().item_spacing.x) / 2.0, 50.0);
+                if self.chunky(ui, half, look(&tr("Bilmedim"), BAD)) {
+                    known = Some(false);
+                }
+                if self.chunky(ui, half, look(&tr("Bildim"), GOOD)) {
+                    known = Some(true);
+                }
+            });
+        }
+        ui.input(|i| {
+            let go = i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space);
+            if text.is_none() {
+                show |= go;
+            } else if go || i.key_pressed(egui::Key::Num2) {
+                known = Some(true);
+            } else if i.key_pressed(egui::Key::Num1) {
+                known = Some(false);
+            }
+        });
+        if show {
+            self.turn = true; // the window looks the word up
+        }
+        if let Some(k) = known {
+            self.progress.grade("*", &word, k);
+            self.deck.remove(0);
+            self.back = None;
+            if self.deck.is_empty() {
+                self.end_cards();
+            }
+        }
+    }
+
+    fn end_cards(&mut self) {
+        let _ = self.progress.save();
+        self.deck.clear();
+        self.back = None;
+        self.mine_known = false; // the window asks again
+        self.mine.clear();
+        self.scroll = true;
+        self.page = Page::Topics;
     }
 
     // ------------------------------------------------------------ a topic
@@ -1217,6 +1374,7 @@ impl DictzApp {
             }
             l.page = Page::Topics;
             l.scroll = true;
+            l.mine_known = false;
         }
         l.open = true;
     }
@@ -1229,6 +1387,39 @@ impl DictzApp {
         }
         let key = voices::chosen(&self.prefs.list("voice.voices"), lang);
         !key.is_empty() && key != "off" && voices::installed(&key, &self.voice_folder())
+    }
+
+    fn due_favorites(&self) -> Vec<String> {
+        let words = self
+            .history
+            .as_ref()
+            .and_then(|h| h.favorites(100_000).ok())
+            .unwrap_or_default();
+        self.learn.progress.due_words("*", &words, course::now())
+    }
+
+    /// The back of a favourite's card: your note, then the articles as text.
+    fn card_text(&mut self, word: &str) -> String {
+        let mut parts = Vec::new();
+        let note = self.history.as_ref().and_then(|h| h.get_note(word).ok());
+        parts.extend(note.filter(|n| !n.is_empty()));
+        for e in self.search_with_fallback(word, None).0.into_iter().take(4) {
+            // without the names of its pictures and sounds
+            let text: Vec<String> = crate::html::to_text(&e.definition)
+                .trim()
+                .lines()
+                .map(without_files)
+                .collect();
+            parts.push(format!(
+                "{}\n{}",
+                self.qm.title(&e.dictionary_id),
+                text.join("\n").trim_end()
+            ));
+        }
+        if parts.is_empty() {
+            return tr("Bu kelime açık sözlüklerde yok.");
+        }
+        parts.join("\n\n").chars().take(6000).collect()
     }
 
     pub(super) fn learn_window(&mut self, ctx: &egui::Context) {
@@ -1269,6 +1460,7 @@ impl DictzApp {
                     Page::Topics => l.topics(ui, &mut self.flags),
                     Page::Topic => l.topic(ui, &mut asked),
                     Page::End => l.end(ui, &mut asked),
+                    Page::Card => l.card(ui),
                     Page::Lesson => {
                         let s = l.steps[l.at].clone();
                         if !l.step.heard && matches!(s.ask, Ask::Meet | Ask::Listen) {
@@ -1294,8 +1486,18 @@ impl DictzApp {
             match self.learn.page {
                 Page::Topics => open = false,
                 Page::Topic => self.learn.page = Page::Topics,
+                Page::Card => self.learn.end_cards(),
                 _ => self.learn.leave(),
             }
+        }
+        if std::mem::take(&mut self.learn.turn) {
+            if let Some(w) = self.learn.deck.first().cloned() {
+                self.learn.back = Some(self.card_text(&w));
+            }
+        }
+        if self.learn.page == Page::Topics && !self.learn.mine_known {
+            self.learn.mine = self.due_favorites();
+            self.learn.mine_known = true;
         }
         if !open {
             let _ = self.learn.progress.save();

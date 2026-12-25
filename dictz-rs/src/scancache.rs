@@ -37,7 +37,7 @@ fn is_dictionary_name(name: &str, folder: Option<&Path>) -> bool {
         return false;
     }
     [
-        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob",
+        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob", ".zim",
     ]
     .iter()
     .any(|e| l.ends_with(e))

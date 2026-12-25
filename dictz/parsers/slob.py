@@ -19,6 +19,7 @@ import zlib
 from pathlib import Path
 from urllib.parse import unquote
 
+from .dictdata import read_part
 from .simple import _SimpleDictionary
 
 MAGIC = b"!-1SLOB\x1f"
@@ -70,7 +71,7 @@ class SlobFile:
 
     def _text(self, size: int) -> str:
         n = int.from_bytes(self._f.read(size), "big")
-        raw = self._f.read(n)
+        raw = read_part(self._f, n)
         if n == (1 << 8 * size) - 1:  # an editable value, padded with zeros
             raw = raw.split(b"\0", 1)[0]
         return raw.decode(self.encoding, "replace")
@@ -84,7 +85,7 @@ class SlobFile:
             f.seek(self._bins[i])
             n = struct.unpack(">L", f.read(4))[0]
             kinds = f.read(n)
-            data = self._unpack(f.read(struct.unpack(">L", f.read(4))[0]))
+            data = self._unpack(read_part(f, struct.unpack(">L", f.read(4))[0]))
         out = []
         for kind, pos in zip(kinds, struct.unpack_from(f">{n}L", data), strict=True):
             at = 4 * n + pos

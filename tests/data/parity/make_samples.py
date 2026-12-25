@@ -398,6 +398,15 @@ def write_golden() -> None:
         m = d.metadata
         simple[key] = {"name": m.name, "description": m.description, "source": m.source_language,
                        "target": m.target_language, "entries": [[w, d._entries[w]] for w in d.headwords()]}
+    from dictz.parsers.zim import ZimDictionary, zim_lookup  # formats II
+
+    d = ZimDictionary(HERE / "zim" / "sample-zstd.zim")
+    d.load()
+    m = d.metadata
+    simple["zim"] = {"name": m.name, "description": m.description, "source": m.source_language,
+                     "target": m.target_language, "author": m.author,
+                     "entries": [[e.headword, e.definition] for e in d.iter_entries()], "synonyms": d.synonyms(),
+                     "picture": (zim_lookup(d.path, "img/apple.png") or b"").hex()}
     (HERE / "simple_golden.json").write_text(json.dumps(simple, ensure_ascii=False, indent=1), encoding="utf-8")
     from dictz.core.dictident import dict_kind, dict_langs, pair_matches  # pairs and kinds (0.3.3)
 
@@ -498,10 +507,25 @@ REGISTRY_ITEMS = [
      "mtime": 1700000000.5, "indexed": True},
     {"name": "İngilizce–Türkçe Cep Sözlüğü (2)", "path": "/dicts/b/pocket.ifo", "format": "stardict",
      "enabled": False, "word_count": 6, "mtime": 0.0, "indexed": False},
-    {"name": "Universal", "path": "/dicts/universal-en-ru.dsl", "format": "dsl"},
+    {"name": "Universal", "path": "/dicts/universal-en-ru.dsl", "format": "dsl",
+     "view": {"note": "genel", "closed": True, "scale": 110}},
 ]
 UNIQUE_CASES = [["A", [], "A"], ["A", ["A"], "A (2)"], ["A", ["A", "A (2)"], "A (3)"], ["  B ", ["B"], "B (2)"],
                 ["", [], "?"], ["A", ["A (2)"], "A"]]
+
+
+VIEW_CASES = [{}, {"closed": True, "scale": 120}, {"closed": "yes", "scale": 9, "font": " Amiri ", "x": 1},
+              {"rtl": True, "no_images": False, "no_fulltext": True, "note": "okul sözlüğü", "scale": 100},
+              {"scale": 1000.7, "font": "", "note": "  "}, [], None]
+
+
+def write_look_golden() -> None:
+    """Article styles and what can be set for one dictionary."""
+    from dictz.core import look
+
+    g = {"styles": look.STYLES, "serif": look.SERIF, "scripts": list(look.SCRIPTS),
+         "views": [[c, look.clean_view(c)] for c in VIEW_CASES]}
+    (HERE / "look_golden.json").write_text(json.dumps(g, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def write_registry_golden() -> None:
@@ -686,6 +710,10 @@ def write_036_golden() -> None:
         for fmt, _n in exchange.FORMATS:
             text = exchange.export(kind, recs, fmt)
             ex["exports"].append([kind, fmt, text, exchange.parse(text, fmt)])
+    # 0.4.4: a favourite in a folder
+    rec = [{**EXCHANGE_FAVORITES[0], "folder": "Okul, 5. sınıf"}, EXCHANGE_FAVORITES[1]]
+    for fmt in ("csv", "json"):
+        EXCHANGE_INPUTS.append([fmt, exchange.export("favorites", rec, fmt)])
     for fmt, text in EXCHANGE_INPUTS:
         ex["inputs"].append([fmt, text, exchange.parse(text, fmt)])
     ex["format_of"] = [[n, exchange.format_of(n)] for n in ("a.TXT", "b.htm", "c", "d.json", "e.markdown", "f.xyz")]
@@ -707,11 +735,23 @@ def write_036_golden() -> None:
         "sound_article": sources.sound_article([("https://a/b.ogg", "b <1>"), ("3.mp3", "x/3.mp3")]),
         "website_article": sources.website_article("G", "https://g/?q=a&b", "a&b"),
     }
+    sys.path.insert(0, str(HERE.parents[1]))
+    from test_center import all_entries  # Sözlük Merkezi: answers → entries, built-in sources
+
+    from dictz.center.model import starter
+    from dictz.center.sources import BUILTIN, clean
+
+    every = [e for some in all_entries().values() for e in some]
+    begin = {f"{own}|{' '.join(ls)}": [e["id"] for e in starter(every, ls, own)] for own, ls in (
+        ("tr", ["en", "de", "af"]), ("en", ["tr", "en", "af", "af"]), ("de", ["fr", "bg", "de"]), ("xx", ["en"]))}
+    for name, value in (("starter_golden.json", begin), ("center_golden.json", all_entries()), ("sources_golden.json", [clean(s) for s in BUILTIN])):
+        (HERE / name).write_text(json.dumps(value, ensure_ascii=False, indent=1, sort_keys=name[0] == "s"), encoding="utf-8")
     (HERE / "extra_sources_golden.json").write_text(json.dumps(src, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     prefs = {"anki.tags": "dictz, vocab  en", "anki.deck": "", "anki.model": "Basic", "anki.front_field": "Front",
              "anki.back_field": "", "anki.allow_duplicates": True}
     an = {"prefs": prefs, "front": "kalem", "back": anki.note_back("pen\n<pencil> & co\n"),
           "request": anki.note_request(prefs, "kalem", anki.note_back("pen\n<pencil> & co\n")),
+          "with_sound": anki.note_request(prefs, "Ice cream!", "x", ("a/ice.MP3", b"\x00\x01snd")),
           "errors": [[t, anki.answer_error(t)] for t in ('{"result": 1, "error": null}',
                                                          '{"result": null, "error": "duplicate"}', "oops")]}
     (HERE / "anki_golden.json").write_text(json.dumps(an, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -806,6 +846,7 @@ def tools_golden(work: Path) -> dict:
     web service give for the shared samples (``work`` = an empty folder)."""
     import hashlib
 
+    from dictz import __version__
     from dictz.core import convert, matching, serve
     from dictz.core.groups import Groups
     from dictz.core.media import MediaResolver
@@ -863,7 +904,8 @@ def tools_golden(work: Path) -> dict:
     out["search"] = {f"{m}|{q}": [[h.dictionary, h.headword, h.snippet]
                                   for h in fulltext.search(data, rows, q, m, 10)]
                      for q, m in (("elma", "all"), ("ELM* -noun", "all"), ("armut gitmek", "any"),
-                                  ("apple day", "near"), ("an apple", "phrase"), ("müzik turu", "all"))}
+                                  ("apple day", "near"), ("an apple", "phrase"), ("müzik turu", "all"),
+                                  (r"\bel\w+a", "regex"), ("(", "regex"), ("^.{3,9}t\\w", "regex"))}
     out["phrases"] = {q: qm.phrase_parts(q) for q in ("the apple, pear!", "go to x apple", "apple", "zz qq")}
     out["regex"] = {p: qm.regex_matches(p, 5) for p in ("^A", "o+", "(", "e$")}
     out["regex_of"] = {p: matching.regex_of(p) for p in ("/a/", " /^x$/ ", "//", "/a", "a/b")}
@@ -882,6 +924,23 @@ def tools_golden(work: Path) -> dict:
                               "/media/dictz%20parity%20sample/apple.png", "/media/dictz%20parity%20sample/none.png",
                               "/media/dictz%20parity%20sample/notes.txt")
                     for r in (service.answer(t),)}
+    from dictz.core import dictserve
+
+    me = dictserve.Session(service)
+    first = qm.loaded_names()[0]
+    out["dict"] = [[x, me.answer(x).replace(__version__, "VERSION")] for x in (
+        "CLIENT test", "SHOW DB", "SHOW STRAT", "SHOW INFO d1", "SHOW INFO d99", "SHOW SERVER", "DEFINE * apple",
+        "DEFINE ! apple", "define d2 'apple'", 'DEFINE * "zz qq"', "DEFINE d99 apple", "MATCH * prefix app",
+        "MATCH * . app", "MATCH ! exact apple", "MATCH * re ^a.*e$", "MATCH * lev aple", "MATCH * soundex x",
+        "MATCH * exact qqq", "DEFINE apple", "STATUS", "HELP", "OPTION MIME", "DEFINE ! apple", "XYZ", "", "QUIT")]
+    out["of_day"] = [[d, (lambda e: [e.dictionary_id, e.headword] if e else None)(qm.word_of_day(d))]
+                     for d in range(738000, 738012)]
+    qm.set_enabled(first, False)
+    out["hidden"] = {w: qm.hidden_in(w) for w in ("apple", "go", "zz")}
+    qm.set_enabled(first, True)
+    from dictz.core import chinese
+
+    out["chinese"] = {w: chinese.alternatives(w) for w in ("漢語", "汉语", "头发", "後面", "台湾", "日本", "abc", " 发 ")}
     out["hosts"] = {f"{h}|{b}": serve.host_allowed(h, b) for h in (
         "127.0.0.1:8765", "localhost", "[::1]:80", "evil.com", "192.168.1.5:80", "") for b in ("127.0.0.1", "0.0.0.0")}
     qm.close_all()
@@ -908,6 +967,7 @@ if __name__ == "__main__":
     write_audio_golden()
     write_golden()
     write_registry_golden()
+    write_look_golden()
     write_ui_icons()
     write_articles_golden()
     write_036_golden()

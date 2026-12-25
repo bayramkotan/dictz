@@ -1,0 +1,108 @@
+{
+ "styles": {
+  "standard": {
+   "spacing": 1.0,
+   "head": 1.0,
+   "pad": 1.0,
+   "serif": false,
+   "width": 0
+  },
+  "compact": {
+   "spacing": 0.86,
+   "head": 0.92,
+   "pad": 0.5,
+   "serif": false,
+   "width": 0
+  },
+  "airy": {
+   "spacing": 1.16,
+   "head": 1.15,
+   "pad": 1.6,
+   "serif": false,
+   "width": 0
+  },
+  "book": {
+   "spacing": 1.12,
+   "head": 1.25,
+   "pad": 1.4,
+   "serif": true,
+   "width": 760
+  }
+ },
+ "serif": [
+  "Literata",
+  "Noto Serif",
+  "Source Serif 4",
+  "Georgia",
+  "DejaVu Serif",
+  "Liberation Serif",
+  "Times New Roman"
+ ],
+ "scripts": [
+  "article.font_arabic",
+  "article.font_cjk",
+  "article.font_cyrillic",
+  "article.font_indic",
+  "article.font_hebrew"
+ ],
+ "views": [
+  [
+   {},
+   {}
+  ],
+  [
+   {
+    "closed": true,
+    "scale": 120
+   },
+   {
+    "closed": true,
+    "scale": 120
+   }
+  ],
+  [
+   {
+    "closed": "yes",
+    "scale": 9,
+    "font": " Amiri ",
+    "x": 1
+   },
+   {
+    "scale": 50,
+    "font": "Amiri"
+   }
+  ],
+  [
+   {
+    "rtl": true,
+    "no_images": false,
+    "no_fulltext": true,
+    "note": "okul sözlüğü",
+    "scale": 100
+   },
+   {
+    "rtl": true,
+    "no_fulltext": true,
+    "note": "okul sözlüğü"
+   }
+  ],
+  [
+   {
+    "scale": 1000.7,
+    "font": "",
+    "note": "  "
+   },
+   {
+    "scale": 300
+   }
+  ],
+  [
+   [],
+   {}
+  ],
+  [
+   null,
+   {}
+  ]
+ ]
+}

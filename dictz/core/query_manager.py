@@ -14,6 +14,7 @@ from ..parsers.mdict import MdictDictionary
 from ..parsers.simple import DictdDictionary, XdxfDictionary
 from ..parsers.slob import SlobDictionary
 from ..parsers.stardict import StarDictDictionary
+from ..parsers.zim import ZimDictionary
 from ..storage.indexer import IndexStore
 from . import fuzzy as _fuzzy
 from .media import MediaResolver
@@ -27,6 +28,7 @@ _PARSER_REGISTRY: dict[str, type[Dictionary]] = {
     ".xdxf": XdxfDictionary,
     ".mdx": MdictDictionary,  # 0.3.5
     ".slob": SlobDictionary,  # 0.4.3
+    ".zim": ZimDictionary,
 }
 
 # Suggestions are filled up with fuzzy matches when fewer prefix hits exist.
@@ -58,7 +60,7 @@ def is_dictionary_file(path: Path | str) -> bool:
         return Path(base + ".dict.dz").exists() or Path(base + ".dict").exists()
     if name.endswith(ABBREVIATIONS):
         return False
-    return name.endswith((".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob"))
+    return name.endswith((".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob", ".zim"))
 
 
 def scan_folder(folder: Path | str, recursive: bool = True) -> list[Path]:
@@ -512,6 +514,15 @@ class QueryManager:
         if reg is not None:
             reg.set_langs(name, lang_from, lang_to, kind)
 
+    def view(self, name: str) -> dict:
+        """What is set for this dictionary alone (``core.look.VIEW_KEYS``)."""
+        return self._reg_row(name).get("view", {})
+
+    def set_view(self, name: str, view: dict) -> None:
+        reg = getattr(self.index_store, "registry", None)
+        if reg is not None:
+            reg.set_view(name, view)
+
     def set_pair_filter(self, lang_from: str = "", lang_to: str = "", both: bool = False) -> None:
         """Search only the dictionaries of one pair ("" = any; ``both`` lets
         the reverse direction in too). An empty filter searches all again."""
@@ -591,6 +602,29 @@ class QueryManager:
         """Enabled dictionaries that have ``word`` (exact or case-insensitive)."""
         return [name for name in self._order
                 if self._active(name) and self.dictionaries[name].lookup(word, exact=True)]
+
+    def hidden_in(self, word: str) -> list[str]:
+        """Dictionaries that have ``word`` but are not searched now: switched
+        off, or left out by the group or the language filter (0.4.4)."""
+        return [n for n in self._order if not self._active(n) and n in self.dictionaries
+                and self.dictionaries[n].lookup(word, exact=True)]
+
+    def word_of_day(self, day: int) -> DictionaryEntry | None:
+        """The same article all day (0.4.4): a word of the dictionaries that
+        are on, chosen by the number of the day; letters only, three to
+        eighteen of them (one is enough in Chinese and Japanese)."""
+        pool = [self.dictionaries[n] for n in self._order if self._active(n) and self.dictionaries[n].headwords()]
+        x = day * 2654435761 % 4294967296
+        for _ in range(60 if pool else 0):
+            words = pool[x % len(pool)].headwords()
+            x = (x * 1103515245 + 12345) % 4294967296
+            w = words[(x >> 8) % len(words)]
+            least = 1 if any("\u3040" <= c <= "\u9fff" for c in w) else 3
+            if least <= len(w) <= 18 and w.isalpha():
+                hits = pool[(x >> 4) % len(pool)].lookup(w, exact=True) or self.search(w, max_articles=1)
+                if hits:
+                    return hits[0]
+        return None
 
     def random_entry(self, dictionary: str | None = None, rng=None) -> DictionaryEntry | None:
         """A random article from one (or any enabled) dictionary."""

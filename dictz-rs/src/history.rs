@@ -33,6 +33,29 @@ fn now() -> f64 {
         .unwrap_or(0.0)
 }
 
+/// The favourites' folder came with 0.4.4.
+fn upgrade(conn: &Connection) -> Result<(), DictzError> {
+    let has = conn
+        .prepare("PRAGMA table_info(favorites)")?
+        .query_map([], |r| r.get::<_, String>(1))?
+        .flatten()
+        .any(|c| c == "folder");
+    if !has {
+        conn.execute(
+            "ALTER TABLE favorites ADD COLUMN folder TEXT DEFAULT ''",
+            [],
+        )?;
+    }
+    Ok(())
+}
+
+fn squeeze(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A favourite: word, time added, note, folder.
+pub type Favorite = (String, f64, String, String);
+
 /// History + favorites database.
 pub struct HistoryStore {
     conn: Connection,
@@ -46,6 +69,7 @@ impl HistoryStore {
         }
         let conn = Connection::open(path)?;
         conn.execute_batch(SCHEMA)?;
+        upgrade(&conn)?;
         Ok(Self { conn })
     }
 
@@ -53,6 +77,7 @@ impl HistoryStore {
     pub fn open_in_memory() -> Result<Self, DictzError> {
         let conn = Connection::open_in_memory()?;
         conn.execute_batch(SCHEMA)?;
+        upgrade(&conn)?;
         Ok(Self { conn })
     }
 
@@ -158,6 +183,58 @@ impl HistoryStore {
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
 
+    // ------------------------------------------------ folders (0.4.4)
+
+    /// The folders of the favourites with their word counts, by name.
+    pub fn folders(&self) -> Result<Vec<(String, i64)>, DictzError> {
+        let mut st = self.conn.prepare(
+            "SELECT folder, COUNT(*) FROM favorites WHERE COALESCE(folder, '') <> '' GROUP BY folder",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let mut out: Vec<(String, i64)> = rows.collect::<Result<_, _>>()?;
+        out.sort_by_key(|x| (x.0.to_lowercase(), x.0.clone()));
+        Ok(out)
+    }
+
+    /// The favourites of one folder, newest first.
+    pub fn favorites_in(&self, folder: &str, limit: usize) -> Result<Vec<String>, DictzError> {
+        let mut st = self.conn.prepare(
+            "SELECT word FROM favorites WHERE folder = ?1 ORDER BY added_at DESC LIMIT ?2",
+        )?;
+        let rows = st.query_map(params![folder, limit as i64], |r| r.get(0))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// The folder a favourite is in ("" = none).
+    pub fn folder_of(&self, word: &str) -> Result<String, DictzError> {
+        let mut st = self
+            .conn
+            .prepare("SELECT COALESCE(folder, '') FROM favorites WHERE word = ?1")?;
+        let mut rows = st.query(params![word])?;
+        Ok(match rows.next()? {
+            Some(r) => r.get(0)?,
+            None => String::new(),
+        })
+    }
+
+    /// Put a favourite in a folder ("" = none).
+    pub fn set_folder(&self, word: &str, folder: &str) -> Result<(), DictzError> {
+        self.conn.execute(
+            "UPDATE favorites SET folder = ?1 WHERE word = ?2",
+            params![squeeze(folder), word],
+        )?;
+        Ok(())
+    }
+
+    /// Rename a folder; `new` empty = its words stay, without a folder.
+    pub fn rename_folder(&self, old: &str, new: &str) -> Result<(), DictzError> {
+        self.conn.execute(
+            "UPDATE favorites SET folder = ?1 WHERE folder = ?2",
+            params![squeeze(new), old],
+        )?;
+        Ok(())
+    }
+
     // ------------------------------------------------ export / import (0.3.6)
 
     /// (word, last time, count) per word, the last looked-up first.
@@ -172,13 +249,14 @@ impl HistoryStore {
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
 
-    /// (word, added, note) per favourite, the newest first.
-    pub fn favorite_items(&self, limit: usize) -> Result<Vec<(String, f64, String)>, DictzError> {
+    /// Every favourite, the newest first.
+    pub fn favorite_items(&self, limit: usize) -> Result<Vec<Favorite>, DictzError> {
         let mut st = self.conn.prepare(
-            "SELECT word, added_at, COALESCE(note, '') FROM favorites ORDER BY added_at DESC LIMIT ?1",
+            "SELECT word, added_at, COALESCE(note, ''), COALESCE(folder, '') FROM favorites \
+             ORDER BY added_at DESC LIMIT ?1",
         )?;
         let rows = st.query_map(params![limit as i64], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
         })?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
@@ -211,25 +289,29 @@ impl HistoryStore {
         Ok(added)
     }
 
-    /// Add the favourites (word, time, note) not there yet; a note fills an
-    /// empty one. How many were added.
-    pub fn import_favorites(&self, records: &[(String, f64, String)]) -> Result<usize, DictzError> {
+    /// Add the favourites not there yet; a note or a folder fills an empty
+    /// one. How many were added.
+    pub fn import_favorites(&self, records: &[Favorite]) -> Result<usize, DictzError> {
         let t0 = now();
         let tx = self.conn.unchecked_transaction()?;
         let mut added = 0;
-        for (w, t, note) in records.iter().rev() {
+        for (w, t, note, folder) in records.iter().rev() {
             let t = if *t != 0.0 { *t } else { t0 };
             let n = tx.execute(
-                "INSERT OR IGNORE INTO favorites (word, note, added_at) VALUES (?1, ?2, ?3)",
-                params![w, note, t],
+                "INSERT OR IGNORE INTO favorites (word, note, added_at, folder) VALUES (?1, ?2, ?3, ?4)",
+                params![w, note, t, folder],
             )?;
             if n > 0 {
                 added += 1;
-            } else if !note.is_empty() {
-                tx.execute(
-                    "UPDATE favorites SET note = ?1 WHERE word = ?2 AND note = ''",
-                    params![note, w],
-                )?;
+                continue;
+            }
+            for (what, value) in [("note", note), ("folder", folder)] {
+                if !value.is_empty() {
+                    let sql = format!(
+                        "UPDATE favorites SET {what} = ?1 WHERE word = ?2 AND COALESCE({what}, '') = ''"
+                    );
+                    tx.execute(&sql, params![value, w])?;
+                }
             }
         }
         tx.commit()?;
@@ -266,6 +348,11 @@ mod tests {
         assert!(h.toggle_favorite("x").unwrap());
         assert!(h.is_favorite("x").unwrap());
         assert_eq!(h.favorites(10).unwrap(), vec!["x".to_string()]);
+        h.set_folder("x", " okul  işi ").unwrap();
+        assert_eq!(h.folders().unwrap(), vec![("okul işi".to_string(), 1)]);
+        assert_eq!(h.favorites_in("okul işi", 9).unwrap(), ["x"]);
+        h.rename_folder("okul işi", "").unwrap();
+        assert_eq!(h.folder_of("x").unwrap(), "");
         assert!(!h.toggle_favorite("x").unwrap());
     }
 }

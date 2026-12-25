@@ -75,6 +75,15 @@
    "url": "https://t.me/s/Dictionaries_GoldenDict",
    "license": "unknown",
    "depth": 2
+  },
+  {
+   "id": "kiwix",
+   "name": "Kiwix",
+   "type": "kiwix",
+   "url": "https://library.example.org/catalog/v2/entries?count=-1",
+   "license": "CC-BY-SA-4.0",
+   "homepage": "https://library.kiwix.org/",
+   "filter": "^(wiktionary|wikipedia|wikiquote)_"
   }
  ],
  "responses": {
@@ -94,6 +103,7 @@
   "GET https://archive.org/metadata/stardict-en-ru": "archive-meta.json",
   "GET https://mirror.example.org/": "uber-root.html",
   "GET https://mirror.example.org/dict.org/index.html": "uber-dictorg.html",
-  "GET https://mirror.example.org/zh_CN/index.html": "uber-zh.html"
+  "GET https://mirror.example.org/zh_CN/index.html": "uber-zh.html",
+  "GET https://library.example.org/catalog/v2/entries?count=-1": "kiwix.xml"
  }
 }

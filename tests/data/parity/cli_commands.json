@@ -184,6 +184,14 @@
   "learn words by topic: 28 languages, lessons, days in a row"
  ],
  [
+  "view",
+  "how one dictionary's articles look: folded, pictures, size, font, a note"
+ ],
+ [
+  "report",
+  "what a problem report says about this computer (nothing is sent)"
+ ],
+ [
   "help",
   "show help"
  ]

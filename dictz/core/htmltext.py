@@ -7,6 +7,7 @@ checks it in both test suites.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 
 from ._entities import NAMED_ENTITIES
@@ -488,3 +489,8 @@ def sounds(lines: list[Line]) -> list[tuple[str, str]]:
 def article_sounds(definition: str) -> list[tuple[str, str]]:
     """The sounds of one article (HTML only; plain text has none)."""
     return sounds(parse(definition)) if looks_like_html(definition) else []
+
+
+def without_files(text: str) -> str:
+    """:func:`to_text` without the names of pictures and sounds: ``apple [♪ a.wav]`` → ``apple``."""
+    return re.sub(r"\[(♪ [^\]]*|[^\]]*\.\w{3,4})\]", "", text)

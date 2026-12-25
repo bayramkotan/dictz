@@ -14,7 +14,9 @@ use crate::{Dictionary, DictionaryEntry, DictzError};
 
 /// File extensions that can be opened.
 pub fn supported_extensions() -> &'static [&'static str] {
-    &[".bgl", ".dsl", ".ifo", ".index", ".mdx", ".slob", ".xdxf"]
+    &[
+        ".bgl", ".dsl", ".ifo", ".index", ".mdx", ".slob", ".xdxf", ".zim",
+    ]
 }
 
 /// Gives a word's base forms ([`QueryManager::phrase_parts`]).
@@ -41,6 +43,8 @@ pub fn open_dictionary(path: &Path) -> Result<Box<dyn Dictionary>, DictzError> {
         Ok(Box::new(crate::simple::SimpleDictionary::xdxf(path)))
     } else if ext(".slob") {
         Ok(Box::new(crate::simple::SimpleDictionary::slob(path)))
+    } else if ext(".zim") {
+        Ok(Box::new(crate::zim::ZimDictionary::new(path)))
     } else {
         Err(DictzError::Unsupported(path.display().to_string()))
     }
@@ -63,7 +67,7 @@ pub fn is_dictionary_file(path: &Path) -> bool {
         return false;
     }
     [
-        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob",
+        ".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob", ".zim",
     ]
     .iter()
     .any(|e| n.ends_with(e))
@@ -745,6 +749,21 @@ impl QueryManager {
         }
     }
 
+    /// What is set for this dictionary alone.
+    pub fn view(&self, name: &str) -> crate::look::View {
+        self.index
+            .as_ref()
+            .map(|i| i.view_of(name))
+            .unwrap_or_default()
+    }
+
+    /// Set how its articles look, a note ….
+    pub fn set_view(&self, name: &str, view: &crate::look::View) {
+        if let Some(i) = self.index.as_ref() {
+            i.set_view(name, view);
+        }
+    }
+
     /// Search only the dictionaries of one pair ("" = any; `both` lets the
     /// reverse direction in too). An empty filter searches all again.
     pub fn set_pair_filter(&mut self, lang_from: &str, lang_to: &str, both: bool) {
@@ -880,6 +899,50 @@ impl QueryManager {
             .filter(|d| self.active(d) && !d.dict.lookup(word, true).is_empty())
             .map(|d| d.dict.metadata().name.clone())
             .collect()
+    }
+
+    /// Dictionaries that have `word` but are not searched now: switched off,
+    /// or left out by the group or the language filter (0.4.4).
+    pub fn hidden_in(&self, word: &str) -> Vec<String> {
+        self.dicts
+            .iter()
+            .filter(|d| !self.active(d) && !d.dict.lookup(word, true).is_empty())
+            .map(|d| d.dict.metadata().name.clone())
+            .collect()
+    }
+
+    /// The same article all day (0.4.4): a word of the dictionaries that are
+    /// on, chosen by the number of the day; letters only, three to eighteen of
+    /// them (one is enough in Chinese and Japanese).
+    pub fn word_of_day(&self, day: i64) -> Option<DictionaryEntry> {
+        let pool: Vec<&Loaded> = self
+            .dicts
+            .iter()
+            .filter(|d| self.active(d) && !d.dict.words().is_empty())
+            .collect();
+        if pool.is_empty() {
+            return None;
+        }
+        let mut x = (day as u64).wrapping_mul(2654435761) % 4294967296;
+        for _ in 0..60 {
+            let words = pool[x as usize % pool.len()].dict.words().sorted();
+            x = (x * 1103515245 + 12345) % 4294967296;
+            let w = &words[(x >> 8) as usize % words.len()];
+            let n = w.chars().count();
+            let han = w.chars().any(|c| ('\u{3040}'..='\u{9fff}').contains(&c));
+            if n >= if han { 1 } else { 3 } && n <= 18 && w.chars().all(char::is_alphabetic) {
+                let hit = pool[(x >> 4) as usize % pool.len()]
+                    .dict
+                    .lookup(w, true)
+                    .into_iter()
+                    .next()
+                    .or_else(|| self.search_in(w, true, None, Some(1)).into_iter().next());
+                if hit.is_some() {
+                    return hit;
+                }
+            }
+        }
+        None
     }
 
     /// A random article from one (or any enabled) dictionary.

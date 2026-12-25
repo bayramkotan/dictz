@@ -1,7 +1,10 @@
 """PyGlossary-backed base parser for DSL / Babylon / other PyGlossary formats."""
 from __future__ import annotations
 
+import logging
+import struct
 import sys
+import zlib
 from pathlib import Path
 from typing import Iterator
 
@@ -177,6 +180,12 @@ class PyGlossaryError(Exception):
     pass
 
 
+# what a damaged file can raise while it is read
+log = logging.getLogger(__name__)
+
+BROKEN = (OSError, EOFError, ValueError, LookupError, OverflowError, MemoryError, struct.error, zlib.error)
+
+
 class PyGlossaryDictionary(Dictionary):
     _format: str = ""
     format_label: str = ""
@@ -216,7 +225,7 @@ class PyGlossaryDictionary(Dictionary):
         self.metadata.source_language = glos.getInfo("sourceLang") or ""
         self.metadata.target_language = glos.getInfo("targetLang") or ""
 
-        for entry in glos:
+        for entry in self._until_broken(glos):
             if entry is None:
                 continue
             if getattr(entry, "isData", lambda: False)():
@@ -237,6 +246,18 @@ class PyGlossaryDictionary(Dictionary):
         self.metadata.word_count = len(self._entries)
         self._sorted_words = sorted(self._entries.keys(), key=str.lower)
         self._loaded = True
+
+    def _until_broken(self, glos):
+        """The entries up to a damaged place; nothing readable = an error."""
+        got = False
+        try:
+            for entry in glos:
+                got = True
+                yield entry
+        except BROKEN as exc:
+            if not got:
+                raise PyGlossaryError(f"PyGlossary could not read {self.path}: {exc}") from exc
+            log.warning("%s is damaged, only its first part is read: %s", self.path, exc)
 
     def lookup(self, word: str, exact: bool = True) -> list[DictionaryEntry]:
         if not self._loaded:

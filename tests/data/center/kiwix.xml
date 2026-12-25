@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:opds="https://specs.opds.io/opds-1.2">
+  <id>x</id>
+  <title>All Entries</title>
+  <entry>
+    <id>urn:uuid:1</id>
+    <title>Vikisözlük</title>
+    <updated>2026-05-12T00:00:00Z</updated>
+    <summary>Özgür sözlük &amp; eş anlamlılar</summary>
+    <language>tur</language>
+    <name>wiktionary_tr_all</name>
+    <flavour>maxi</flavour>
+    <category>wiktionary</category>
+    <tags>wiktionary;_category:wiktionary</tags>
+    <articleCount>406000</articleCount>
+    <mediaCount>120</mediaCount>
+    <author><name>Wiktionary</name></author>
+    <publisher><name>openZIM</name></publisher>
+    <link rel="http://opds-spec.org/image/thumbnail" href="/catalog/v2/illustration/1/?size=48" type="image/png"/>
+    <link rel="http://opds-spec.org/acquisition/open-access" type="application/x-zim" href="https://download.example.org/zim/wiktionary/wiktionary_tr_all_maxi_2026-05.zim.meta4" length="254000000" />
+  </entry>
+  <entry>
+    <id>urn:uuid:2</id>
+    <title>Wikipedia 100</title>
+    <updated>2026-04-01T00:00:00Z</updated>
+    <summary>The top hundred articles</summary>
+    <language>eng,fra</language>
+    <name>wikipedia_en_100</name>
+    <flavour></flavour>
+    <category>wikipedia</category>
+    <articleCount>100</articleCount>
+    <author><name>Wikipedia</name></author>
+    <link rel="http://opds-spec.org/acquisition/open-access" type="application/x-zim" href="https://download.example.org/zim/wikipedia/wikipedia_en_100_2026-04.zim.meta4" length="12000000" />
+  </entry>
+  <entry>
+    <id>urn:uuid:3</id>
+    <title>A talk</title>
+    <updated>2026-01-01T00:00:00Z</updated>
+    <language>eng</language>
+    <name>ted_en_all</name>
+    <link rel="http://opds-spec.org/acquisition/open-access" type="application/x-zim" href="https://download.example.org/zim/ted/ted.zim.meta4" length="1" />
+  </entry>
+  <entry>
+    <id>urn:uuid:4</id>
+    <title>No file</title>
+    <language>eng</language>
+    <name>wikipedia_en_none</name>
+  </entry>
+</feed>

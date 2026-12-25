@@ -385,6 +385,22 @@ impl IndexStore {
             .set_langs(name, lang_from, lang_to, kind);
     }
 
+    /// What is set for this dictionary alone.
+    pub fn view_of(&self, name: &str) -> crate::look::View {
+        self.registry
+            .borrow()
+            .items
+            .iter()
+            .find(|e| e.name == name)
+            .map(|e| e.view.clone())
+            .unwrap_or_default()
+    }
+
+    /// Set how its articles look, a note ….
+    pub fn set_view(&self, name: &str, view: &crate::look::View) {
+        self.registry.borrow_mut().set_view(name, view);
+    }
+
     /// The name given in Yeniden adlandır, if any.
     pub fn title_of(&self, name: &str) -> Option<String> {
         self.registry.borrow().title_of(name)

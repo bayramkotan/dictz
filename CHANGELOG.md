@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+His words (2026-12-25): "Şimdi senden çok detaylı bir çalışma istiyorum. Todo'daki her şeyi bitir. Desktop ve mobile için her şeyi bitir."
+
+### Added (both editions, the same files and results)
+- **Kiwix files (`.zim`)** — offline Wikipedia, Wiktionary and more: zstd, xz, bz2 or plain, pictures included, articles read from the file when shown. The Kiwix library is a source in *Sözlükler → Katalog*.
+- **First start** — "Hangi dillerde kelime arayacaksın?": tap the flags, dictz offers the best free dictionaries for them, ticked, with their size. Later: *Sözlükler → Dillerimi seç, sözlükleri kur…*, `dct install --starter de fr`.
+- **Nothing found** — the page says which of your switched-off (or filtered-out) dictionaries have the word; one click searches there too.
+- **Word of the day** on the welcome page; `dct random --day`.
+- **Favourites in folders** — right click → *Klasöre taşı*; `dct favorites --folder NAME`, `folders`; kept in JSON / CSV exports and in the setup archive.
+- **Cards from your favourites** in *Resimli dersler*: the word, *Göster*, *Bildim* / *Bilmedim*; known ones come back later and later.
+- **The pronunciation on the Anki card** (Tercihler → Anki).
+- **Settings of one dictionary** — right click → *Sözlük ayarları…* or `dct view`: start folded, hide pictures, right to left, text size, font, your note, leave it out of the search inside articles.
+- **Article styles** — Standart, Sıkışık, Ferah, Kitap; a font per script (Arabic, Chinese / Japanese / Korean, Cyrillic and Greek, Indian, Hebrew); article, headword, link and example colours; your own `article.css` (Python).
+- **Word list** — *Sözlükler → Kelime listesi…*: every headword of a dictionary, filter by part, wildcard or `/regex/`, export.
+- **Regular expressions inside the articles**; dictionaries can be left out of that search.
+- **DICT server** — `dct serve --dict-port 2628` answers `dict`, GNOME Dictionary, Emacs and others (RFC 2229).
+- **Groups** — chooser in the scan popup; Alt+0 = every dictionary, Alt+1 … 9 = the groups.
+- **Simplified ↔ traditional Chinese** — 漢語 finds 汉语 and the other way round.
+- **Report a problem** — *Yardım → Sorun bildir…*, `dct report`: a text about this computer without any looked-up word, path or dictionary name; you see it before it goes.
+- **The same dictionary twice** is found by *Sorunları bul ve onar…* and `dct doctor --fix`.
+- **C library** (`dictz-rs/capi`, `dictz.h`): open, add, ask, in five functions.
+- Releases also have `SHA256SUMS.txt`, a Debian / Ubuntu package and (a little later) Linux ARM builds.
+
+- **MDict dictionaries in their own look** (Python): the style sheet in the `.mdd` is used, inside that dictionary's articles only.
+
+### Changed
+- The free room on the disk is checked before a download, not when it is full.
+- A setup archive also carries the names, languages and settings given to dictionaries by hand.
+
+### Fixed
+- Damaged dictionary files: no hang, no crash, no gigabytes of memory in any reader (MDict, StarDict, dictzip, Slob, DSL …); CI tries other damage on every run.
+- Rust: bold text and headwords use the article's own font; Hindi letters in the interface.
+
 ## [0.4.3] — 2026-12-24
 
 His words: "şimdi senden todo'daki her şeyi bitirmeni istiyorum. Desktop ve mobil de çok güzel bir şekilde hazırlamanı istiyorum."

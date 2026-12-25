@@ -667,6 +667,72 @@ fn dictd_and_xdxf_like_python() {
     }
 }
 
+/// Article styles and what can be set for one dictionary.
+#[test]
+fn looks_like_python() {
+    use dictz::look;
+    let g: Value = serde_json::from_str(
+        &std::fs::read_to_string(parity_dir().join("look_golden.json")).unwrap(),
+    )
+    .unwrap();
+    let styles: serde_json::Map<String, Value> = look::STYLES
+        .iter()
+        .map(|s| {
+            let v = serde_json::json!({"spacing": s.spacing, "head": s.head, "pad": s.pad,
+                                       "serif": s.serif, "width": s.width});
+            (s.name.to_string(), v)
+        })
+        .collect();
+    assert_eq!(Value::Object(styles), g["styles"]);
+    assert_eq!(serde_json::json!(look::SERIF), g["serif"]);
+    assert_eq!(serde_json::json!(look::SCRIPTS), g["scripts"]);
+    for c in g["views"].as_array().unwrap() {
+        let v = look::View::from_value(&c[0]);
+        assert_eq!(v.to_value(), c[1], "{}", c[0]);
+        assert_eq!(v.is_empty(), c[1].as_object().unwrap().is_empty());
+    }
+}
+
+/// ZIM (Kiwix) files: the same words, redirects, articles and pictures, also
+/// through the article store, which keeps only where an article is.
+#[test]
+fn zim_like_python() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/data/parity");
+    let g: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("simple_golden.json")).unwrap())
+            .unwrap();
+    for kind in ["zstd", "none"] {
+        let path = dir.join(format!("zim/sample-{kind}.zim"));
+        assert!(dictz::query::is_dictionary_file(&path));
+        let mut d = dictz::query::open_dictionary(&path).unwrap();
+        d.load().unwrap();
+        let tmp = std::env::temp_dir().join(format!("dictz-zim-{kind}-{}", std::process::id()));
+        let store = tmp.join("a.db");
+        dictz::articles::build(d.as_ref(), &store).unwrap();
+        let stored = dictz::articles::StoredDictionary::open(&store, &path).unwrap();
+        for d in [d.as_ref(), &stored as &dyn dictz::Dictionary] {
+            let m = d.metadata();
+            let entries: Vec<serde_json::Value> = d
+                .words()
+                .sorted()
+                .iter()
+                .map(|w| serde_json::json!([w, d.definition(w).unwrap()]))
+                .collect();
+            let picture: String = dictz::media::MediaResolver::for_dictionary(&path)
+                .read("img/apple.png")
+                .unwrap()
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect();
+            let got = serde_json::json!({"name": m.name, "description": m.description, "source": m.source_language,
+                "target": m.target_language, "author": m.author, "entries": entries,
+                "synonyms": d.synonyms(), "picture": picture});
+            assert_eq!(got, g["zim"], "{kind}");
+            assert_eq!(d.lookup("malus", true)[0].headword, "Apple");
+        }
+    }
+}
+
 /// LZO blocks, the pictures inside a slob, abbreviation files (0.4.3).
 #[test]
 fn lzo_slob_pictures_abbreviations() {
@@ -806,6 +872,7 @@ fn record(v: &Value) -> dictz::exchange::Record {
         time: v["time"].as_f64().unwrap_or(0.0),
         count: v.get("count").and_then(|c| c.as_i64()),
         note: v.get("note").and_then(|n| n.as_str()).map(String::from),
+        folder: v.get("folder").and_then(|n| n.as_str()).map(String::from),
         definition: v
             .get("definition")
             .and_then(|n| n.as_str())
@@ -849,11 +916,12 @@ fn export_import_matches_python_edition() {
     let h2 = dictz::history::HistoryStore::open_in_memory().unwrap();
     assert_eq!(h2.import_history(&items).unwrap(), 1);
     assert_eq!(
-        h2.import_favorites(&[("kalem".into(), 0.0, "pen".into())])
+        h2.import_favorites(&[("kalem".into(), 0.0, "pen".into(), "okul".into())])
             .unwrap(),
         1
     );
     assert_eq!(h2.get_note("kalem").unwrap(), "pen");
+    assert_eq!(h2.folder_of("kalem").unwrap(), "okul");
 }
 
 #[test]
@@ -977,7 +1045,11 @@ fn anki_request_matches_python_edition() {
         g["back"].as_str().unwrap()
     );
     assert_eq!(
-        dictz::anki::note_request(&s, "kalem", g["back"].as_str().unwrap()),
+        dictz::anki::note_request(&s, "Ice cream!", "x", Some(("a/ice.MP3", b"\x00\x01snd"))),
+        g["with_sound"]
+    );
+    assert_eq!(
+        dictz::anki::note_request(&s, "kalem", g["back"].as_str().unwrap(), None),
         g["request"]
     );
     for c in g["errors"].as_array().unwrap() {

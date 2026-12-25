@@ -20,7 +20,8 @@
 //!
 //! Rows are in the parser's sorted order, so `ORDER BY id` is that order;
 //! `folded` is the lower-cased word; `z = 1` means `body` is zlib-compressed
-//! UTF-8, `z = 0` plain UTF-8. `synonyms(id, word, folded, target)` (since
+//! UTF-8, `z = 0` plain UTF-8, `z = 2` the number of an entry of the
+//! dictionary file itself (ZIM: too big to copy, read when shown). `synonyms(id, word, folded, target)` (since
 //! v0.2.0; a store without it has none) holds StarDict's `.syn` — "went" →
 //! the article of "go" — in [`crate::sort_synonyms`] order; a word that is
 //! not a headword is looked up there before the prefix step.
@@ -139,7 +140,13 @@ fn pack(text: &str) -> (i64, Vec<u8>) {
     (0, raw.to_vec())
 }
 
-pub(crate) fn unpack(z: i64, body: &[u8]) -> String {
+pub(crate) fn unpack(z: i64, body: &[u8], source: Option<&Path>) -> String {
+    if z == 2 {
+        // a page of a ZIM: read from the dictionary file itself
+        return source.map_or_else(String::new, |p| {
+            crate::zim::zim_article(p, &String::from_utf8_lossy(body))
+        });
+    }
     if z != 0 {
         let mut out = Vec::new();
         if flate2::read::ZlibDecoder::new(body)
@@ -216,10 +223,13 @@ pub fn build_with(
             let mut ins =
                 tx.prepare("INSERT INTO articles (word, folded, z, body) VALUES (?1, ?2, ?3, ?4)")?;
             for w in dict.words().sorted() {
-                let Some(defi) = dict.definition(w) else {
-                    continue;
+                let (z, body) = match dict.reference(w) {
+                    Some(r) => (2, r.into_bytes()),
+                    None => match dict.definition(w) {
+                        Some(defi) => pack(&defi),
+                        None => continue,
+                    },
                 };
-                let (z, body) = pack(&defi);
                 ins.execute(params![w, w.to_lowercase(), z, body])?;
                 count += 1;
                 if count.is_multiple_of(5000) {
@@ -405,7 +415,7 @@ impl StoredDictionary {
         rows.into_iter()
             .map(|(w, z, b)| DictionaryEntry {
                 headword: w,
-                definition: unpack(z, &b),
+                definition: unpack(z, &b, Some(&self.meta.file_path)),
                 dictionary_id: self.meta.name.clone(),
                 score: 1.0,
             })
@@ -457,12 +467,15 @@ impl Dictionary for StoredDictionary {
         )
         .into_iter()
         .next()
-        .map(|(_, z, b)| unpack(z, &b))
+        .map(|(_, z, b)| unpack(z, &b, Some(&self.meta.file_path)))
     }
 
     fn close(&mut self) {
         self.con = std::cell::OnceCell::new();
         self.words = OnceLock::new();
+        if self.meta.format == "zim" {
+            crate::zim::release(&self.meta.file_path);
+        }
     }
 
     fn suspend(&mut self) {
@@ -618,7 +631,7 @@ mod tests {
     fn pack_round_trip() {
         for s in ["", "kısa", &"uzun metin ".repeat(40)] {
             let (z, b) = pack(s);
-            assert_eq!(unpack(z, &b), s);
+            assert_eq!(unpack(z, &b, None), s);
         }
         assert_eq!(pack(&"a".repeat(200)).0, 1);
     }

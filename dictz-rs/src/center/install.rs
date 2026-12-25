@@ -53,6 +53,66 @@ pub fn part_name(url: &str) -> String {
     format!("{}.part", fnv(url))
 }
 
+/// Room for the downloads and, for an archive, what comes out of it (0.4.4).
+pub fn space_needed(files: &[FileRef]) -> u64 {
+    files
+        .iter()
+        .map(|f| {
+            let packed = !f.archive.is_empty() || !archive_of(&f.name).is_empty();
+            f.size.saturating_mul(if packed { 4 } else { 1 })
+        })
+        .sum()
+}
+
+/// Free bytes on the disk of `folder` (None = not known).
+#[cfg(unix)]
+#[allow(unsafe_code)]
+pub fn free_space(folder: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(folder.as_os_str().as_bytes()).ok()?;
+    let mut st = std::mem::MaybeUninit::<libc::statvfs>::zeroed();
+    // SAFETY: a zero-terminated path and room for the answer
+    let st = unsafe {
+        if libc::statvfs(path.as_ptr(), st.as_mut_ptr()) != 0 {
+            return None;
+        }
+        st.assume_init()
+    };
+    #[allow(clippy::unnecessary_cast)] // the fields are smaller on macOS and 32-bit systems
+    Some(st.f_bavail as u64 * st.f_frsize as u64)
+}
+
+/// Free bytes on the disk of `folder` (None = not known).
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn free_space(folder: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    let path: Vec<u16> = folder.as_os_str().encode_wide().chain([0]).collect();
+    let mut free = 0u64;
+    // SAFETY: a zero-terminated path and a place for one number
+    let ok = unsafe {
+        windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW(
+            path.as_ptr(),
+            &mut free,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    (ok != 0).then_some(free)
+}
+
+/// Say it before the download, not when the disk is full in the middle of it.
+fn check_space(folder: &Path, need: u64) -> Result<(), InstallError> {
+    match free_space(folder) {
+        Some(free) if need > 0 && free < need => Err(err(format!(
+            "not enough room on the disk: about {:.0} MB needed, {:.0} MB free",
+            need as f64 / 1048576.0,
+            free as f64 / 1048576.0
+        ))),
+        _ => Ok(()),
+    }
+}
+
 /// SHA-256, SHA-512, MD5 of a file.
 pub fn file_hashes(path: &Path) -> std::io::Result<(String, String, String)> {
     let mut f = fs::File::open(path)?;
@@ -588,6 +648,10 @@ impl Installer {
         let staging = PathBuf::from(format!("{}.new", folder.display()));
         let _ = fs::remove_dir_all(&staging);
         fs::create_dir_all(&staging).map_err(|x| err(x.to_string()))?;
+        if let Err(x) = check_space(&staging, space_needed(&files)) {
+            let _ = fs::remove_dir_all(&staging);
+            return Err(x);
+        }
         let total: u64 = files.iter().map(|f| f.size).sum();
         let mut done_before = 0u64;
         let mut hashes = serde_json::Map::new();
@@ -998,5 +1062,24 @@ impl DownloadQueue {
                 t.stop.store(1, Ordering::SeqCst);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn room_on_the_disk() {
+        let f = |name: &str, size| FileRef {
+            name: name.into(),
+            size,
+            ..Default::default()
+        };
+        assert_eq!(space_needed(&[f("a.zip", 10), f("b.dsl", 5)]), 45);
+        let here = std::env::temp_dir();
+        assert!(free_space(&here).unwrap() > 0);
+        assert!(check_space(&here, 1).is_ok());
+        assert!(check_space(&here, u64::MAX).is_err());
     }
 }

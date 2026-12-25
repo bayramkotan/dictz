@@ -119,7 +119,7 @@ impl Dz {
     }
 
     fn read(&mut self, offset: usize, size: usize) -> Vec<u8> {
-        let mut out = Vec::with_capacity(size);
+        let mut out = Vec::with_capacity(size.min(1 << 20));
         let mut pos = offset;
         let end = offset.saturating_add(size);
         while pos < end {

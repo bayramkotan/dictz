@@ -411,11 +411,71 @@
   "max": 80
  },
  {
+  "key": "article.style",
+  "kind": "choice",
+  "default": "standard",
+  "label": "Makale düzeni",
+  "help": "Satır aralığını, başlık büyüklüğünü ve boşlukları birlikte ayarlar; Kitap tırnaklı yazı tipi kullanır.",
+  "choices": [
+   [
+    "standard",
+    "Standart"
+   ],
+   [
+    "compact",
+    "Sıkışık"
+   ],
+   [
+    "airy",
+    "Ferah"
+   ],
+   [
+    "book",
+    "Kitap"
+   ]
+  ]
+ },
+ {
   "key": "article.font_family",
   "kind": "str",
   "default": "",
   "label": "Makale yazı tipi",
   "help": "Boş = arayüz yazı tipi. Rust sürümünde yazı tipi adı veya dosya yolu."
+ },
+ {
+  "key": "article.font_arabic",
+  "kind": "str",
+  "default": "",
+  "label": "Arap harfleri için yazı tipi",
+  "help": "Boş = makale yazı tipi."
+ },
+ {
+  "key": "article.font_cjk",
+  "kind": "str",
+  "default": "",
+  "label": "Çince, Japonca, Korece için yazı tipi",
+  "help": "Boş = makale yazı tipi."
+ },
+ {
+  "key": "article.font_cyrillic",
+  "kind": "str",
+  "default": "",
+  "label": "Kiril ve Yunan harfleri için yazı tipi",
+  "help": "Boş = makale yazı tipi."
+ },
+ {
+  "key": "article.font_indic",
+  "kind": "str",
+  "default": "",
+  "label": "Hint yazıları için yazı tipi",
+  "help": "Boş = makale yazı tipi."
+ },
+ {
+  "key": "article.font_hebrew",
+  "kind": "str",
+  "default": "",
+  "label": "İbrani harfleri için yazı tipi",
+  "help": "Boş = makale yazı tipi."
  },
  {
   "key": "article.font_size",
@@ -491,6 +551,41 @@
   "help": "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır",
   "min": 0,
   "max": 4000
+ },
+ {
+  "key": "article.background",
+  "kind": "color",
+  "default": "",
+  "label": "Makale arka planı",
+  "help": "Boş = temanın rengi."
+ },
+ {
+  "key": "article.text_color",
+  "kind": "color",
+  "default": "",
+  "label": "Makale yazı rengi",
+  "help": "Boş = temanın rengi."
+ },
+ {
+  "key": "article.headword_color",
+  "kind": "color",
+  "default": "",
+  "label": "Başlık kelime rengi",
+  "help": "Boş = temanın rengi."
+ },
+ {
+  "key": "article.link_color",
+  "kind": "color",
+  "default": "",
+  "label": "Bağlantı rengi",
+  "help": "Boş = temanın rengi."
+ },
+ {
+  "key": "article.example_color",
+  "kind": "color",
+  "default": "",
+  "label": "Örnek cümle rengi",
+  "help": "Boş = temanın rengi."
  },
  {
   "key": "article.highlight_color",
@@ -1250,6 +1345,13 @@
   "default": "dictz",
   "label": "Etiketler",
   "help": "Boşlukla ayrılır."
+ },
+ {
+  "key": "anki.sound",
+  "kind": "bool",
+  "default": true,
+  "label": "Kartın arkasına telaffuzu da koy",
+  "help": ""
  },
  {
   "key": "anki.allow_duplicates",

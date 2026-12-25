@@ -4,62 +4,77 @@
   "any|apple": "\"apple\"",
   "phrase|apple": "\"apple\"",
   "near|apple": "\"apple\"",
+  "regex|apple": "\"apple\"",
   "all|elm*": "\"elm\"*",
   "any|elm*": "\"elm\"*",
   "phrase|elm*": "\"elm*\"",
   "near|elm*": "\"elm\"*",
+  "regex|elm*": "\"elm\"*",
   "all|an apple": "\"an\" AND \"apple\"",
   "any|an apple": "\"an\" OR \"apple\"",
   "phrase|an apple": "\"an apple\"",
   "near|an apple": "NEAR(\"an\" \"apple\", 10)",
+  "regex|an apple": "\"an\" AND \"apple\"",
   "all|\"an apple\" day": "\"an apple\" AND \"day\"",
   "any|\"an apple\" day": "\"an apple\" OR \"day\"",
   "phrase|\"an apple\" day": "\"an apple  day\"",
   "near|\"an apple\" day": "NEAR(\"an apple\" \"day\", 10)",
+  "regex|\"an apple\" day": "\"an apple\" AND \"day\"",
   "all|elma -apples": "(\"elma\") NOT \"apples\"",
   "any|elma -apples": "(\"elma\") NOT \"apples\"",
   "phrase|elma -apples": "\"elma -apples\"",
   "near|elma -apples": "(\"elma\") NOT \"apples\"",
+  "regex|elma -apples": "(\"elma\") NOT \"apples\"",
   "all|-\"an apple\" elma": "(\"elma\") NOT \"an apple\"",
   "any|-\"an apple\" elma": "(\"elma\") NOT \"an apple\"",
   "phrase|-\"an apple\" elma": "\"- an apple  elma\"",
   "near|-\"an apple\" elma": "(\"elma\") NOT \"an apple\"",
+  "regex|-\"an apple\" elma": "(\"elma\") NOT \"an apple\"",
   "all|-apple": "",
   "any|-apple": "",
   "phrase|-apple": "\"-apple\"",
   "near|-apple": "",
+  "regex|-apple": "",
   "all|*": "",
   "any|*": "",
   "phrase|*": "",
   "near|*": "",
+  "regex|*": "",
   "all|": "",
   "any|": "",
   "phrase|": "",
   "near|": "",
+  "regex|": "",
   "all|a\"b": "\"ab\"",
   "any|a\"b": "\"ab\"",
   "phrase|a\"b": "\"a b\"",
   "near|a\"b": "\"ab\"",
+  "regex|a\"b": "\"ab\"",
   "all|x -": "\"x\"",
   "any|x -": "\"x\"",
   "phrase|x -": "\"x -\"",
   "near|x -": "\"x\"",
+  "regex|x -": "\"x\"",
   "all|日本語": "\"日  本  語\"",
   "any|日本語": "\"日  本  語\"",
   "phrase|日本語": "\"日  本  語\"",
   "near|日本語": "\"日  本  語\"",
+  "regex|日本語": "\"日  本  語\"",
   "all|C++ dili": "\"C++\" AND \"dili\"",
   "any|C++ dili": "\"C++\" OR \"dili\"",
   "phrase|C++ dili": "\"C++ dili\"",
   "near|C++ dili": "NEAR(\"C++\" \"dili\", 10)",
+  "regex|C++ dili": "\"C++\" AND \"dili\"",
   "all|kırmızı yeşil": "\"kırmızı\" AND \"yeşil\"",
   "any|kırmızı yeşil": "\"kırmızı\" OR \"yeşil\"",
   "phrase|kırmızı yeşil": "\"kırmızı yeşil\"",
   "near|kırmızı yeşil": "NEAR(\"kırmızı\" \"yeşil\", 10)",
+  "regex|kırmızı yeşil": "\"kırmızı\" AND \"yeşil\"",
   "all|it's": "\"it's\"",
   "any|it's": "\"it's\"",
   "phrase|it's": "\"it's\"",
-  "near|it's": "\"it's\""
+  "near|it's": "\"it's\"",
+  "regex|it's": "\"it's\""
  },
  "index_text": {
   "<b>el</b>ma &amp; <i>x</i><br>y": "elma & x y",
@@ -407,6 +422,51 @@
     "rock & roll",
     "\u0002müzik\u0003 \u0002türü\u0003 [not a tag] a b example.org site"
    ]
+  ],
+  "regex|\\bel\\w+a": [
+   [
+    "dictz parity sample",
+    "apple",
+    "\u0002elma\u0003 i. meyve, kırmızı yeşil kırmızı An apple a day. see pear and orange juice"
+   ],
+   [
+    "dictz parity sample",
+    "apples",
+    "\u0002elma\u0003 i. meyve, kırmızı yeşil kırmızı An apple a day. see pear and orange juice"
+   ],
+   [
+    "dictz parity BGL — Türkçe",
+    "apple",
+    "noun \u0002elma\u0003, meyve"
+   ],
+   [
+    "dictz parity BGL — Türkçe",
+    "apples",
+    "noun \u0002elma\u0003, meyve"
+   ]
+  ],
+  "regex|(": [],
+  "regex|^.{3,9}t\\w": [
+   [
+    "dictz parity sample",
+    "go  x",
+    "\u0002go to\u0003 x gitmek informal extra"
+   ],
+   [
+    "dictz parity sample",
+    "go to x",
+    "\u0002go to\u0003 x gitmek informal extra"
+   ],
+   [
+    "dictz parity sample",
+    "rock & roll",
+    "\u0002müzik tü\u0003rü [not a tag] a b example.org site"
+   ],
+   [
+    "dictz parity BGL — Türkçe",
+    "A & B",
+    "\u0002café AB <ta\u0003g> ğı &csdot; line2"
+   ]
   ]
  },
  "phrases": {
@@ -576,6 +636,233 @@
    {
     "error": "not found"
    }
+  ]
+ },
+ "dict": [
+  [
+   "CLIENT test",
+   "250 ok\r\n"
+  ],
+  [
+   "SHOW DB",
+   "110 3 databases present\r\nd1 \"dictz parity sample\"\r\nd2 \"dictz parity BGL — Türkçe\"\r\nd3 \"Synonym Test\"\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "SHOW STRAT",
+   "111 4 strategies available\r\nexact \"the same word\"\r\nprefix \"words that start so\"\r\nre \"regular expression\"\r\nlev \"words close to it (did you mean)\"\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "SHOW INFO d1",
+   "112 database information follows\r\ndictz parity sample\r\nEN - TR\r\n7 words\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "SHOW INFO d99",
+   "550 no such database\r\n"
+  ],
+  [
+   "SHOW SERVER",
+   "114 server information follows\r\ndictz VERSION\r\n3 dictionaries\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "DEFINE * apple",
+   "150 2 definitions retrieved\r\n151 \"apple\" d1 \"dictz parity sample\"\r\napple\r\n    elma i.\r\n      meyve, kırmızı yeşil kırmızı\r\n        An apple a day.\r\n      see pear and orange juice\r\n\r\n  [apple.png] [♪ apple.wav]\r\n  [♪ Apple.OGG] [♪ apple.spx] [leaf.WEBP]\r\n.\r\n151 \"apple\" d2 \"dictz parity BGL — Türkçe\"\r\napple\r\n  noun\r\n  elma, meyve\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "DEFINE ! apple",
+   "150 1 definitions retrieved\r\n151 \"apple\" d1 \"dictz parity sample\"\r\napple\r\n    elma i.\r\n      meyve, kırmızı yeşil kırmızı\r\n        An apple a day.\r\n      see pear and orange juice\r\n\r\n  [apple.png] [♪ apple.wav]\r\n  [♪ Apple.OGG] [♪ apple.spx] [leaf.WEBP]\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "define d2 'apple'",
+   "150 1 definitions retrieved\r\n151 \"apple\" d2 \"dictz parity BGL — Türkçe\"\r\napple\r\n  noun\r\n  elma, meyve\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "DEFINE * \"zz qq\"",
+   "552 no match\r\n"
+  ],
+  [
+   "DEFINE d99 apple",
+   "550 no such database\r\n"
+  ],
+  [
+   "MATCH * prefix app",
+   "152 4 matches found\r\nd1 \"apple\"\r\nd1 \"apples\"\r\nd2 \"apple\"\r\nd2 \"apples\"\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "MATCH * . app",
+   "152 4 matches found\r\nd1 \"apple\"\r\nd1 \"apples\"\r\nd2 \"apple\"\r\nd2 \"apples\"\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "MATCH ! exact apple",
+   "152 1 matches found\r\nd1 \"apple\"\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "MATCH * re ^a.*e$",
+   "152 2 matches found\r\nd1 \"apple\"\r\nd2 \"apple\"\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "MATCH * lev aple",
+   "152 4 matches found\r\nd1 \"apple\"\r\nd1 \"apples\"\r\nd2 \"apple\"\r\nd2 \"apples\"\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "MATCH * soundex x",
+   "551 no such strategy\r\n"
+  ],
+  [
+   "MATCH * exact qqq",
+   "552 no match\r\n"
+  ],
+  [
+   "DEFINE apple",
+   "501 wrong parameters\r\n"
+  ],
+  [
+   "STATUS",
+   "210 dictz is ready\r\n"
+  ],
+  [
+   "HELP",
+   "113 help text follows\r\nDEFINE database word\r\nMATCH database strategy word\r\nSHOW DB\r\nSHOW STRAT\r\nSHOW INFO database\r\nSHOW SERVER\r\nOPTION MIME\r\nCLIENT text\r\nSTATUS\r\nHELP\r\nQUIT\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "OPTION MIME",
+   "250 ok\r\n"
+  ],
+  [
+   "DEFINE ! apple",
+   "150 1 definitions retrieved\r\n151 \"apple\" d1 \"dictz parity sample\"\r\nContent-type: text/plain; charset=utf-8\r\n\r\napple\r\n    elma i.\r\n      meyve, kırmızı yeşil kırmızı\r\n        An apple a day.\r\n      see pear and orange juice\r\n\r\n  [apple.png] [♪ apple.wav]\r\n  [♪ Apple.OGG] [♪ apple.spx] [leaf.WEBP]\r\n.\r\n250 ok\r\n"
+  ],
+  [
+   "XYZ",
+   "500 unknown command\r\n"
+  ],
+  [
+   "",
+   "500 unknown command\r\n"
+  ],
+  [
+   "QUIT",
+   "221 bye\r\n"
+  ]
+ ],
+ "of_day": [
+  [
+   738000,
+   [
+    "Synonym Test",
+    "run"
+   ]
+  ],
+  [
+   738001,
+   [
+    "dictz parity sample",
+    "pear"
+   ]
+  ],
+  [
+   738002,
+   [
+    "dictz parity sample",
+    "pear"
+   ]
+  ],
+  [
+   738003,
+   [
+    "dictz parity BGL — Türkçe",
+    "door"
+   ]
+  ],
+  [
+   738004,
+   [
+    "dictz parity BGL — Türkçe",
+    "apple"
+   ]
+  ],
+  [
+   738005,
+   [
+    "dictz parity BGL — Türkçe",
+    "apple"
+   ]
+  ],
+  [
+   738006,
+   [
+    "Synonym Test",
+    "ışık"
+   ]
+  ],
+  [
+   738007,
+   [
+    "Synonym Test",
+    "goose"
+   ]
+  ],
+  [
+   738008,
+   [
+    "Synonym Test",
+    "Mouse"
+   ]
+  ],
+  [
+   738009,
+   [
+    "dictz parity sample",
+    "pear"
+   ]
+  ],
+  [
+   738010,
+   [
+    "dictz parity sample",
+    "pear"
+   ]
+  ],
+  [
+   738011,
+   [
+    "dictz parity BGL — Türkçe",
+    "apple"
+   ]
+  ]
+ ],
+ "hidden": {
+  "apple": [
+   "dictz parity sample"
+  ],
+  "go": [],
+  "zz": []
+ },
+ "chinese": {
+  "漢語": [
+   "汉语"
+  ],
+  "汉语": [
+   "漢語"
+  ],
+  "头发": [
+   "頭發",
+   "頭髮"
+  ],
+  "後面": [
+   "后面",
+   "後麪"
+  ],
+  "台湾": [
+   "臺灣",
+   "檯灣",
+   "颱灣",
+   "台灣"
+  ],
+  "日本": [],
+  "abc": [],
+  " 发 ": [
+   "發",
+   "髮"
   ]
  },
  "hosts": {

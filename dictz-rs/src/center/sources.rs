@@ -24,6 +24,7 @@ pub const TYPES: &[&str] = &[
     "archive-org",
     "local",
     "telegram",
+    "kiwix",
 ];
 /// Sign-in kinds.
 pub const AUTH: &[&str] = &["none", "basic", "bearer", "header"];
@@ -204,6 +205,12 @@ pub fn builtin() -> Vec<Source> {
             "description": "The huzheng.org StarDict archive (the oldest, largest, many languages), recovered from the Internet Archive; download.huzheng.org itself is gone. Licences are mostly not stated."}),
         ),
         mk(
+            json!({"id": "kiwix", "name": "Kiwix (Wikipedia, Wiktionary)", "type": "kiwix",
+            "url": "https://library.kiwix.org/catalog/v2/entries?count=-1", "homepage": "https://library.kiwix.org/",
+            "license": "CC-BY-SA-4.0", "filter": "^(wiktionary|wikipedia|wikiquote)_",
+            "description": "Wikipedia, Wiktionary and Wikiquote in hundreds of languages, with pictures, to read offline (ZIM). Big files: from a few MB to 100 GB."}),
+        ),
+        mk(
             json!({"id": "archive-org", "name": "Internet Archive", "type": "archive-org", "url": "https://archive.org",
             "homepage": "https://archive.org/", "license": "unknown",
             "filter": "(stardict OR \"babylon bgl\" OR \"lingvo dsl\" OR goldendict) AND mediatype:(data OR software OR texts)",
@@ -231,6 +238,8 @@ pub fn guess_type(url: &str) -> &'static str {
         "github-folder"
     } else if u.contains("/index.php/s/") || (u.contains("/s/") && u.contains("cloud")) {
         "nextcloud-share"
+    } else if u.contains("/catalog/v2/entries") || u.contains("library.kiwix.org") {
+        "kiwix"
     } else if u.contains("archive.org") {
         "archive-org"
     } else if u.contains("t.me/") {

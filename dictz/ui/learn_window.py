@@ -298,8 +298,11 @@ class LearnWindow(QDialog):
     """``say(lang, word) -> bool`` reads a word aloud (False = it will not)."""
 
     def __init__(self, data_dir: Path | None, say: Callable[[str, str], bool] | None = None,
-                 can_hear: Callable[[str], bool] | None = None, parent: QWidget | None = None):
+                 can_hear: Callable[[str], bool] | None = None, parent: QWidget | None = None,
+                 words: Callable[[], list[str]] | None = None, article: Callable[[str], str] | None = None):
         super().__init__(parent)
+        self._favorites = words or list
+        self._article = article or (lambda _w: "")
         self.setWindowTitle(t("Resimli dersler"))
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.resize(780, 700)
@@ -317,6 +320,7 @@ class LearnWindow(QDialog):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(self.stack)
         self._steps: list[crs.Step] = []
+        self._card_keys = None
         self._topics()
 
     # ------------------------------------------------------------ helpers
@@ -378,6 +382,11 @@ class LearnWindow(QDialog):
             b = Chunky(t("Tekrar zamanı") + " · " + t("{n} kelime seni bekliyor", n=len(due)), "#0ea5b7", size=11.5)
             b.clicked.connect(lambda: self._review(due))
             col.addWidget(b)
+        mine = p.due_words("*", self._favorites())
+        if mine:
+            b = Chunky("★  " + t("Favorilerinden kartlar") + " · " + t("{n} kelime", n=len(mine)), "#e5487d", size=11.5)
+            b.clicked.connect(lambda: self._cards(mine[:20]))
+            col.addWidget(b)
         grid_box = QWidget()
         grid = QGridLayout(grid_box)
         grid.setSpacing(4)
@@ -395,6 +404,71 @@ class LearnWindow(QDialog):
 
     def _set_lang(self, lang: str) -> None:
         self.progress.lang = lang
+        self.progress.save()
+        self._topics()
+
+    # ------------------------------------------------------------ cards from the favourites (0.4.4)
+    def _cards(self, words: list[str]) -> None:
+        """A favourite, its article behind "Göster", known or not: the boxes of
+        the course decide when it comes again."""
+        self._deck, self._deck_all, self._deck_known = list(words), len(words), 0
+        self._card()
+
+    def _card(self) -> None:
+        word = self._deck[0]
+        w = QWidget()
+        col = QVBoxLayout(w)
+        col.setContentsMargins(18, 14, 18, 18)
+        top = QHBoxLayout()
+        top.addWidget(self._back(self._cards_end))
+        bar = Bar()
+        bar.hue, bar.part = QColor("#e5487d"), 1 - len(self._deck) / max(self._deck_all, 1)
+        top.addWidget(bar, 1)
+        col.addLayout(top)
+        col.addStretch(1)
+        head = label(word, 30, bold=True)
+        col.addWidget(head)
+        text = QLabel()
+        text.setTextFormat(Qt.TextFormat.PlainText)
+        text.setWordWrap(True)
+        text.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeading)
+        text.setStyleSheet("font-size: 12pt; background: transparent; padding: 4px 24px;")
+        area = scroll(text)
+        area.hide()
+        col.addWidget(area, 8)
+        col.addStretch(1)
+        show = Chunky(t("Göster"), "#e5487d", size=13)
+        no, yes = Chunky(t("Bilmedim"), BAD, size=13), Chunky(t("Bildim"), GOOD, size=13)
+        row = QHBoxLayout()
+        for b in (no, yes):
+            b.hide()
+            row.addWidget(b)
+        col.addWidget(show)
+        col.addLayout(row)
+
+        def turn() -> None:
+            text.setText(self._article(word) or t("Bu kelime açık sözlüklerde yok."))
+            show.hide()
+            for x in (area, no, yes):
+                x.show()
+            self._card_turned = True
+
+        def answer(known: bool) -> None:
+            self.progress.grade("*", word, known)
+            self._deck.pop(0)
+            self._deck_known += known
+            self._card() if self._deck else self._cards_end()
+
+        self._card_turned = False
+        self._card_keys = (turn, answer)
+        show.clicked.connect(turn)
+        no.clicked.connect(lambda: answer(False))
+        yes.clicked.connect(lambda: answer(True))
+        self._page(w)
+        self.setFocus()
+
+    def _cards_end(self) -> None:
+        self._card_keys = None
         self.progress.save()
         self._topics()
 
@@ -768,12 +842,24 @@ class LearnWindow(QDialog):
     def keyPressEvent(self, e) -> None:  # noqa: N802
         key, text = e.key(), e.text()
         if key == Qt.Key.Key_Escape:
-            if self._steps:
+            if self._card_keys:
+                self._cards_end()
+            elif self._steps:
                 self._leave()
             elif self.unit is not None:
                 self._topics()
             else:
                 self.close()
+            return
+        if self._card_keys:
+            turn, answer = self._card_keys
+            if not self._card_turned:
+                if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+                    turn()
+            elif text in ("1", "2"):
+                answer(text == "2")
+            elif key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+                answer(True)
             return
         if not self._steps:
             super().keyPressEvent(e)

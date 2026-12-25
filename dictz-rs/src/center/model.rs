@@ -117,7 +117,9 @@ pub const ENTRY_KEYS: &[&str] = &[
 ];
 
 /// Formats dictz opens today.
-pub const SUPPORTED_FORMATS: &[&str] = &["stardict", "dsl", "babylon", "dictd", "xdxf", "mdict"]; // dictd / xdxf 0.3.4, mdict 0.3.5
+pub const SUPPORTED_FORMATS: &[&str] = &[
+    "stardict", "dsl", "babylon", "dictd", "xdxf", "mdict", "slob", "zim",
+];
 /// Every format name.
 pub const KNOWN_FORMATS: &[&str] = &[
     "stardict", "dsl", "babylon", "mdict", "dictd", "xdxf", "slob", "tabfile", "mobi", "epub",
@@ -498,6 +500,58 @@ pub fn matches(e: &Entry, f: &Filter) -> bool {
             .all(|w| hay.contains(w));
     }
     true
+}
+
+/// A first dictionary is not a 5 GB encyclopedia.
+pub const STARTER_SIZE: u64 = 200 << 20;
+
+/// The dictionaries to begin with (0.4.4): for each language the biggest
+/// openly licensed one into `own`, then the one from `own`; where there is
+/// none into `own`, the one into English.
+pub fn starter(entries: &[Entry], languages: &[String], own: &str) -> Vec<Entry> {
+    let best = |src: &str, dst: &str| {
+        entries
+            .iter()
+            .filter(|e| {
+                e.source_lang == src
+                    && e.target_lang.len() == 1
+                    && e.target_lang[0] == dst
+                    && installable(e)
+                    && e.supported != Some(false)
+                    && licenses::status_matches(&e.license, "free")
+                    && e.size <= STARTER_SIZE
+                    && (e.format != "zim" || e.id.contains("wiktionary"))
+            })
+            .min_by_key(|e| {
+                (
+                    std::cmp::Reverse(e.headwords),
+                    std::cmp::Reverse(e.size),
+                    sort_key(e),
+                )
+            })
+    };
+    let mut out: Vec<Entry> = Vec::new();
+    for (i, lang) in languages.iter().enumerate() {
+        if languages[..i].contains(lang) {
+            continue;
+        }
+        let some = if lang == own {
+            vec![best(own, own)]
+        } else {
+            let other = if lang != "en" {
+                best(lang, "en")
+            } else {
+                best("en", "en")
+            };
+            vec![best(lang, own).or(other), best(own, lang)]
+        };
+        for e in some.into_iter().flatten() {
+            if !out.iter().any(|x| x.id == e.id) {
+                out.push(e.clone());
+            }
+        }
+    }
+    out
 }
 
 /// Sort key: (lower name, id).

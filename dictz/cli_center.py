@@ -83,7 +83,11 @@ def add_parsers(add) -> None:
     ca.add_argument("--json", action="store_true")
 
     ins = add("install")
-    ins.add_argument("targets", nargs="+", metavar="ID|NAME|URL")
+    ins.add_argument("targets", nargs="*", metavar="ID|NAME|URL")
+    ins.add_argument("--starter", nargs="+", metavar="LANG", default=[],
+                     help="the dictionaries to begin with for these languages (de fr): into yours and from it")
+    ins.add_argument("--own", metavar="LANG", default="", help="--starter: your language (default: the interface's)")
+    ins.add_argument("--list", action="store_true", help="--starter: only say which ones")
     ins.add_argument("--no-verify", action="store_true", help="skip checksums")
     ins.add_argument("--keep-archive", action="store_true", help="keep the downloaded archive")
     ins.add_argument("--no-add", action="store_true", help="install only, do not add to the list")
@@ -400,6 +404,22 @@ def cmd_install(ctx, args) -> int:
     rc = 0
     if not ctx.prefs["center.online"] and any(not t.startswith("file:") for t in args.targets):
         raise SystemExit("error: offline: center.online is off (dct config set center.online true)")
+    if args.starter:
+        from .center.langs import norm
+        from .center.model import human_size, pair_text, starter
+        from .core import i18n
+
+        if not cat.entries():
+            _refresh(ctx, cat)
+        own = norm(args.own or i18n.resolve(str(ctx.prefs["general.language"])))
+        some = starter(cat.entries(), [norm(x) for x in args.starter], own)
+        if args.list or not some:
+            for e in some:
+                print(f"{e['id']}  {pair_text(e)}  {e['name']}  ({human_size(e['size'])})")
+            return 0 if some else 1
+        args.targets += [e["id"] for e in some]
+    if not args.targets:
+        raise SystemExit("error: what to install? (ID, NAME, URL or --starter LANG)")
     for t in args.targets:
         if t.startswith(("http://", "https://", "file:")):
             entry = adapters.entry_from_url(t)

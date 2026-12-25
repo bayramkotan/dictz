@@ -35,7 +35,7 @@ def _is_dictionary_name(name: str, folder: Path | None = None) -> bool:
             return False
         base = name[: -len(".index")]
         return (folder / (base + ".dict.dz")).exists() or (folder / (base + ".dict")).exists()
-    return (low.endswith((".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob"))
+    return (low.endswith((".ifo", ".dsl", ".dsl.dz", ".bgl", ".xdxf", ".xdxf.dz", ".mdx", ".slob", ".zim"))
             and not low.endswith(ABBREVIATIONS))
 
 

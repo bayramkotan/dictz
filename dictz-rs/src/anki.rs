@@ -37,8 +37,31 @@ pub fn note_back(text: &str) -> String {
     escape(text.trim()).replace('\n', "<br>")
 }
 
-/// AnkiConnect's `addNote` request.
-pub fn note_request(s: &Settings, front: &str, back_html: &str) -> Value {
+/// A name of its own in Anki's media folder: `dictz_apple.mp3`.
+pub fn sound_name(front: &str, file: &str) -> String {
+    let mut word = String::new();
+    for c in front.to_lowercase().chars() {
+        if c.is_alphanumeric() || c == '_' || c == '-' {
+            word.push(c);
+        } else if !word.ends_with('\u{0}') {
+            word.push('\u{0}'); // a run of other signs: one "_"
+        }
+    }
+    let word = word.replace('\u{0}', "_");
+    let word: String = word.trim_matches('_').chars().take(60).collect();
+    let word = if word.is_empty() { "word" } else { &word };
+    let ext = file.rsplit('.').next().unwrap_or("").to_lowercase();
+    format!("dictz_{word}.{ext}")
+}
+
+/// AnkiConnect's `addNote` request. `sound`: file name and data of the
+/// pronunciation, played on the back (0.4.4).
+pub fn note_request(
+    s: &Settings,
+    front: &str,
+    back_html: &str,
+    sound: Option<(&str, &[u8])>,
+) -> Value {
     let tags: Vec<String> = s
         .tags
         .replace(',', " ")
@@ -48,7 +71,7 @@ pub fn note_request(s: &Settings, front: &str, back_html: &str) -> Value {
     let mut fields = serde_json::Map::new();
     fields.insert(or(&s.front_field, "Front").into(), Value::from(front));
     fields.insert(or(&s.back_field, "Back").into(), Value::from(back_html));
-    json!({
+    let mut req = json!({
         "action": "addNote",
         "version": 6,
         "params": {"note": {
@@ -58,7 +81,15 @@ pub fn note_request(s: &Settings, front: &str, back_html: &str) -> Value {
             "options": {"allowDuplicate": s.allow_duplicates, "duplicateScope": "deck"},
             "tags": tags,
         }},
-    })
+    });
+    if let Some((file, data)) = sound {
+        req["params"]["note"]["audio"] = json!([{
+            "filename": sound_name(front, file),
+            "data": crate::center::util::base64(data),
+            "fields": [or(&s.back_field, "Back")],
+        }]);
+    }
+    req
 }
 
 /// AnkiConnect's error (`None` = the card was added).
@@ -79,8 +110,13 @@ pub fn answer_error(text: &str) -> Option<String> {
 }
 
 /// Send the card; `None` when it was added, else why not.
-pub fn add_note(s: &Settings, front: &str, back_html: &str) -> Option<String> {
-    let body = note_request(s, front, back_html).to_string();
+pub fn add_note(
+    s: &Settings,
+    front: &str,
+    back_html: &str,
+    sound: Option<(&str, &[u8])>,
+) -> Option<String> {
+    let body = note_request(s, front, back_html, sound).to_string();
     let url = or(s.url.trim(), "http://127.0.0.1:8765").to_string();
     let t = std::time::Duration::from_secs(6);
     let agent = crate::tls::agent_builder()

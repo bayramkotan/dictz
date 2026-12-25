@@ -193,7 +193,7 @@
    ],
    "kind": "bilingual",
    "format": "slob",
-   "supported": false,
+   "supported": true,
    "headwords": 70000,
    "version": "2025.11.23",
    "date": "2025-11-23",
@@ -814,6 +814,80 @@
    "tags": [
     "telegram"
    ],
+   "sample": "",
+   "resolve": ""
+  }
+ ],
+ "kiwix": [
+  {
+   "id": "kiwix:wiktionary_tr_all_maxi",
+   "source": "kiwix",
+   "name": "Vikisözlük (maxi)",
+   "description": "Özgür sözlük & eş anlamlılar",
+   "homepage": "https://library.kiwix.org/",
+   "page": "",
+   "source_lang": "tr",
+   "target_lang": [
+    "tr"
+   ],
+   "kind": "monolingual",
+   "format": "zim",
+   "supported": true,
+   "headwords": 406000,
+   "version": "",
+   "date": "2026-05-12",
+   "size": 254000000,
+   "files": [
+    {
+     "name": "wiktionary_tr_all_maxi_2026-05.zim",
+     "url": "https://download.example.org/zim/wiktionary/wiktionary_tr_all_maxi_2026-05.zim",
+     "size": 254000000,
+     "sha256": "",
+     "sha512": "",
+     "md5": "",
+     "archive": ""
+    }
+   ],
+   "license": "CC-BY-SA-4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "author": "Wiktionary",
+   "tags": [],
+   "sample": "",
+   "resolve": ""
+  },
+  {
+   "id": "kiwix:wikipedia_en_100",
+   "source": "kiwix",
+   "name": "Wikipedia 100",
+   "description": "The top hundred articles",
+   "homepage": "https://library.kiwix.org/",
+   "page": "",
+   "source_lang": "en",
+   "target_lang": [
+    "en"
+   ],
+   "kind": "monolingual",
+   "format": "zim",
+   "supported": true,
+   "headwords": 100,
+   "version": "",
+   "date": "2026-04-01",
+   "size": 12000000,
+   "files": [
+    {
+     "name": "wikipedia_en_100_2026-04.zim",
+     "url": "https://download.example.org/zim/wikipedia/wikipedia_en_100_2026-04.zim",
+     "size": 12000000,
+     "sha256": "",
+     "sha512": "",
+     "md5": "",
+     "archive": ""
+    }
+   ],
+   "license": "CC-BY-SA-4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "author": "Wikipedia",
+   "tags": [],
    "sample": "",
    "resolve": ""
   }

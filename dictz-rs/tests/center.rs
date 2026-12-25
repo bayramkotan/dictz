@@ -440,3 +440,28 @@ fn unpack_7z_through_an_installed_tool() {
         .all(|e| !e.file_name().to_string_lossy().starts_with(".unpack-")));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn starters_match_the_python_edition() {
+    let read = |f: &str| -> serde_json::Value {
+        serde_json::from_str(&std::fs::read_to_string(root().join("parity").join(f)).unwrap())
+            .unwrap()
+    };
+    let every: Vec<dictz::center::model::Entry> = read("center_golden.json")
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|v| v.as_array().unwrap().clone())
+        .map(|e| serde_json::from_value(e).unwrap())
+        .collect();
+    let golden = read("starter_golden.json");
+    for (k, want) in golden.as_object().unwrap() {
+        let (own, ls) = k.split_once('|').unwrap();
+        let ls: Vec<String> = ls.split(' ').map(String::from).collect();
+        let got: Vec<String> = dictz::center::model::starter(&every, &ls, own)
+            .into_iter()
+            .map(|e| e.id)
+            .collect();
+        assert_eq!(serde_json::json!(got), *want, "{k}");
+    }
+}

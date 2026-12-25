@@ -113,6 +113,7 @@ class MediaResolver:
             stem = path.stem.lower()
             self._mdds = [listing[n] for n in sorted(listing) if _is_mdd_of(n, stem)]
         self._slob = path if path.suffix.lower() == ".slob" else None  # its own pictures (0.4.3)
+        self._zim = path if path.suffix.lower() == ".zim" else None
         self._zip_index: dict[Path, tuple[float, zipfile.ZipFile, dict[str, str], dict[str, str]] | None] = {}
 
     def search_locations(self) -> list[Path]:
@@ -139,6 +140,12 @@ class MediaResolver:
                 data = mdd_lookup(m, str(rel))
                 if data is not None:
                     return data
+        if self._zim is not None:
+            from ..parsers.zim import zim_lookup
+
+            data = zim_lookup(self._zim, str(rel))
+            if data is not None:
+                return data
         if self._slob is not None:
             from ..parsers.slob import slob_lookup
 

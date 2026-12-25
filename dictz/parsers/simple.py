@@ -23,7 +23,7 @@ import re
 from pathlib import Path
 
 from ..core.htmltext import looks_like_html
-from .pyglossary_base import PyGlossaryDictionary, PyGlossaryError
+from .pyglossary_base import BROKEN, PyGlossaryDictionary, PyGlossaryError
 
 _B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 _TAG = re.compile(r"<[^>]*>")
@@ -179,7 +179,7 @@ class _SimpleDictionary(PyGlossaryDictionary):
             raise PyGlossaryError(f"File not found: {self.path}")
         try:
             info, entries = self._reader(self.path)
-        except (OSError, EOFError, ValueError) as exc:
+        except BROKEN as exc:
             raise PyGlossaryError(f"{self.path}: {exc}") from exc
         self.metadata.name = info.get("name") or self.path.stem
         self.metadata.description = info.get("description", "")

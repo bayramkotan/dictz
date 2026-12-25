@@ -30,6 +30,8 @@ pub struct Record {
     pub count: Option<i64>,
     /// The favourite's note.
     pub note: Option<String>,
+    /// The favourite's folder.
+    pub folder: Option<String>,
     /// The article as text (`.tsv`, `.html` exports).
     pub definition: Option<String>,
 }
@@ -188,7 +190,11 @@ pub fn export(kind: &str, records: &[Record], fmt: &str) -> String {
     let count = |r: &Record| r.count.filter(|c| *c != 0).unwrap_or(1);
     match fmt {
         "csv" => {
-            let mut rows = vec![if fav {
+            let folder = |r: &Record| r.folder.clone().unwrap_or_default();
+            let folders = fav && records.iter().any(|r| !folder(r).is_empty());
+            let mut rows = vec![if folders {
+                "word,added,note,folder".to_string()
+            } else if fav {
                 "word,added,note".to_string()
             } else {
                 "word,last_looked_up,count".to_string()
@@ -199,8 +205,12 @@ pub fn export(kind: &str, records: &[Record], fmt: &str) -> String {
                 } else {
                     count(r).to_string()
                 };
+                let mut cells = vec![r.word.clone(), iso(r.time), third];
+                if folders {
+                    cells.push(folder(r));
+                }
                 rows.push(
-                    [r.word.clone(), iso(r.time), third]
+                    cells
                         .iter()
                         .map(|x| csv_cell(x))
                         .collect::<Vec<_>>()
@@ -236,6 +246,9 @@ pub fn export(kind: &str, records: &[Record], fmt: &str) -> String {
                 if fav {
                     if let Some(n) = r.note.as_ref().filter(|n| !n.is_empty()) {
                         m.insert("note".into(), Value::from(n.clone()));
+                    }
+                    if let Some(f) = r.folder.as_ref().filter(|f| !f.is_empty()) {
+                        m.insert("folder".into(), Value::from(f.clone()));
                     }
                 } else {
                     m.insert("count".into(), Value::from(count(r)));
@@ -397,6 +410,9 @@ pub fn parse(text: &str, fmt: &str) -> Vec<Record> {
                                     r.note = Some(n.clone());
                                 }
                             }
+                            if let Some(Value::String(f)) = m.get("folder") {
+                                r.folder = Some(one_line(f)).filter(|f| !f.is_empty());
+                            }
                             if let Some(c) = m.get("count").and_then(|c| c.as_i64()) {
                                 if c > 0 {
                                     r.count = Some(c);
@@ -436,6 +452,9 @@ pub fn parse(text: &str, fmt: &str) -> Vec<Record> {
                     } else {
                         rec.note = Some(r[2].clone());
                     }
+                }
+                if fmt == "csv" && r.len() > 3 {
+                    rec.folder = Some(one_line(&r[3])).filter(|f| !f.is_empty());
                 }
                 out.push(rec);
             }

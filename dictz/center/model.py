@@ -21,7 +21,7 @@ FILE_KEYS = ("name", "url", "size", "sha256", "sha512", "md5", "archive")
 
 # formats dictz opens today; the rest are listed (and can be downloaded) but
 # are opened by later versions
-SUPPORTED_FORMATS = ("stardict", "dsl", "babylon", "dictd", "xdxf", "mdict")  # dictd / xdxf 0.3.4, mdict 0.3.5
+SUPPORTED_FORMATS = ("stardict", "dsl", "babylon", "dictd", "xdxf", "mdict", "slob", "zim")
 KNOWN_FORMATS = ("stardict", "dsl", "babylon", "mdict", "dictd", "xdxf", "slob", "tabfile", "mobi",
                  "epub", "zim", "lingoes", "json", "archive", "unknown")
 
@@ -211,6 +211,30 @@ def matches(e: dict, *, text: str = "", src: str = "", dst: str = "", source: st
                         pair_text(e)]).lower()
         return all(w in hay for w in text.lower().split())
     return True
+
+
+STARTER_SIZE = 200 << 20  # a first dictionary is not a 5 GB encyclopedia
+
+
+def starter(entries: list[dict], languages: list[str], own: str) -> list[dict]:
+    """The dictionaries to begin with (0.4.4): for each language the biggest
+    openly licensed one into ``own``, then the one from ``own``; where there is
+    none into ``own``, the one into English."""
+    def best(src: str, dst: str) -> dict | None:
+        some = [e for e in entries if e["source_lang"] == src and e["target_lang"] == [dst] and installable(e)
+                and e["supported"] is not False and licenses.status_matches(e["license"], "free")
+                and e["size"] <= STARTER_SIZE and (e["format"] != "zim" or "wiktionary" in e["id"])]
+        return min(some, key=lambda e: (-e["headwords"], -e["size"], *sort_key(e)), default=None)
+
+    out: list[dict] = []
+    for lang in dict.fromkeys(languages):
+        if lang == own:
+            some = [best(own, own)]
+        else:
+            into = best(lang, own) or (best(lang, "en") if lang != "en" else best("en", "en"))
+            some = [into, best(own, lang)]
+        out += [e for e in some if e is not None and e not in out]
+    return out
 
 
 def sort_key(e: dict) -> tuple:

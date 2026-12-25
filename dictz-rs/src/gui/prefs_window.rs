@@ -657,9 +657,12 @@ impl PrefsWindow {
                 if ui
                     .add(egui::TextEdit::singleline(&mut t).desired_width(80.0))
                     .changed()
-                    && parse_hex(&t).is_some()
+                    && (parse_hex(&t).is_some() || (t.is_empty() && s.default.is_empty_text()))
                 {
                     self.set(s.key, Value::from(t));
+                }
+                if cur.is_empty() {
+                    ui.weak(tr("Temanın rengi"));
                 }
             }
             Kind::List => {

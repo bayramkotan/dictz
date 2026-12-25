@@ -1,0 +1,16 @@
+{
+ "de|fr bg de": [],
+ "en|tr en af af": [
+  "freedict:eng-tur",
+  "wiktionary-xxyzz:en_en.zip",
+  "freedict:afr-eng"
+ ],
+ "tr|en de af": [
+  "freedict:eng-tur",
+  "wiktionary-xxyzz:de_en.zip",
+  "freedict:afr-eng"
+ ],
+ "xx|en": [
+  "wiktionary-xxyzz:en_en.zip"
+ ]
+}

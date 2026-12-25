@@ -31,7 +31,7 @@ from . import articles
 
 INDEX_VERSION = "1"
 INDEX_DIR = "fulltext"
-MODES = ("all", "any", "phrase", "near")
+MODES = ("all", "any", "phrase", "near", "regex")
 NEAR = 10  # words between, at most, in mode "near"
 OPEN, CLOSE = "\x02", "\x03"  # around the found words in a snippet
 _TOKENS = "tokenize='unicode61 remove_diacritics 2'"
@@ -129,6 +129,14 @@ def is_ready(data_dir: Path | str, dict_id: str) -> bool:
     return bool(meta and store and meta.get("version") == INDEX_VERSION and meta.get("stamp") == store.get("stamp"))
 
 
+def _source(data_dir: Path | str, dict_id: str) -> Path | None:
+    """The dictionary file of a store (ZIM articles are read from it)."""
+    from .registry import Registry
+
+    row = next((r for r in Registry(Path(data_dir) / "dictionaries.json").items if r.get("id") == dict_id), None)
+    return Path(row["path"]) if row and row.get("path") else None
+
+
 def build(data_dir: Path | str, dict_id: str, progress: Callable[[int, int], None] | None = None,
           cancelled: Callable[[], bool] | None = None) -> int:
     """Index one dictionary's articles; returns their count. Written to a
@@ -137,6 +145,7 @@ def build(data_dir: Path | str, dict_id: str, progress: Callable[[int, int], Non
     meta = articles.read_meta(store)
     if meta is None:
         raise FileNotFoundError(str(store))
+    source = _source(data_dir, dict_id) if meta.get("format") == "zim" else None
     total = int(meta.get("word_count") or 0)
     target = index_path(data_dir, dict_id)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -156,7 +165,7 @@ def build(data_dir: Path | str, dict_id: str, progress: Callable[[int, int], Non
             if cancelled is not None and cancelled():
                 raise Cancelled
             con.executemany("INSERT INTO body (rowid, text) VALUES (?, ?)",
-                            [(i, index_text(articles._unpack(z, b))) for i, z, b in rows])
+                            [(i, index_text(articles._unpack(z, b, source))) for i, z, b in rows])
             n += len(rows)
             if progress is not None:
                 progress(n, max(total, n))
@@ -216,24 +225,89 @@ def search_one(data_dir: Path | str, dict_id: str, name: str, query: str, limit:
     if not ids:
         return []
     src = sqlite3.connect(f"file:{articles.store_path(data_dir, dict_id).as_posix()}?mode=ro", uri=True)
+    source = _source(data_dir, dict_id)
     try:
         rows = []
         for i in ids:
             r = src.execute("SELECT word, z, body FROM articles WHERE id = ?", (i,)).fetchone()
             if r is not None:
-                rows.append((r[0], articles._unpack(r[1], r[2])))
+                rows.append((r[0], articles._unpack(r[1], r[2], source)))
     finally:
         src.close()
     return [Hit(name, w, s) for (w, _d), s in zip(rows, _snippets(rows, query), strict=True)]
+
+
+def _around(text: str, a: int, b: int) -> str:
+    """The found part marked, with some words around it."""
+    start, end = max(0, a - 60), min(len(text), b + 80)
+    while start > 0 and not text[start - 1].isspace() and a - start < 80:
+        start -= 1
+    while end < len(text) and not text[end].isspace() and end - b < 100:
+        end += 1
+    return (("…" if start else "") + text[start:a] + OPEN + text[a:b] + CLOSE + text[b:end]
+            + ("…" if end < len(text) else ""))
+
+
+def search_regex(data_dir: Path | str, dict_id: str, name: str, rx: re.Pattern, limit: int = 20,
+                 progress: Callable[[int, int], None] | None = None,
+                 cancelled: Callable[[], bool] | None = None) -> list[Hit]:
+    """Articles whose text ``rx`` matches, in the dictionary's order. Reads
+    every article (no index can answer this), stops at ``limit``."""
+    store = articles.store_path(data_dir, dict_id)
+    total = int((articles.read_meta(store) or {}).get("word_count") or 0)
+    source = _source(data_dir, dict_id)
+    out: list[Hit] = []
+    src = sqlite3.connect(f"file:{store.as_posix()}?mode=ro", uri=True)
+    try:
+        for n, (w, z, b) in enumerate(src.execute("SELECT word, z, body FROM articles ORDER BY id")):
+            if n % 2000 == 0:
+                if cancelled is not None and cancelled():
+                    raise Cancelled
+                if progress is not None:
+                    progress(n, max(total, n + 1))
+            text = _join_cjk(" ".join(index_text(articles._unpack(z, b, source)).split()))
+            m = rx.search(text)
+            if m is not None and m.end() > m.start():
+                out.append(Hit(name, w, _around(text, m.start(), m.end())))
+                if len(out) >= limit:
+                    break
+    finally:
+        src.close()
+    if progress is not None:
+        progress(max(total, 1), max(total, 1))
+    return out
+
+
+def _left_out(data_dir: Path | str) -> set[str]:
+    """Dictionaries the reader took out of this search (``no_fulltext``)."""
+    from .registry import Registry
+
+    items = Registry(Path(data_dir) / "dictionaries.json").items
+    return {d["id"] for d in items if d.get("view", {}).get("no_fulltext")}
 
 
 def search(data_dir: Path | str, rows: Iterable[tuple[str, str]], text: str, mode: str = "all",
            limit: int = 20, on_build: Callable[[str, int, int], None] | None = None,
            cancelled: Callable[[], bool] | None = None) -> list[Hit]:
     """Search dictionaries ``(id, name)`` in order, at most ``limit`` articles
-    each. A missing index is built first (``on_build(name, done, total)``)."""
-    q = match_query(text, mode)
+    each. A missing index is built first (``on_build(name, done, total)``).
+    ``regex``: a regular expression, read from the articles themselves."""
+    rows = list(rows)
+    if len(rows) > 1:
+        left_out = _left_out(data_dir)
+        rows = [r for r in rows if r[0] not in left_out]
     out: list[Hit] = []
+    if mode == "regex":
+        try:
+            rx = re.compile(text.strip(), re.IGNORECASE)
+        except re.error:
+            return out
+        for dict_id, name in rows if text.strip() else ():
+            with contextlib.suppress(OSError, sqlite3.Error):
+                out += search_regex(data_dir, dict_id, name, rx, limit,
+                                    (lambda d, t, n=name: on_build(n, d, t)) if on_build else None, cancelled)
+        return out
+    q = match_query(text, mode)
     if not q:
         return out
     for dict_id, name in rows:

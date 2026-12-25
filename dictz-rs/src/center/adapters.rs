@@ -393,6 +393,74 @@ fn read_freedict(src: &Source, http: &dyn Fetch) -> R<Vec<Value>> {
     Ok(out)
 }
 
+fn xml_text(entry: &str, tag: &str) -> String {
+    let (open, close) = (format!("<{tag}>"), format!("</{tag}>"));
+    entry
+        .split_once(&open)
+        .and_then(|(_, r)| r.split_once(&close))
+        .filter(|(t, _)| !t.contains('<'))
+        .map(|(t, _)| {
+            html_unescape(t)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap_or_default()
+}
+
+/// Kiwix's OPDS catalog: one entry per ZIM whose name the filter takes.
+fn read_kiwix(src: &Source, http: &dyn Fetch) -> R<Vec<Value>> {
+    static LINK: OnceLock<Regex> = OnceLock::new();
+    static HREF: OnceLock<Regex> = OnceLock::new();
+    static SIZE: OnceLock<Regex> = OnceLock::new();
+    let raw = http.get(&src.url, &[])?;
+    let text = String::from_utf8_lossy(&raw);
+    let mut out = Vec::new();
+    for e in text.split("<entry>").skip(1) {
+        let e = e.split("</entry>").next().unwrap_or("");
+        let name = xml_text(e, "name");
+        let link = rx(&LINK, r#"<link\s[^>]*type="application/x-zim"[^>]*>"#).find(e);
+        let Some(link) = link.filter(|_| !name.is_empty() && wanted(&name, &src.filter)) else {
+            continue;
+        };
+        let url = rx(&HREF, r#"\shref="([^"]*)""#)
+            .captures(link.as_str())
+            .map(|c| html_unescape(&c[1]))
+            .unwrap_or_default();
+        let url = url.strip_suffix(".meta4").unwrap_or(&url);
+        if url.is_empty() {
+            continue;
+        }
+        let size: Option<u64> = rx(&SIZE, r#"\slength="(\d+)""#)
+            .captures(link.as_str())
+            .and_then(|c| c[1].parse().ok());
+        let flavour = xml_text(e, "flavour");
+        let lang = langs::norm(xml_text(e, "language").split(',').next().unwrap_or(""));
+        let mut title = xml_text(e, "title");
+        if title.is_empty() {
+            title = name.clone();
+        }
+        let id = if flavour.is_empty() {
+            name.clone()
+        } else {
+            title = format!("{title} ({flavour})");
+            format!("{name}_{flavour}")
+        };
+        let count = xml_text(e, "articleCount").parse::<u64>().unwrap_or(0);
+        out.push(json!({
+            "id": id, "name": title, "source_lang": lang,
+            "target_lang": if lang.is_empty() { vec![] } else { vec![lang.clone()] },
+            "headwords": if count > 0 { json!(count) } else { Value::Null },
+            "date": xml_text(e, "updated").chars().take(10).collect::<String>(),
+            "description": xml_text(e, "summary"),
+            "author": e.split_once("<author>").map(|(_, r)| xml_text(r, "name")).unwrap_or_default(),
+            "homepage": src.homepage, "format": "zim",
+            "files": [{"url": url, "size": size}],
+        }));
+    }
+    Ok(out)
+}
+
 fn github(url: &str) -> R<(String, String, String, String)> {
     let (_s, _n, path, _q, _f) = urlsplit(url);
     let parts: Vec<&str> = path.split('/').filter(|x| !x.is_empty()).collect();
@@ -985,6 +1053,7 @@ pub fn read(src: &Source, http: &dyn Fetch, password: &str, token: &str) -> R<Ve
         "webdav" => read_webdav(src, http, &auth_headers(src, password, token))?,
         "nextcloud-share" => read_nextcloud(src, http, password)?,
         "archive-org" => read_archive_org(src, http)?,
+        "kiwix" => read_kiwix(src, http)?,
         "local" => read_local(src)?,
         "telegram" => read_telegram(src, http)?,
         t => return Err(AdapterError(format!("unknown source type: {}", t))),

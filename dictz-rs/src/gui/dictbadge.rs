@@ -33,6 +33,8 @@ pub struct DictLook {
     pub words: usize,
     /// The dictionary's real icon.
     pub texture: Option<TextureHandle>,
+    /// What is set for this dictionary alone.
+    pub view: crate::look::View,
 }
 
 impl DictLook {
@@ -129,6 +131,7 @@ impl DictLooks {
             }
         };
         let look = Rc::new(DictLook {
+            view: qm.view(name),
             name: name.to_string(),
             title: qm.title(name),
             color: Color32::from_rgb(r, g, b),

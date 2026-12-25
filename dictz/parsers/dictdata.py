@@ -9,6 +9,7 @@ Same rules as ``dictz-rs/src/dictdata.rs``.
 from __future__ import annotations
 
 import gzip
+import os
 import struct
 import threading
 import zlib
@@ -16,6 +17,14 @@ from collections import OrderedDict
 from pathlib import Path
 
 CACHE = 8  # decompressed chunks kept (a chunk is about 58 KB)
+
+
+def read_part(f, n: int) -> bytes:
+    """At most ``n`` bytes. ``f.read(n)`` makes room for all of them first,
+    and a damaged file can say that a word's article is 4 GB long."""
+    if n > 1 << 20:
+        n = max(0, min(n, os.fstat(f.fileno()).st_size - f.tell()))
+    return f.read(n)
 
 
 class DictData:
@@ -63,7 +72,7 @@ class DictData:
                 with open(self._path, "rb") as f:
                     if self.kind == "plain":
                         f.seek(offset)
-                        return f.read(size)
+                        return read_part(f, size)
                     return self._read_dz(f, offset, size)
             except OSError:
                 return b""
@@ -90,7 +99,7 @@ class DictData:
             return None
         a, b = self._starts[i], self._starts[i + 1]
         f.seek(a)
-        raw = f.read(b - a)
+        raw = read_part(f, b - a)
         try:
             data = zlib.decompressobj(-15).decompress(raw)
         except zlib.error:

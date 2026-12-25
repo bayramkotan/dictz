@@ -40,6 +40,24 @@ from .store import JsonFile
 HISTORY_LIMIT = 500
 
 
+def space_needed(files: list[dict]) -> int:
+    """Room for the downloads and, for an archive, what comes out of it (0.4.4)."""
+    return sum(int(f.get("size") or 0) * (4 if f.get("archive") or archive_of(f["name"]) else 1) for f in files)
+
+
+def check_space(folder: Path, need: int) -> None:
+    """Say it before the download, not when the disk is full in the middle of it."""
+    if need <= 0:
+        return
+    try:
+        free = shutil.disk_usage(folder).free
+    except OSError:
+        return
+    if free < need:
+        raise InstallError(f"not enough room on the disk: about {need / 1048576:.0f} MB needed, "
+                           f"{free / 1048576:.0f} MB free")
+
+
 class InstallError(Exception):
     pass
 
@@ -297,6 +315,11 @@ class Installer:
         staging = folder.with_name(folder.name + ".new")
         shutil.rmtree(staging, ignore_errors=True)
         staging.mkdir(parents=True, exist_ok=True)
+        try:
+            check_space(staging, space_needed(files))
+        except InstallError:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
         total = sum(int(f.get("size") or 0) for f in files)
         done_before = 0
         hashes: dict[str, str] = {}

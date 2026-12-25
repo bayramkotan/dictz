@@ -45,3 +45,4 @@
 *.slob binary
 *.idx binary
 *.syn binary
+*.zim binary

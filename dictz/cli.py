@@ -356,7 +356,12 @@ def cmd_fuzzy(ctx: Ctx, args) -> int:
 def cmd_random(ctx: Ctx, args) -> int:
     names = ctx.resolve_names([args.dict]) if args.dict else None
     qm = ctx.qm(names)
-    e = qm.random_entry(names[0] if names else None)
+    if args.day:
+        from datetime import date
+
+        e = qm.word_of_day(date.today().toordinal())
+    else:
+        e = qm.random_entry(names[0] if names else None)
     if e is None:
         print("No dictionaries.", file=sys.stderr)
         return 1
@@ -720,10 +725,11 @@ def cmd_dump(ctx: Ctx, args) -> int:
 
 def _forms(p, word: str) -> list[str]:
     """Base forms and other alphabets of ``word`` the settings ask for."""
-    from .core import translit
+    from .core import chinese, translit
     from .core.morph import Morphology
 
-    out = translit.alternatives(word, [c for c in p["morphology.transliteration"] if c.strip()])
+    out = chinese.alternatives(word)
+    out += translit.alternatives(word, [c for c in p["morphology.transliteration"] if c.strip()])
     if p["morphology.enabled"]:
         out += Morphology(list(p["morphology.folders"]), bool(p["morphology.builtin"]),
                           list(p["morphology.disabled"])).forms(word)
@@ -941,6 +947,8 @@ def cmd_favorites(ctx: Ctx, args) -> int:
     if action == "add":
         for w in args.words:
             ctx.history.add_favorite(w)
+            if args.folder is not None:
+                ctx.history.set_folder(w, args.folder)
             print(f"added: {w}")
     elif action == "remove":
         for w in args.words:
@@ -949,8 +957,16 @@ def cmd_favorites(ctx: Ctx, args) -> int:
     elif action == "clear":
         ctx.history.clear_favorites()
         print("favorites cleared")
+    elif action == "folders":
+        rows = ctx.history.folders()
+        if args.json:
+            _print_json([{"name": f, "words": n} for f, n in rows])
+        else:
+            for f, n in rows:
+                print(f"{f}  ({n})")
     else:
-        words = ctx.history.favorites(args.limit)
+        words = (ctx.history.favorites(args.limit) if args.folder is None
+                 else ctx.history.favorites_in(args.folder, args.limit))
         if args.json:
             _print_json(words)
         else:
@@ -1147,7 +1163,7 @@ _dictz() {{
             local IFS=$'\\n'
             COMPREPLY=( $(compgen -W "$(dictz dicts --names 2>/dev/null)" -- "$cur") ) ;;
         config) COMPREPLY=( $(compgen -W "list get set reset path export import" -- "$cur") ) ;;
-        favorites|fav) COMPREPLY=( $(compgen -W "list add remove clear export import" -- "$cur") ) ;;
+        favorites|fav) COMPREPLY=( $(compgen -W "list add remove folders clear export import" -- "$cur") ) ;;
         completion) COMPREPLY=( $(compgen -W "bash zsh fish powershell" -- "$cur") ) ;;
         watch) COMPREPLY=( $(compgen -W "on off toggle status" -- "$cur") ) ;;
         shortcut) COMPREPLY=( $(compgen -W "--remove --desktop-only --menu-only" -- "$cur") ) ;;
@@ -1171,7 +1187,7 @@ _dictz() {{
     case "${{words[2]}}" in
         enable|disable|remove|rm|move|info|reindex|dump) compadd -- ${{(f)"$(dictz dicts --names 2>/dev/null)"}} ;;
         config) compadd -- list get set reset path export import ;;
-        favorites|fav) compadd -- list add remove clear export import ;;
+        favorites|fav) compadd -- list add remove folders clear export import ;;
         completion) compadd -- bash zsh fish powershell ;;
         watch) compadd -- on off toggle status ;;
         shortcut) compadd -- --remove --desktop-only --menu-only ;;
@@ -1193,7 +1209,7 @@ compdef _dictz dictz dct
                      "-a '(dictz dicts --names 2>/dev/null)'")
         lines.append("complete -c dictz -n '__fish_seen_subcommand_from config' "
                      "-a 'list get set reset path export import'")
-        lines.append("complete -c dictz -n '__fish_seen_subcommand_from favorites fav' -a 'list add remove clear export import'")
+        lines.append("complete -c dictz -n '__fish_seen_subcommand_from favorites fav' -a 'list add remove folders clear export import'")
         lines.append("complete -c dictz -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish powershell'")
         lines.append("complete -c dictz -n '__fish_seen_subcommand_from watch' -a 'on off toggle status'")
         lines.append("complete -c dictz -n '__fish_seen_subcommand_from shortcut' -l remove -l desktop-only -l menu-only")
@@ -1440,6 +1456,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     rd = add("random")
     rd.add_argument("-d", "--dict", metavar="NAME")
+    rd.add_argument("--day", action="store_true", help="the word of the day: the same one until midnight")
     rd.add_argument("--json", action="store_true")
     rd.add_argument("--no-color", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
 
@@ -1530,8 +1547,9 @@ def build_parser() -> argparse.ArgumentParser:
                     help="file format (default: from the file name)")
 
     fv = add("favorites", ["fav"])
-    fv.add_argument("action", nargs="?", choices=["list", "add", "remove", "clear", "export", "import"])
+    fv.add_argument("action", nargs="?", choices=["list", "add", "remove", "folders", "clear", "export", "import"])
     fv.add_argument("words", nargs="*", metavar="WORD|FILE")
+    fv.add_argument("--folder", metavar="NAME", help="list / add: only in this folder (an existing word moves there)")
     fv.add_argument("-F", "--format", choices=["txt", "csv", "tsv", "json", "html", "md"],
                     help="file format for export / import (default: from the file name)")
     fv.add_argument("-n", "--limit", type=int, default=500, metavar="N")
@@ -1613,7 +1631,7 @@ def is_bare_word(first: str) -> bool:
     if not first.strip() or first.startswith("-") or first in COMMAND_NAMES:
         return False
     low = first.lower()
-    if low.endswith((".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".slob", ".index", ".zip")) or "/" in first or "\\" in first:
+    if low.endswith((".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".slob", ".zim", ".index", ".zip")) or "/" in first or "\\" in first:
         return False
     return not Path(first).exists()
 

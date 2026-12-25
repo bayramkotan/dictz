@@ -15,7 +15,7 @@ use crate::{articles, fulltext};
 /// One thing that is wrong.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Problem {
-    /// moved | missing | damaged | leftover | database
+    /// moved | missing | damaged | duplicate | leftover | database
     pub kind: &'static str,
     /// The dictionary or file.
     pub name: String,
@@ -71,6 +71,38 @@ fn damaged(db: &Path) -> bool {
     check().map(|s| s != "ok").unwrap_or(true)
 }
 
+fn start(path: &Path) -> Vec<u8> {
+    use std::io::Read;
+    let mut out = Vec::new();
+    if let Ok(f) = std::fs::File::open(path) {
+        let _ = f.take(65536).read_to_end(&mut out);
+    }
+    out
+}
+
+/// The dictionary of `before` that `r` repeats: as many words, and the same
+/// name or the same file (0.4.4).
+fn twin<'a>(r: &DictionaryRow, before: &'a [DictionaryRow]) -> Option<&'a DictionaryRow> {
+    if !r.enabled || r.word_count == 0 {
+        return None;
+    }
+    let base = |x: &DictionaryRow| {
+        let n = x.name.trim_end();
+        let cut = n
+            .strip_suffix(')')
+            .and_then(|s| s.rsplit_once(" ("))
+            .filter(|(_, k)| !k.is_empty() && k.chars().all(|c| c.is_ascii_digit()))
+            .map_or(n, |(b, _)| b);
+        cut.trim().to_lowercase()
+    };
+    before.iter().find(|b| {
+        b.enabled
+            && b.word_count == r.word_count
+            && b.path.exists()
+            && (base(b) == base(r) || start(&b.path) == start(&r.path))
+    })
+}
+
 /// Everything wrong with the data folder, in list order. `deep` also reads
 /// the databases through.
 pub fn check_data(
@@ -81,9 +113,18 @@ pub fn check_data(
 ) -> Vec<Problem> {
     let mut out = Vec::new();
     let known: HashSet<String> = rows.iter().map(|r| norm_path(&r.path)).collect();
-    for r in rows {
+    for (i, r) in rows.iter().enumerate() {
         let id = path_id(&r.path);
         if r.path.exists() {
+            if let Some(t) = twin(r, &rows[..i]) {
+                out.push(Problem {
+                    kind: "duplicate",
+                    name: r.name.clone(),
+                    detail: format!("the same as {}", t.name),
+                    fix: "switch it off".into(),
+                    target: r.name.clone(),
+                });
+            }
             let store = articles::store_path(data_dir, &id);
             if deep && store.is_file() && damaged(&store) {
                 out.push(Problem {
@@ -181,6 +222,7 @@ pub fn fix_data(data_dir: &Path, index: &IndexStore, p: &Problem) -> bool {
             index.forget_stamp(&p.name);
             true
         }
+        "duplicate" => index.set_enabled(&p.name, false).is_ok(),
         "leftover" => std::fs::remove_file(&p.target).is_ok(),
         _ => false,
     }

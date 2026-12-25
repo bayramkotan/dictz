@@ -108,6 +108,14 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "learn",
         "learn words by topic: 28 languages, lessons, days in a row",
     ),
+    (
+        "view",
+        "how one dictionary's articles look: folded, pictures, size, font, a note",
+    ),
+    (
+        "report",
+        "what a problem report says about this computer (nothing is sent)",
+    ),
     ("help", "show help"),
 ];
 
@@ -198,7 +206,7 @@ pub fn is_bare_word(first: &str) -> bool {
     }
     let low = first.to_lowercase();
     let file = [
-        ".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".slob", ".index", ".zip",
+        ".ifo", ".dsl", ".dz", ".bgl", ".xdxf", ".mdx", ".slob", ".zim", ".index", ".zip",
     ]
     .iter()
     .any(|e| low.ends_with(e));
@@ -272,6 +280,9 @@ enum Cmd {
     Random {
         #[arg(short = 'd', long = "dict", value_name = "NAME")]
         dict: Option<String>,
+        /// the word of the day: the same one until midnight
+        #[arg(long)]
+        day: bool,
         #[arg(long)]
         json: bool,
     },
@@ -463,6 +474,9 @@ enum Cmd {
         action: Option<FavAction>,
         #[arg(value_name = "WORD|FILE")]
         words: Vec<String>,
+        /// list / add: only in this folder (an existing word moves there)
+        #[arg(long, value_name = "NAME")]
+        folder: Option<String>,
         #[arg(short = 'n', long, default_value_t = 500, value_name = "N")]
         limit: usize,
         #[arg(long)]
@@ -601,6 +615,7 @@ enum FavAction {
     List,
     Add,
     Remove,
+    Folders,
     Clear,
     Export,
     Import,
@@ -1347,7 +1362,8 @@ fn cli_forms(p: &crate::settings::Preferences, word: &str) -> Vec<String> {
         .into_iter()
         .filter(|c| !c.trim().is_empty())
         .collect();
-    let mut out = crate::translit::alternatives(word, &codes);
+    let mut out = crate::chinese::alternatives(word);
+    out.extend(crate::translit::alternatives(word, &codes));
     if p.bool("morphology.enabled") {
         let m = crate::morph::Morphology::new(
             &p.list("morphology.folders"),
@@ -1380,10 +1396,11 @@ fn export_import(
             h.favorite_items(1_000_000)
                 .unwrap_or_default()
                 .into_iter()
-                .map(|(w, t, n)| Record {
+                .map(|(w, t, n, f)| Record {
                     word: w,
                     time: t,
                     note: Some(n),
+                    folder: Some(f),
                     ..Default::default()
                 })
                 .collect()
@@ -1434,7 +1451,14 @@ fn export_import(
         h.import_favorites(
             &recs
                 .iter()
-                .map(|r| (r.word.clone(), r.time, r.note.clone().unwrap_or_default()))
+                .map(|r| {
+                    (
+                        r.word.clone(),
+                        r.time,
+                        r.note.clone().unwrap_or_default(),
+                        r.folder.clone().unwrap_or_default(),
+                    )
+                })
                 .collect::<Vec<_>>(),
         )
     } else {
@@ -1780,10 +1804,15 @@ fn cmd_langs(
     0
 }
 
-fn cmd_random(ctx: &mut Ctx, dict: Option<String>, as_json: bool, out: &Out) -> i32 {
+fn cmd_random(ctx: &mut Ctx, dict: Option<String>, day: bool, as_json: bool, out: &Out) -> i32 {
     let names = dict.map(|d| ctx.resolve_names(&[d]));
     let qm = ctx.qm(names.clone(), true);
-    let Some(e) = qm.random_entry(names.as_ref().map(|n| n[0].as_str())) else {
+    let found = if day {
+        qm.word_of_day(crate::course::today())
+    } else {
+        qm.random_entry(names.as_ref().map(|n| n[0].as_str()))
+    };
+    let Some(e) = found else {
         eprintln!("No dictionaries.");
         return 1;
     };
@@ -2469,6 +2498,7 @@ fn cmd_doctor(ctx: &mut Ctx, fix: bool, dry_run: bool, as_json: bool, out: &Out)
         let i = crate::updater::detect_install();
         let kind = match i.kind {
             crate::updater::InstallKind::Cargo => "cargo",
+            crate::updater::InstallKind::Deb => "deb",
             crate::updater::InstallKind::Portable => "portable",
         };
         println!("  install      {} — {}", kind, i.detail);
@@ -2701,7 +2731,7 @@ pub fn run(args: Vec<String>) -> Outcome {
             cutoff,
             json,
         }) => cmd_fuzzy(&mut ctx, word, limit, cutoff, json),
-        Some(Cmd::Random { dict, json }) => cmd_random(&mut ctx, dict, json, &out),
+        Some(Cmd::Random { dict, day, json }) => cmd_random(&mut ctx, dict, day, json, &out),
         Some(Cmd::Dicts {
             json,
             names,
@@ -2851,6 +2881,7 @@ pub fn run(args: Vec<String>) -> Outcome {
         Some(Cmd::Favorites {
             action,
             words,
+            folder,
             limit,
             json,
             format,
@@ -2879,6 +2910,9 @@ pub fn run(args: Vec<String>) -> Outcome {
                 FavAction::Add => {
                     for w in words {
                         let _ = h.add_favorite(&w);
+                        if let Some(f) = &folder {
+                            let _ = h.set_folder(&w, f);
+                        }
                         println!("added: {}", w);
                     }
                 }
@@ -2892,8 +2926,26 @@ pub fn run(args: Vec<String>) -> Outcome {
                     let _ = h.clear_favorites();
                     println!("favorites cleared");
                 }
+                FavAction::Folders => {
+                    let rows = h.folders().unwrap_or_default();
+                    if json {
+                        let rows: Vec<Value> = rows
+                            .iter()
+                            .map(|(f, n)| json!({"name": f, "words": n}))
+                            .collect();
+                        print_json(&json!(rows));
+                    } else {
+                        for (f, n) in rows {
+                            println!("{f}  ({n})");
+                        }
+                    }
+                }
                 FavAction::List => {
-                    let ws = h.favorites(limit).unwrap_or_default();
+                    let ws = match &folder {
+                        Some(f) => h.favorites_in(f, limit),
+                        None => h.favorites(limit),
+                    }
+                    .unwrap_or_default();
                     if json {
                         print_json(&json!(ws));
                     } else {

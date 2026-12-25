@@ -62,6 +62,13 @@ pub enum Def {
 }
 
 impl Def {
+    /// The default is an empty text (a colour: the theme's).
+    pub fn is_empty_text(&self) -> bool {
+        matches!(self, Self::Str(""))
+    }
+}
+
+impl Def {
     /// As a JSON value.
     pub fn value(&self) -> Value {
         match *self {
@@ -367,11 +374,71 @@ pub static SCHEMA: &[Setting] = &[
         choices: &[],
     },
     Setting {
+        key: "article.style",
+        kind: Kind::Choice,
+        default: Def::Str("standard"),
+        label: "Makale düzeni",
+        help: "Satır aralığını, başlık büyüklüğünü ve boşlukları birlikte ayarlar; Kitap tırnaklı yazı tipi kullanır.",
+        min: None,
+        max: None,
+        choices: &[("standard", "Standart"), ("compact", "Sıkışık"), ("airy", "Ferah"), ("book", "Kitap")],
+    },
+    Setting {
         key: "article.font_family",
         kind: Kind::Str,
         default: Def::Str(""),
         label: "Makale yazı tipi",
         help: "Boş = arayüz yazı tipi. Rust sürümünde yazı tipi adı veya dosya yolu.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "article.font_arabic",
+        kind: Kind::Str,
+        default: Def::Str(""),
+        label: "Arap harfleri için yazı tipi",
+        help: "Boş = makale yazı tipi.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "article.font_cjk",
+        kind: Kind::Str,
+        default: Def::Str(""),
+        label: "Çince, Japonca, Korece için yazı tipi",
+        help: "Boş = makale yazı tipi.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "article.font_cyrillic",
+        kind: Kind::Str,
+        default: Def::Str(""),
+        label: "Kiril ve Yunan harfleri için yazı tipi",
+        help: "Boş = makale yazı tipi.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "article.font_indic",
+        kind: Kind::Str,
+        default: Def::Str(""),
+        label: "Hint yazıları için yazı tipi",
+        help: "Boş = makale yazı tipi.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "article.font_hebrew",
+        kind: Kind::Str,
+        default: Def::Str(""),
+        label: "İbrani harfleri için yazı tipi",
+        help: "Boş = makale yazı tipi.",
         min: None,
         max: None,
         choices: &[],
@@ -464,6 +531,56 @@ pub static SCHEMA: &[Setting] = &[
         help: "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır",
         min: Some(0.0),
         max: Some(4000.0),
+        choices: &[],
+    },
+    Setting {
+        key: "article.background",
+        kind: Kind::Color,
+        default: Def::Str(""),
+        label: "Makale arka planı",
+        help: "Boş = temanın rengi.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "article.text_color",
+        kind: Kind::Color,
+        default: Def::Str(""),
+        label: "Makale yazı rengi",
+        help: "Boş = temanın rengi.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "article.headword_color",
+        kind: Kind::Color,
+        default: Def::Str(""),
+        label: "Başlık kelime rengi",
+        help: "Boş = temanın rengi.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "article.link_color",
+        kind: Kind::Color,
+        default: Def::Str(""),
+        label: "Bağlantı rengi",
+        help: "Boş = temanın rengi.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "article.example_color",
+        kind: Kind::Color,
+        default: Def::Str(""),
+        label: "Örnek cümle rengi",
+        help: "Boş = temanın rengi.",
+        min: None,
+        max: None,
         choices: &[],
     },
     Setting {
@@ -1397,6 +1514,16 @@ pub static SCHEMA: &[Setting] = &[
         choices: &[],
     },
     Setting {
+        key: "anki.sound",
+        kind: Kind::Bool,
+        default: Def::Bool(true),
+        label: "Kartın arkasına telaffuzu da koy",
+        help: "",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
         key: "anki.allow_duplicates",
         kind: Kind::Bool,
         default: Def::Bool(false),
@@ -1417,6 +1544,7 @@ pub fn state_defaults() -> Vec<(&'static str, Value)> {
         ("state.open_tabs", Value::Array(Vec::new())),
         ("state.current_tab", Value::from(0)),
         // the From / To filter of the dictionary bar (0.3.3); "" = any language
+        ("state.toured", Value::from(false)),
         ("state.pair_from", Value::from("")),
         ("state.pair_to", Value::from("")),
         ("state.pair_both", Value::from(false)),
@@ -1510,7 +1638,12 @@ pub fn coerce(s: &Setting, value: &Value) -> Result<Value, String> {
         }
         Kind::Color => {
             let t = value.as_str().unwrap_or("").trim().to_string();
-            if t.len() == 7 && t.starts_with('#') && t[1..].bytes().all(|b| b.is_ascii_hexdigit()) {
+            if t.is_empty() && matches!(s.default, Def::Str("")) {
+                Ok(Value::from("")) // the theme's colour
+            } else if t.len() == 7
+                && t.starts_with('#')
+                && t[1..].bytes().all(|b| b.is_ascii_hexdigit())
+            {
                 Ok(Value::from(t.to_lowercase()))
             } else {
                 Err(format!(

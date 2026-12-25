@@ -112,8 +112,21 @@ SCHEMA: list[Setting] = [
     Setting("appearance.show_statusbar", "bool", True, "Durum çubuğunu göster"),
     Setting("appearance.tab_title_length", "int", 28, "Sekme başlığı en fazla", "karakter", min=8, max=80),
     # ------------------------------------------------------------- article
+    Setting("article.style", "choice", "standard", "Makale düzeni",
+            "Satır aralığını, başlık büyüklüğünü ve boşlukları birlikte ayarlar; Kitap tırnaklı yazı tipi kullanır.",
+            choices=(("standard", "Standart"), ("compact", "Sıkışık"), ("airy", "Ferah"), ("book", "Kitap"))),
     Setting("article.font_family", "str", "", "Makale yazı tipi",
             "Boş = arayüz yazı tipi. Rust sürümünde yazı tipi adı veya dosya yolu."),
+    Setting("article.font_arabic", "str", "", "Arap harfleri için yazı tipi",
+            "Boş = makale yazı tipi."),
+    Setting("article.font_cjk", "str", "", "Çince, Japonca, Korece için yazı tipi",
+            "Boş = makale yazı tipi."),
+    Setting("article.font_cyrillic", "str", "", "Kiril ve Yunan harfleri için yazı tipi",
+            "Boş = makale yazı tipi."),
+    Setting("article.font_indic", "str", "", "Hint yazıları için yazı tipi",
+            "Boş = makale yazı tipi."),
+    Setting("article.font_hebrew", "str", "", "İbrani harfleri için yazı tipi",
+            "Boş = makale yazı tipi."),
     Setting("article.font_size", "int", 15, "Makale yazı boyutu", min=8, max=48),
     Setting("article.line_spacing", "float", 1.45, "Satır aralığı", min=1.0, max=3.0),
     Setting("article.headword_scale", "float", 1.2, "Başlık kelime büyüklüğü",
@@ -129,6 +142,11 @@ SCHEMA: list[Setting] = [
     # key article.max_image_height, 240 px, made them small; it is not read)
     Setting("article.image_height", "int", 0, "Resim en fazla yüksekliği",
             "piksel; 0 = resmin kendi boyutu (GoldenDict gibi), yalnızca makale genişliğine sığdırılır", min=0, max=4000),
+    Setting("article.background", "color", "", "Makale arka planı", "Boş = temanın rengi."),
+    Setting("article.text_color", "color", "", "Makale yazı rengi", "Boş = temanın rengi."),
+    Setting("article.headword_color", "color", "", "Başlık kelime rengi", "Boş = temanın rengi."),
+    Setting("article.link_color", "color", "", "Bağlantı rengi", "Boş = temanın rengi."),
+    Setting("article.example_color", "color", "", "Örnek cümle rengi", "Boş = temanın rengi."),
     Setting("article.highlight_color", "color", "#facc15", "Sayfada bul vurgu rengi"),
     Setting("article.double_click", "choice", "search", "Makalede çift tıklayınca",
             "Çift tıklanan kelime aranır (kalemler → kalem, books → book: kök bulma açıksa).",
@@ -297,6 +315,7 @@ SCHEMA: list[Setting] = [
     Setting("anki.front_field", "str", "Front", "Ön yüz alanı"),
     Setting("anki.back_field", "str", "Back", "Arka yüz alanı"),
     Setting("anki.tags", "str", "dictz", "Etiketler", "Boşlukla ayrılır."),
+    Setting("anki.sound", "bool", True, "Kartın arkasına telaffuzu da koy"),
     Setting("anki.allow_duplicates", "bool", False, "Aynı kartı yeniden eklemeye izin ver"),
 ]
 
@@ -309,6 +328,7 @@ STATE_DEFAULTS: dict[str, Any] = {
     "state.open_tabs": [],
     "state.current_tab": 0,
     # the From / To filter of the dictionary bar (0.3.3); "" = any language
+    "state.toured": False,  # the first-run questions were shown
     "state.pair_from": "",
     "state.pair_to": "",
     "state.pair_both": False,
@@ -373,6 +393,8 @@ def coerce(setting: Setting, value: Any) -> Any:
         return str(value)
     if k == "color":
         v = str(value).strip()
+        if not v and setting.default == "":
+            return ""  # the theme's colour
         if len(v) == 7 and v.startswith("#") and all(c in "0123456789abcdefABCDEF" for c in v[1:]):
             return v.lower()
         raise ValueError(f"{setting.key}: expected #rrggbb, got {value!r}")

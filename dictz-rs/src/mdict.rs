@@ -314,8 +314,7 @@ impl MdictFile {
         let mut n4 = [0u8; 4];
         fh.read_exact(&mut n4).map_err(DictzError::Io)?;
         let n = u32::from_be_bytes(n4) as usize;
-        let mut raw = vec![0u8; n];
-        fh.read_exact(&mut raw).map_err(DictzError::Io)?;
+        let raw = Self::read_n(&mut fh, n)?;
         let info = header(&raw);
         fh.read_exact(&mut n4).map_err(DictzError::Io)?;
         let version: f64 = info
@@ -364,8 +363,14 @@ impl MdictFile {
     }
 
     fn read_n(fh: &mut std::fs::File, n: usize) -> Result<Vec<u8>, DictzError> {
-        let mut v = vec![0u8; n];
-        fh.read_exact(&mut v).map_err(DictzError::Io)?;
+        // a damaged file may ask for more than it has: never allocate `n` first
+        let mut v = Vec::new();
+        fh.take(n as u64)
+            .read_to_end(&mut v)
+            .map_err(DictzError::Io)?;
+        if v.len() < n {
+            return Err(DictzError::Malformed("the MDict file ends early".into()));
+        }
         Ok(v)
     }
 
@@ -403,6 +408,9 @@ impl MdictFile {
         let mut sizes = Vec::new();
         let mut i = 0usize;
         for _ in 0..nblocks {
+            if i >= info.len() {
+                break;
+            }
             i += w;
             for _ in 0..2 {
                 if v2 {
@@ -423,7 +431,7 @@ impl MdictFile {
         let mut keys = Vec::new();
         let mut pos = 0usize;
         for comp in sizes {
-            let end = (pos + comp as usize).min(blocks.len());
+            let end = pos.saturating_add(comp as usize).min(blocks.len());
             let raw = block(&blocks[pos..end])?;
             pos = end;
             let mut j = 0usize;
@@ -461,12 +469,12 @@ impl MdictFile {
         let info = Self::read_n(fh, info_size as usize)?;
         let mut file_at = fh.stream_position().map_err(DictzError::Io)?;
         let mut dec_at = 0u64;
-        for b in 0..nblocks as usize {
+        for b in 0..(nblocks as usize).min(info.len() / (2 * w)) {
             let comp = self.num(&info, b * 2 * w);
             let dec = self.num(&info, b * 2 * w + w);
             self.blocks.push((file_at, comp, dec_at, dec));
-            file_at += comp;
-            dec_at += dec;
+            file_at = file_at.saturating_add(comp);
+            dec_at = dec_at.saturating_add(dec);
         }
         self.total = dec_at;
         let mut ends: Vec<u64> = self.keys.iter().map(|k| k.0).collect();
@@ -483,7 +491,7 @@ impl MdictFile {
         let mut out = Vec::new();
         let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
         for (k, &(file_at, comp, start, size)) in self.blocks.iter().enumerate() {
-            if start + size <= offset || start >= end {
+            if start.saturating_add(size) <= offset || start >= end {
                 continue;
             }
             let hit = matches!(cache.as_ref(), Some((c, _)) if *c == k);
@@ -491,8 +499,8 @@ impl MdictFile {
                 let data = std::fs::File::open(&self.path)
                     .and_then(|mut fh| {
                         fh.seek(SeekFrom::Start(file_at))?;
-                        let mut v = vec![0u8; comp as usize];
-                        fh.read_exact(&mut v)?;
+                        let mut v = Vec::new();
+                        fh.take(comp).read_to_end(&mut v)?;
                         Ok(v)
                     })
                     .ok()

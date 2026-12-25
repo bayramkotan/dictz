@@ -48,6 +48,7 @@ pub mod autostart;
 pub mod babylon;
 #[cfg(feature = "center")]
 pub mod center;
+pub mod chinese;
 #[cfg(feature = "cli")]
 pub mod cli;
 #[cfg(feature = "center")]
@@ -56,6 +57,8 @@ pub mod course;
 pub mod desktop;
 pub mod dictdata;
 pub mod dictident;
+#[cfg(feature = "center")]
+pub mod dictserve;
 pub mod dsl;
 #[cfg(feature = "cli")]
 pub mod entry;
@@ -73,6 +76,8 @@ pub mod icon;
 pub mod index;
 pub mod instance;
 pub mod loading;
+/// Article styles and per-dictionary looks.
+pub mod look;
 pub mod matching;
 pub mod mdict;
 pub mod media;
@@ -83,6 +88,7 @@ pub mod query;
 pub mod registry;
 #[cfg(feature = "center")]
 pub mod repair;
+pub mod report;
 pub mod scancache;
 pub mod scantext;
 pub mod selftest;
@@ -104,6 +110,8 @@ pub mod translit;
 pub mod updater;
 pub mod voices;
 mod wordtable;
+/// ZIM files (Kiwix).
+pub mod zim;
 
 #[cfg(feature = "gui")]
 pub mod gui;
@@ -255,6 +263,12 @@ pub trait Dictionary: Send {
 
     /// Definition of an indexed headword.
     fn definition(&self, headword: &str) -> Option<String>;
+
+    /// Where the article is in the dictionary file, for formats too big to
+    /// copy into the article store (ZIM); `None`: the article itself is kept.
+    fn reference(&self, _headword: &str) -> Option<String> {
+        None
+    }
 
     /// Release the in-memory data.
     fn close(&mut self);

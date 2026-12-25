@@ -48,7 +48,8 @@ impl DictzApp {
     }
 
     pub(super) fn alt_forms(&self, word: &str) -> Vec<String> {
-        let mut out = crate::translit::alternatives(word, &self.translit);
+        let mut out = crate::chinese::alternatives(word); // 漢語 ↔ 汉语
+        out.extend(crate::translit::alternatives(word, &self.translit));
         if let Some(m) = &self.morph {
             out.extend(m.forms(word));
         }
@@ -314,12 +315,39 @@ impl DictzApp {
             tags: p.str("anki.tags"),
             allow_duplicates: p.bool("anki.allow_duplicates"),
         };
+        let sound = p
+            .bool("anki.sound")
+            .then(|| self.anki_sound(&front))
+            .flatten();
         let tx = self.anki_tx.clone();
         let back = crate::anki::note_back(&back);
         std::thread::spawn(move || {
-            let err = crate::anki::add_note(&s, &front, &back);
+            let err = crate::anki::add_note(
+                &s,
+                &front,
+                &back,
+                sound.as_ref().map(|(n, d)| (n.as_str(), d.as_slice())),
+            );
             let _ = tx.send((front, err));
         });
+    }
+
+    /// The first sound the dictionaries on this computer have for `word`.
+    fn anki_sound(&self, word: &str) -> Option<(String, Vec<u8>)> {
+        for e in self.qm.search_in(word, true, None, Some(20)) {
+            let Some(m) = self.qm.media(&e.dictionary_id) else {
+                continue;
+            };
+            for (name, _) in crate::html::article_sounds(&e.definition) {
+                if name.contains("://") {
+                    continue;
+                }
+                if let Some(d) = m.read(&name).filter(|d| !d.is_empty()) {
+                    return Some((name, d));
+                }
+            }
+        }
+        None
     }
 
     // ------------------------------------------------------------ export / import
@@ -342,10 +370,11 @@ impl DictzApp {
             h.favorite_items(1_000_000)
                 .unwrap_or_default()
                 .into_iter()
-                .map(|(w, t, n)| Record {
+                .map(|(w, t, n, f)| Record {
                     word: w,
                     time: t,
                     note: Some(n),
+                    folder: Some(f),
                     ..Default::default()
                 })
                 .collect()
@@ -429,7 +458,14 @@ impl DictzApp {
                 .import_favorites(
                     &recs
                         .iter()
-                        .map(|r| (r.word.clone(), r.time, r.note.clone().unwrap_or_default()))
+                        .map(|r| {
+                            (
+                                r.word.clone(),
+                                r.time,
+                                r.note.clone().unwrap_or_default(),
+                                r.folder.clone().unwrap_or_default(),
+                            )
+                        })
                         .collect::<Vec<_>>(),
                 )
                 .unwrap_or(0),

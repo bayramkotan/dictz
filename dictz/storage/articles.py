@@ -23,7 +23,8 @@ Tables::
     synonyms(id INTEGER PRIMARY KEY, word TEXT, folded TEXT, target TEXT)
 
 ``folded`` is ``word.lower()``; ``z = 1`` means ``body`` is zlib-compressed
-UTF-8, ``z = 0`` plain UTF-8. ``synonyms`` (since v0.2.0; a store without it
+UTF-8, ``z = 0`` plain UTF-8, ``z = 2`` the number of an entry of the
+dictionary file itself (ZIM: too big to copy, read when shown). ``synonyms`` (since v0.2.0; a store without it
 has none) holds StarDict's ``.syn`` — "went" → the article of "go" — in
 ``parsers.base.sort_synonyms`` order; a word that is not a headword is looked
 up there before the prefix step.
@@ -111,7 +112,11 @@ def _pack(text: str) -> tuple[int, bytes]:
     return (1, packed) if len(packed) < len(raw) else (0, raw)
 
 
-def _unpack(z: int, body: bytes) -> str:
+def _unpack(z: int, body: bytes, source: Path | None = None) -> str:
+    if z == 2:
+        from ..parsers.zim import zim_article
+
+        return zim_article(source, bytes(body).decode("ascii", "replace")) if source is not None else ""
     data = zlib.decompress(body) if z else body
     return data.decode("utf-8", errors="replace")
 
@@ -162,9 +167,11 @@ def build(dictionary: Dictionary, store: Path | str, builder: str = "python",
         con.execute("PRAGMA synchronous=OFF")
         con.executescript(_SCHEMA)
         rows = []
-        for e in dictionary.iter_entries():
-            z, body = _pack(e.definition)
-            rows.append((e.headword, e.headword.lower(), z, body))
+        ref = getattr(dictionary, "reference", None)  # ZIM: only where the article is
+        words = (((w, 2, ref(w).encode()) for w in dictionary.headwords()) if ref is not None
+                 else ((e.headword, *_pack(e.definition)) for e in dictionary.iter_entries()))
+        for word, z, body in words:
+            rows.append((word, word.lower(), z, body))
             if len(rows) >= 5000:
                 con.executemany("INSERT INTO articles (word, folded, z, body) VALUES (?, ?, ?, ?)", rows)
                 count += len(rows)
@@ -263,7 +270,7 @@ class StoredDictionary(Dictionary):
         return self._con.execute(sql, args).fetchall()
 
     def _entries(self, rows) -> list[DictionaryEntry]:
-        return [DictionaryEntry(headword=w, definition=_unpack(z, b), dictionary_id=self.metadata.name, score=1.0)
+        return [DictionaryEntry(headword=w, definition=_unpack(z, b, self.path), dictionary_id=self.metadata.name, score=1.0)
                 for w, z, b in rows]
 
     def lookup(self, word: str, exact: bool = True) -> list[DictionaryEntry]:
@@ -316,7 +323,7 @@ class StoredDictionary(Dictionary):
         assert self._con is not None
         cur = self._con.execute("SELECT word, z, body FROM articles ORDER BY id")
         for w, z, b in cur:
-            yield DictionaryEntry(headword=w, definition=_unpack(z, b), dictionary_id=self.metadata.name)
+            yield DictionaryEntry(headword=w, definition=_unpack(z, b, self.path), dictionary_id=self.metadata.name)
 
     def close(self) -> None:
         if self._con is not None:
@@ -326,4 +333,8 @@ class StoredDictionary(Dictionary):
         self._words = None
         self._syn = None
         self._has_syn = None
+        if self.metadata.format == "zim":
+            from ..parsers.zim import release
+
+            release(self.path)
         super().close()

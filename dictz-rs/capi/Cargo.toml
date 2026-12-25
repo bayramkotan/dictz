@@ -1,0 +1,15 @@
+[package]
+name = "dictz-capi"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The dictz engine as a C library (libdictz_capi.so / dictz_capi.dll)"
+license = "GPL-3.0-or-later"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+dictz = { path = "..", default-features = false, features = ["center"] }
+
+[workspace]
