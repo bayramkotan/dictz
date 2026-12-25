@@ -105,6 +105,8 @@ pub(super) struct Tools {
     convert: ConvertWin,
     own: OwnWin,
     repair: RepairWin,
+    /// The tab shown in the last frame.
+    tab: usize,
 }
 
 const FORMAT_NAMES: [&str; 7] = [
@@ -192,6 +194,46 @@ impl DictzApp {
     }
 
     /// Alt+0 = every dictionary, Alt+1 … 9 = the groups in order (0.4.4).
+    /// A tab remembers the group it was searched in: going back to it makes
+    /// that group the active one again (0.4.4).
+    pub(super) fn tab_group(&mut self) {
+        let names = self.tools.groups.names();
+        if let Some(c) = self.center.as_mut() {
+            c.groups.clone_from(&names);
+        }
+        let active = self.tools.groups.active.clone();
+        let at = self.current;
+        let moved = std::mem::replace(&mut self.tools.tab, at) != at;
+        let Some(tab) = self.tabs.get_mut(at) else {
+            return;
+        };
+        match &tab.group {
+            Some(g)
+                if moved
+                    && *g != active
+                    && !tab.word.is_empty()
+                    && (g.is_empty() || names.contains(g)) =>
+            {
+                let g = g.clone();
+                self.tools.groups.set_active(&g);
+                self.sync_group();
+            }
+            _ => tab.group = Some(active),
+        }
+    }
+
+    /// Put dictionaries into a group (the Dictionaries window's menu).
+    pub(super) fn add_to_group(&mut self, group: &str, names: &[String]) {
+        let ids: Vec<String> = names
+            .iter()
+            .map(|n| self.qm.dict_id(n))
+            .filter(|i| !i.is_empty())
+            .collect();
+        self.tools.groups.add(group, &ids);
+        self.sync_group();
+        self.rerun_current();
+    }
+
     pub(super) fn group_keys(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         use egui::Key;
         const KEYS: [Key; 10] = [
@@ -914,6 +956,7 @@ impl DictzApp {
                     ui.strong(tr("Anlam"));
                 });
                 let mut remove = None;
+                let mut media = None;
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .max_height((ui.available_height() - 44.0).max(80.0))
@@ -922,14 +965,43 @@ impl DictzApp {
                             let r = &mut o.rows[i];
                             ui.horizontal(|ui| {
                                 ui.add(egui::TextEdit::singleline(&mut r.0).desired_width(col));
-                                let w = (ui.available_width() - 34.0).max(60.0);
+                                let w = (ui.available_width() - 64.0).max(60.0);
                                 ui.add(egui::TextEdit::singleline(&mut r.1).desired_width(w));
+                                if super::uiicons::button(
+                                    ui,
+                                    "image",
+                                    &tr("Resim ya da ses ekle…"),
+                                    false,
+                                    true,
+                                )
+                                .clicked()
+                                {
+                                    media = Some(i);
+                                }
                                 if ui.small_button("✕").on_hover_text(tr("Sil")).clicked() {
                                     remove = Some(i);
                                 }
                             });
                         }
                     });
+                if let Some(i) = media {
+                    let pick = rfd::FileDialog::new()
+                        .add_filter(tr("Resim ya da ses"), convert::MEDIA_EXTS)
+                        .pick_file();
+                    if let Some(p) = pick {
+                        match convert::take_media(&p, &folder) {
+                            Ok(tag) => {
+                                let text = o.rows[i].1.trim_end().to_string();
+                                o.rows[i].1 = if text.is_empty() {
+                                    tag
+                                } else {
+                                    format!("{text}<br>{tag}")
+                                };
+                            }
+                            Err(e) => o.status = format!("{}: {e}", tr("Kaydedilemedi")),
+                        }
+                    }
+                }
                 if let Some(i) = remove {
                     o.rows.remove(i);
                 }

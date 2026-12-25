@@ -453,6 +453,8 @@ pub struct Filter {
     pub fmt: String,
     /// Only what dictz opens.
     pub supported_only: bool,
+    /// bilingual | monolingual | multilingual ("" = all).
+    pub kind: String,
 }
 
 /// Same rules as the Python edition's `matches`.
@@ -467,6 +469,9 @@ pub fn matches(e: &Entry, f: &Filter) -> bool {
         return false;
     }
     if !f.fmt.is_empty() && e.format != f.fmt {
+        return false;
+    }
+    if !f.kind.is_empty() && e.kind != f.kind {
         return false;
     }
     if f.supported_only && e.supported == Some(false) {

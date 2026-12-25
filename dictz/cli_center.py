@@ -72,6 +72,7 @@ def add_parsers(add) -> None:
     ca.add_argument("--license", default="all", choices=["all", "open", "free", "unknown", "nonfree"],
                     help="open = open licence, free = open or free to use")
     ca.add_argument("--format", dest="fmt", metavar="FORMAT", help="stardict, dsl, babylon, mdict, dictd …")
+    ca.add_argument("--kind", default="", choices=["bilingual", "monolingual", "multilingual"], help="only this kind")
     ca.add_argument("--supported", action="store_true", help="only what dictz opens today")
     ca.add_argument("--refresh", action="store_true", help="read the sources first")
     ca.add_argument("-n", "--limit", type=int, default=0, metavar="N")
@@ -123,7 +124,8 @@ def _prefs_http(ctx):
     from .center.net import Http
 
     p = ctx.prefs
-    return Http(timeout=float(p["center.timeout"]), proxy=str(p["center.proxy"]))
+    return Http(timeout=float(p["center.timeout"]), proxy=str(p["center.proxy"]),
+                limit=int(p["center.speed_limit"]))
 
 
 def _catalog(ctx):
@@ -332,7 +334,8 @@ def cmd_catalog(ctx, args) -> int:
         return 0
     filters = {"text": " ".join(rest), "src": langs.norm(args.src) if args.src else "",
                "dst": langs.norm(args.dst) if args.dst else "", "source": args.source or "",
-               "license": args.license, "fmt": (args.fmt or "").lower(), "supported_only": args.supported}
+               "license": args.license, "fmt": (args.fmt or "").lower(), "supported_only": args.supported,
+               "kind": args.kind}
     hits = cat.search(**filters)
     if args.limit:
         hits = hits[: args.limit]

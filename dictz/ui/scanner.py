@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QClipboard, QGuiApplication
 from PySide6.QtWidgets import QApplication
 
@@ -66,12 +66,22 @@ class ClipboardScanner(QObject):
             self.word_found.emit(word)
 
     def _selection_settled(self) -> None:
-        if not self.enabled or not self.prefs["scan.selection"] or self._own_window_active():
+        if not self.enabled or not self.prefs["scan.selection"] or self._own_window_active() \
+                or not self.key_held():
             return
         text = QGuiApplication.clipboard().text(QClipboard.Mode.Selection)
         word = clean_scan_text(text, int(self.prefs["scan.max_length"]))
         if word is not None:
             self.word_found.emit(word)
+
+    def key_held(self) -> bool:
+        """Is the key of ``scan.modifier`` held ("" = none is asked for)? Only
+        X11 tells about other programs' keys; elsewhere it is not asked."""
+        want = {"ctrl": Qt.KeyboardModifier.ControlModifier, "alt": Qt.KeyboardModifier.AltModifier,
+                "shift": Qt.KeyboardModifier.ShiftModifier}.get(str(self.prefs["scan.modifier"]))
+        if want is None or QGuiApplication.platformName() != "xcb":
+            return True
+        return bool(QGuiApplication.queryKeyboardModifiers() & want)
 
     def clipboard_word(self) -> str | None:
         text = QGuiApplication.clipboard().text(QClipboard.Mode.Clipboard)

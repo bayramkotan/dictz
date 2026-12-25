@@ -753,6 +753,31 @@
   "help": "Yalnızca Linux: fareyle seçmek yeter (X11; Wayland'da masaüstüne bağlı)."
  },
  {
+  "key": "scan.modifier",
+  "kind": "choice",
+  "default": "",
+  "label": "Seçince ara: tuş",
+  "help": "Seçilen kelime yalnızca bu tuş basılıyken aranır.",
+  "choices": [
+   [
+    "",
+    "Tuş gerekmez"
+   ],
+   [
+    "ctrl",
+    "Ctrl"
+   ],
+   [
+    "alt",
+    "Alt"
+   ],
+   [
+    "shift",
+    "Shift"
+   ]
+  ]
+ },
+ {
   "key": "scan.double_copy_ms",
   "kind": "int",
   "default": 500,
@@ -1001,6 +1026,15 @@
   "default": "",
   "label": "Vekil sunucu (proxy)",
   "help": "Boş = sistemin ayarı; none = doğrudan; ya da http://sunucu:port"
+ },
+ {
+  "key": "center.speed_limit",
+  "kind": "int",
+  "default": 0,
+  "label": "İndirme hızı sınırı",
+  "help": "KB/sn, her indirme için; 0 = sınırsız.",
+  "min": 0,
+  "max": 1000000
  },
  {
   "key": "center.timeout",

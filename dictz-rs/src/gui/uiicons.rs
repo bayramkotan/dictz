@@ -23,6 +23,7 @@ const ICONS: &[(&str, &[u8])] = &[
     ("fullscreen", include_bytes!("../uiicons/fullscreen.png")),
     ("help", include_bytes!("../uiicons/help.png")),
     ("history", include_bytes!("../uiicons/history.png")),
+    ("image", include_bytes!("../uiicons/image.png")),
     ("info", include_bytes!("../uiicons/info.png")),
     ("license", include_bytes!("../uiicons/license.png")),
     ("link", include_bytes!("../uiicons/link.png")),

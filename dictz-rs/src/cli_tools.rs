@@ -126,6 +126,14 @@ pub enum ToolCmd {
         #[arg(long)]
         open: bool,
     },
+    /// words and disk space per dictionary, format and language pair
+    Stats {
+        /// give unused room in dictz's databases back to the disk
+        #[arg(long)]
+        compact: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// what a problem report says about this computer (nothing is sent)
     Report {
         /// open the page the report is sent from
@@ -157,6 +165,9 @@ pub enum ToolCmd {
         /// your note above its articles
         #[arg(long, value_name = "TEXT")]
         note: Option<String>,
+        /// language its headwords are read in (en, tr …; off = no speaker)
+        #[arg(long, value_name = "LANG")]
+        voice: Option<String>,
         /// back to the defaults
         #[arg(long)]
         clear: bool,
@@ -349,6 +360,7 @@ pub fn run(ctx: &mut Ctx, cmd: ToolCmd, out: &Out) -> i32 {
             json,
             seed,
         } => learn(ctx, &lang, &topic, &source, lesson, due, json, seed),
+        ToolCmd::Stats { compact, json } => stats(ctx, compact, json),
         ToolCmd::Report { open } => report(ctx, open),
         ToolCmd::View {
             name,
@@ -359,13 +371,71 @@ pub fn run(ctx: &mut Ctx, cmd: ToolCmd, out: &Out) -> i32 {
             scale,
             font,
             note,
+            voice,
             clear,
             json,
         } => {
             let flags = [closed, no_images, rtl, no_fulltext];
-            view(ctx, &name, flags, scale, font, note, clear, json)
+            view(ctx, &name, flags, scale, [font, note, voice], clear, json)
         }
     }
+}
+
+fn stats(ctx: &mut Ctx, compact: bool, as_json: bool) -> i32 {
+    use crate::stats::{self, human};
+    let dir = ctx.data_dir.clone();
+    let rows = ctx.rows();
+    if compact {
+        let (freed, busy) = stats::compact(&dir);
+        let more = match busy {
+            0 => String::new(),
+            n => format!(", {n} databases in use"),
+        };
+        eprintln!("freed {}{more}", human(freed));
+    }
+    let st = stats::build(&dir, ctx.index(), &rows);
+    if as_json {
+        print_json(&json!(st));
+        return 0;
+    }
+    let dash = |s: &str| {
+        if s.is_empty() {
+            "—".to_string()
+        } else {
+            s.to_string()
+        }
+    };
+    let mut some: Vec<_> = st.dictionaries.iter().collect();
+    some.sort_by(|a, b| b.words.cmp(&a.words).then_with(|| a.name.cmp(&b.name)));
+    for d in some {
+        println!(
+            "{:>12}  {:>7} + {:<7}  {:<9}  {:<9} {}{}",
+            group(d.words),
+            human(d.files),
+            human(d.data),
+            dash(&d.pair),
+            d.format,
+            d.name,
+            if d.on { "" } else { "  (off)" }
+        );
+    }
+    println!();
+    for (by_pair, title) in [(false, "format"), (true, "languages")] {
+        println!("{title}:");
+        for (k, n, w) in stats::totals(&st, by_pair) {
+            println!("  {:<10} {n:>4}  {:>12} words", dash(&k), group(w));
+        }
+    }
+    let sum = |f: fn(&stats::Row) -> u64| human(st.dictionaries.iter().map(f).sum());
+    println!(
+        "\n{} dictionaries, {} words; files {}, made by dictz {}, databases {}",
+        st.dictionaries.len(),
+        group(st.dictionaries.iter().map(|d| d.words).sum()),
+        sum(|d| d.files),
+        sum(|d| d.data),
+        human(st.databases)
+    );
+    0
 }
 
 fn report(ctx: &mut Ctx, open: bool) -> i32 {
@@ -398,8 +468,7 @@ fn view(
     name: &str,
     flags: [Option<String>; 4],
     scale: Option<i64>,
-    font: Option<String>,
-    note: Option<String>,
+    texts: [Option<String>; 3],
     clear: bool,
     as_json: bool,
 ) -> i32 {
@@ -409,7 +478,7 @@ fn view(
     } else {
         ctx.index().view_of(&name)
     };
-    let mut changed = clear || scale.is_some() || font.is_some() || note.is_some();
+    let mut changed = clear || scale.is_some() || texts.iter().any(Option::is_some);
     let on = [
         &mut v.closed,
         &mut v.no_images,
@@ -425,11 +494,13 @@ fn view(
     if let Some(n) = scale {
         v.scale = n;
     }
-    if let Some(f) = font {
-        v.font = f;
-    }
-    if let Some(n) = note {
-        v.note = n;
+    for (slot, given) in [&mut v.font, &mut v.note, &mut v.voice]
+        .into_iter()
+        .zip(texts)
+    {
+        if let Some(t) = given {
+            *slot = t;
+        }
     }
     if changed {
         ctx.index().set_view(&name, &v);

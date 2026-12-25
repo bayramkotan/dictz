@@ -196,6 +196,8 @@ pub enum Event {
     SetEnabled(String, bool),
     /// Only these on.
     Solo(Vec<String>),
+    /// Put these into a group.
+    ToGroup(String, Vec<String>),
     /// The new order of the dictionaries.
     SetOrder(Vec<String>),
     /// Show a dictionary's information.
@@ -360,6 +362,10 @@ pub struct CenterWindow {
     source: String,
     license: String,
     fmt: String,
+    /// Only this kind ("" = all).
+    kind: String,
+    /// The names of the groups, for "Gruba ekle".
+    pub groups: Vec<String>,
     supported_only: bool,
     hide_installed: bool,
     sort: Option<(usize, bool)>,
@@ -402,7 +408,8 @@ pub struct CenterWindow {
 impl CenterWindow {
     /// Open on the data folder; `prefs` gives the center settings.
     pub fn new(ctx: &egui::Context, data_dir: &Path, prefs: &Preferences) -> Self {
-        let http = Http::new(prefs.float("center.timeout"), &prefs.str("center.proxy"));
+        let http = Http::new(prefs.float("center.timeout"), &prefs.str("center.proxy"))
+            .limited(prefs.int("center.speed_limit"));
         let root = prefs.str("center.install_folder").trim().to_string();
         let installer = Arc::new(Installer::new(
             data_dir,
@@ -453,6 +460,8 @@ impl CenterWindow {
                 "free".into()
             },
             fmt: String::new(),
+            kind: String::new(),
+            groups: Vec::new(),
             supported_only: false,
             hide_installed: false,
             sort: None,
@@ -622,6 +631,7 @@ impl CenterWindow {
             license: self.license.clone(),
             fmt: self.fmt.clone(),
             supported_only: self.supported_only,
+            kind: self.kind.clone(),
         };
         self.rows = (0..self.entries.len())
             .filter(|&i| {
@@ -1464,6 +1474,11 @@ impl CenterWindow {
             let mut fmts = vec![(String::new(), tr("Tüm biçimler"))];
             fmts.extend(self.formats.iter().map(|f| (f.clone(), f.clone())));
             changed |= combo(ui, "c-fmt", &mut self.fmt, &fmts, 120.0);
+            let mut kinds = vec![(String::new(), tr("Tüm türler"))];
+            kinds.extend(
+                ["bilingual", "monolingual", "multilingual"].map(|k| (k.to_string(), kind_text(k))),
+            );
+            changed |= combo(ui, "c-kind", &mut self.kind, &kinds, 120.0);
             changed |= ui
                 .checkbox(&mut self.supported_only, tr("Yalnızca açılabilenler"))
                 .changed();
@@ -2208,6 +2223,24 @@ impl CenterWindow {
                         if ui.button(tr("Bilgi")).clicked() {
                             menu_events.push(Event::Info(r.name.clone()));
                             ui.close_menu();
+                        }
+                        for (text, on) in [(tr("Etkinleştir"), true), (tr("Kapat"), false)] {
+                            if ui.button(text).clicked() {
+                                let some = self.mine_sel.iter().cloned();
+                                menu_events.extend(some.map(|n| Event::SetEnabled(n, on)));
+                                ui.close_menu();
+                            }
+                        }
+                        if !self.groups.is_empty() {
+                            ui.menu_button(tr("Gruba ekle"), |ui| {
+                                for g in &self.groups {
+                                    if ui.button(g).clicked() {
+                                        let some = self.mine_sel.iter().cloned().collect();
+                                        menu_events.push(Event::ToGroup(g.clone(), some));
+                                        ui.close_menu();
+                                    }
+                                }
+                            });
                         }
                         if ui.button(tr("Yalnızca bunu etkinleştir")).clicked() {
                             menu_events.push(Event::Solo(self.mine_sel.iter().cloned().collect()));

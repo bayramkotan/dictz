@@ -27,6 +27,7 @@ TOOL_COMMANDS = [
     ("serve", "the dictionaries as a local web page and JSON service"),
     ("learn", "learn words by topic: 28 languages, lessons, days in a row"),
     ("view", "how one dictionary's articles look: folded, pictures, size, font, a note"),
+    ("stats", "words and disk space per dictionary, format and language pair"),
     ("report", "what a problem report says about this computer (nothing is sent)"),
 ]
 GROUP_ACTIONS = ("list", "show", "set", "add", "drop", "rename", "delete", "use")
@@ -100,8 +101,13 @@ def add_parsers(add) -> None:
     vw.add_argument("--scale", type=int, metavar="PERCENT", help="text size, 50 - 300")
     vw.add_argument("--font", metavar="NAME", help="font of its articles (\"\" = as the others)")
     vw.add_argument("--note", metavar="TEXT", help="your note above its articles")
+    vw.add_argument("--voice", metavar="LANG", help="language its headwords are read in (en, tr …; off = no speaker)")
     vw.add_argument("--clear", action="store_true", help="back to the defaults")
     vw.add_argument("--json", action="store_true")
+
+    st = add("stats")
+    st.add_argument("--compact", action="store_true", help="give unused room in dictz's databases back to the disk")
+    st.add_argument("--json", action="store_true")
 
     add("report").add_argument("--open", action="store_true", help="open the page the report is sent from")
 
@@ -128,6 +134,31 @@ def cmd_report(ctx, args) -> int:
     return 0
 
 
+def cmd_stats(ctx, args) -> int:
+    from .core import stats
+
+    if args.compact:
+        freed, busy = stats.compact(ctx.data_dir)
+        print(f"freed {stats.human(freed)}" + (f", {busy} databases in use" if busy else ""), file=sys.stderr)
+    st = stats.build(ctx.data_dir, ctx.index)
+    if args.json:
+        _print_json(st)
+        return 0
+    rows = st["dictionaries"]
+    for d in sorted(rows, key=lambda d: (-d["words"], d["name"])):
+        print(f"{_group(d['words']):>12}  {stats.human(d['files']):>7} + {stats.human(d['data']):<7}  "
+              f"{d['pair'] or '—':<9}  {d['format']:<9} {d['name']}{'' if d['on'] else '  (off)'}")
+    print()
+    for key, title in (("format", "format"), ("pair", "languages")):
+        print(f"{title}:")
+        for k, n, w in stats.totals(st, key):
+            print(f"  {k or '—':<10} {n:>4}  {_group(w):>12} words")
+    files, data = sum(d["files"] for d in rows), sum(d["data"] for d in rows)
+    print(f"\n{len(rows)} dictionaries, {_group(sum(d['words'] for d in rows))} words; files {stats.human(files)}, "
+          f"made by dictz {stats.human(data)}, databases {stats.human(st['databases'])}")
+    return 0
+
+
 def cmd_view(ctx, args) -> int:
     """What is set for one dictionary alone (:mod:`dictz.core.look`)."""
     (name,) = ctx.resolve_names([args.name])
@@ -137,12 +168,12 @@ def cmd_view(ctx, args) -> int:
         value = getattr(args, key)
         if value is not None:
             view[key] = value == "on"
-    for key in ("scale", "font", "note"):
+    for key in ("scale", "font", "note", "voice"):
         value = getattr(args, key)
         if value is not None:
             view[key] = value
     if args.clear or any(getattr(args, k) is not None
-                         for k in ("closed", "no_images", "rtl", "no_fulltext", "scale", "font", "note")):
+                         for k in ("closed", "no_images", "rtl", "no_fulltext", "scale", "font", "note", "voice")):
         reg.set_view(name, view)
     view = (reg.get(name) or {}).get("view", {})
     if args.json:
@@ -590,4 +621,5 @@ def _lesson(crs, p, unit, lesson: int, lang: str, native: str, seed: int) -> int
 
 
 HANDLERS = {"search": cmd_search, "words": cmd_words, "convert": cmd_convert, "groups": cmd_groups,
-            "serve": cmd_serve, "learn": cmd_learn, "view": cmd_view, "report": cmd_report}
+            "serve": cmd_serve, "learn": cmd_learn, "view": cmd_view, "stats": cmd_stats,
+            "report": cmd_report}

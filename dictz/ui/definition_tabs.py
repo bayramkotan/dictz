@@ -21,6 +21,7 @@ class DefinitionTabs(QTabWidget):
 
     def __init__(self, prefs: Preferences, parent: QWidget | None = None):
         super().__init__(parent)
+        self.group_now = ""
         self.prefs = prefs
         self.setMovable(True)
         self.setTabsClosable(True)
@@ -82,6 +83,7 @@ class DefinitionTabs(QTabWidget):
         self._show(self.new_tab(word), word, entries, suggestions)
 
     def _show(self, view: DefinitionView, word: str, entries, suggestions) -> None:
+        view.group = self.group_now  # the group it was searched in (0.4.4)
         if entries:
             view.show_entries(word, entries)
         else:

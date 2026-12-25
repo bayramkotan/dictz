@@ -268,6 +268,7 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
         self.tabs.link_activated.connect(self._on_definition_link)
         self.tabs.context_requested.connect(self._article_menu)
         self.tabs.current_word_changed.connect(self._on_current_tab_word_changed)
+        self.tabs.currentChanged.connect(self._tab_group)
         self.tabs.find_result.connect(self._on_find_result)
         layout.addWidget(self.tabs, 1)
         # find bar
@@ -604,6 +605,7 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
         d.addAction(self._act(t("Kurulumu dışa / içe aktar…"), lambda: self.open_center(TAB_TRANSFER), None, "upload"))
         d.addSeparator()
         d.addAction(self._act(t("Kelime listesi…"), lambda: self._headwords()))
+        d.addAction(self._act(t("İstatistikler…"), self._stats))
         d.addAction(self._act(t("Grupları düzenle…"), self._edit_groups))
         d.addAction(self._act(t("Kendi sözlüğünü yap…"), self._own_dictionary, None, "new"))
         d.addAction(self._act(t("Dönüştür veya birleştir…"), lambda: self._convert_dialog()))
@@ -1930,7 +1932,10 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
     def _say_entry(self, e: DictionaryEntry) -> bool:
         from ..core import voices
 
-        lang = voices.voice_lang(self.query_manager.langs(e.dictionary_id), e.headword)
+        own = self.query_manager.view(e.dictionary_id).get("voice", "")
+        lang = voices.lang_for(own, self.query_manager.langs(e.dictionary_id), e.headword)
+        if not lang and own == "off":
+            return False  # this dictionary is not read aloud (its settings)
         if not lang:
             self.statusBar().showMessage(t("Bu sözlüğün dili bilinmiyor; Sözlükler → Diller'den seçilebilir."), 5000)
             return False

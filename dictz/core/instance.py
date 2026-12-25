@@ -161,10 +161,12 @@ class Server:
         return True
 
     def _serve(self) -> None:
-        assert self._sock is not None
+        sock = self._sock  # close() may set it to None while this thread waits
+        if sock is None:
+            return
         while True:
             try:
-                conn, _ = self._sock.accept()
+                conn, _ = sock.accept()
             except OSError:
                 return
             with conn:

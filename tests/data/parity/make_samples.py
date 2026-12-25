@@ -772,6 +772,7 @@ VOICE_LANG_CASES = [
     [None, "قلم"], [None, "پدر"], [None, "ٹوپی"], [None, "привет"], [None, "привіт"], [None, "сәлем"],
     [None, "здраво љубав"], [None, "გამარჯობა"], [None, "你好"], [None, "नमस्ते"], [None, "house"],
     [["ZZ", "EN"], "house"], [["el", "en"], "σπίτι"], [["pt-BR", "en"], "casa"], [["", ""], "İstanbul"],
+    [None, "שלום"], [None, "かな漢字"], [None, "한국어"], [None, "σπίτι"], [None, "ไทย"], [None, "தமிழ்"],
 ]
 SPOKEN_CASES = ["house", "kalem {n}", "go (went, gone) [ɡəʊ]", "<b>book</b>|books", "a/b_c ;",
                 "  many   spaces  ", "قَلَمٌـ", "x" * 320]
@@ -806,6 +807,25 @@ def write_038_golden() -> None:
     import shutil
 
     shutil.copyfile(ROOT / "dictz" / "resources" / "voices.json", ROOT / "dictz-rs" / "src" / "voices.json")
+
+
+def write_sysvoice_golden() -> None:
+    from dictz.core import sysvoice as sv
+
+    listing = ("Alex                en_US    # Most people recognize me by my voice.\n"
+               "Bad News            en_US    # The light you see\nYelda               tr_TR    # Merhaba, benim adım Yelda.\n"
+               "Carmit              he_IL    # שלום\nbroken\nEddy (German (Germany)) de_DE    # Hallo!\n")
+    g = {
+        "extra": [[k, *v] for k, v in sv.EXTRA.items()],
+        "listing": listing,
+        "mac_voice": [[x, sv.mac_voice(listing, x)] for x in ("tr", "en", "he", "de", "ja")],
+        "command": [[a, list(sv.command(*a))] for a in (
+            ("linux", "espeak-ng", "he", "-שלום.", 1.0, "/tmp/a.wav", ""),
+            ("linux", "espeak", "zh", "你好", 9, "/tmp/a.wav", ""),
+            ("macos", "/usr/bin/say", "tr", "kalem.", 1.25, "/tmp/a b.wav", "Yelda"),
+            ("windows", "powershell", "ja", "$(calc) 'x'", 0.7, "C:\\a.wav", ""))],
+    }
+    (HERE / "sysvoice_golden.json").write_text(json.dumps(g, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def write_course() -> None:
@@ -972,6 +992,7 @@ if __name__ == "__main__":
     write_articles_golden()
     write_036_golden()
     write_038_golden()
+    write_sysvoice_golden()
     write_tools_golden()
     write_course()
     print("written:", sorted(p.name for p in HERE.iterdir()))

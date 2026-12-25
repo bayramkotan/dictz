@@ -104,9 +104,14 @@ def test_room_on_the_disk(tmp_path: Path) -> None:
         install.check_space(tmp_path, 1 << 62)
 
 
-def test_windows(qm, tmp_path: Path) -> None:
+def test_windows(qm, tmp_path: Path, monkeypatch) -> None:
     """The main window's new menus: no window may raise."""
     pytest.importorskip("PySide6.QtWidgets")
+    from dictz.ui import definition_view
+
+    # the plain viewer: a browser engine may hang on a machine without a
+    # screen, and this test is about the windows (the self-test opens it)
+    monkeypatch.setattr(definition_view, "HAS_WEBENGINE", False)
     from PySide6.QtWidgets import QApplication
 
     from dictz.storage.settings import Preferences
@@ -197,3 +202,86 @@ def test_a_dictionarys_own_style_sheet():
     assert "background" not in dark and ".ex{color:#8c8c8c}" in dark
     assert "</style><script" not in plainview.own_css("<link href=bad.css>", files.get, False)
     assert plainview.own_css('<link href="none.css">a', files.get, False) == "a"
+
+
+def test_speed_limit() -> None:
+    from dictz.center.net import pause
+
+    assert pause(1 << 20, 1.0, 0) == 0  # no limit
+    assert pause(1 << 20, 1.0, 512) == 1.0  # 1 MB in a second at 512 KB/s: a second too soon
+    assert pause(1 << 20, 9.0, 512) == 0
+
+
+def test_zipped_sound_pack(tmp_path: Path) -> None:
+    import zipfile
+
+    from dictz.services.sources import SoundFolders
+
+    (tmp_path / "pack").mkdir()
+    (tmp_path / "pack" / "go.wav").write_bytes(b"GO")
+    with zipfile.ZipFile(tmp_path / "pack" / "en.zip", "w") as z:
+        z.writestr("a/House.mp3", b"HOUSE")
+        z.writestr("a/read.txt", b"no")
+        z.writestr("go.ogg", b"OGG")
+    (tmp_path / "pack" / "broken.zip").write_bytes(b"PK no zip")
+    f = SoundFolders([str(tmp_path / "pack")])
+    assert len(f) == 3
+    body = f.lookup("house")
+    assert "en/House.mp3" in body
+    assert f.read("0.mp3") == b"HOUSE"
+    f.lookup("go")
+    assert {f.read("1.ogg"), f.read("2.wav")} == {b"OGG", b"GO"}
+    assert f.read("9.mp3") is None
+    assert len(SoundFolders([str(tmp_path / "pack" / "en.zip")])) == 2  # the zip itself as a "folder"
+
+
+def test_stats_and_compact(qm) -> None:
+    from dictz.core import stats
+
+    st = stats.build(qm.data_dir, qm.index_store)
+    by = {d["name"]: d for d in st["dictionaries"]}
+    d = by["dictz parity sample"]
+    assert (d["format"], d["pair"], d["words"], d["on"]) == ("dsl", "EN → TR", 7, True)
+    assert d["files"] > (PARITY / "sample.dsl").stat().st_size  # with its media zip
+    assert d["data"] > 0 and st["databases"] > 0
+    assert sum(n for _k, n, _w in stats.totals(st, "format")) == len(by) == 3
+    assert [stats.human(x) for x in (0, 5, 640 << 10, 1536 << 10, 23 << 20, 3 << 30)] == [
+        "0 KB", "1 KB", "640 KB", "1.5 MB", "23 MB", "3.0 GB"]
+    freed, _busy = stats.compact(qm.data_dir)
+    assert freed >= 0 and qm.search("apple", exact=True)  # still all there
+
+
+def test_media_in_own_dictionary(tmp_path: Path) -> None:
+    from dictz.core import convert
+
+    pic = tmp_path / "Elma ağacı!.PNG"
+    pic.write_bytes(b"one")
+    own = tmp_path / "my"
+    assert convert.take_media(pic, own) == '<img src="Elma_ağacı.png">'
+    assert convert.take_media(pic, own) == '<img src="Elma_ağacı.png">'  # the same picture once
+    pic.write_bytes(b"two")
+    assert convert.take_media(pic, own) == '<img src="Elma_ağacı_2.png">'
+    snd = tmp_path / "???.mp3" if not __import__("sys").platform.startswith("win") else tmp_path / "!!!.mp3"
+    snd.write_bytes(b"s")
+    assert convert.take_media(snd, own) == '<a href="sound://file.mp3">🔊</a>'
+
+
+def test_catalog_kind() -> None:
+    from dictz.center.model import matches, normalize
+
+    e = normalize({"name": "X", "id": "x", "source_lang": "en", "target_lang": ["en"], "url": "http://x/a.zip"}, "s")
+    assert matches(e, kind="") and matches(e, kind="monolingual") and not matches(e, kind="bilingual")
+
+
+def test_voice_of_one_dictionary_and_system_voice(tmp_path: Path, monkeypatch) -> None:
+    from dictz.core import sysvoice, voices
+
+    assert voices.lang_for("", ("EN", "TR"), "house") == "en"
+    assert voices.lang_for("de", ("EN", "TR"), "house") == "de"
+    assert voices.lang_for("off", ("EN", "TR"), "house") == ""
+    assert voices.chosen([], "he") == "off" and voices.chosen(["he = system-he"], "he") == "system-he"
+    assert voices.voices_for("tr")[-1] == "system-tr"
+    monkeypatch.setattr(sysvoice, "program", lambda: None)
+    assert not voices.installed("system-tr", tmp_path)
+    with pytest.raises(voices.VoiceError, match="espeak-ng"):
+        voices.speak_file("system-tr", tmp_path, "kalem", 1.0, tmp_path)

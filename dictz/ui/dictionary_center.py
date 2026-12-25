@@ -360,7 +360,8 @@ class DictionaryCenter(QDialog):
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint, True)
         self.resize(1180, 760)
         self.sources = Sources(self.data_dir)
-        self.http = Http(timeout=float(prefs["center.timeout"]), proxy=str(prefs["center.proxy"]))
+        self.http = Http(timeout=float(prefs["center.timeout"]), proxy=str(prefs["center.proxy"]),
+                         limit=int(prefs["center.speed_limit"]))
         self.catalog = Catalog(self.data_dir, self.sources, self.http)
         root = str(prefs["center.install_folder"]).strip() or None
         self.installer = Installer(self.data_dir, self.sources, self.http, root,
@@ -419,6 +420,10 @@ class DictionaryCenter(QDialog):
         swap.setToolTip(t("Dilleri değiştir"))
         swap.clicked.connect(self._swap_langs)
         self.source_combo, self.license_combo, self.format_combo = QComboBox(), QComboBox(), QComboBox()
+        self.kind_combo = QComboBox()
+        self.kind_combo.addItem(t("Tüm türler"), "")
+        for k in ("bilingual", "monolingual", "multilingual"):
+            self.kind_combo.addItem(kind_text(k), k)
         for key, label in (("all", t("Tüm lisanslar")), ("open", t("Açık lisans")), ("free", t("Açık + serbest")),
                            ("unknown", t("Lisansı bilinmeyen")), ("nonfree", t("Kişisel kullanım"))):
             self.license_combo.addItem(label, key)
@@ -428,7 +433,8 @@ class DictionaryCenter(QDialog):
         self.hide_installed = QCheckBox(t("Kurulu olanları gizle"))
         for wdg in (self.search,):
             wdg.textChanged.connect(lambda _=None: self._filter_soon())
-        for c in (self.from_combo, self.to_combo, self.source_combo, self.license_combo, self.format_combo):
+        for c in (self.from_combo, self.to_combo, self.source_combo, self.license_combo, self.format_combo,
+                  self.kind_combo):
             c.currentIndexChanged.connect(lambda _=None: self._apply_filter())
             c.setMinimumContentsLength(10)
         for c in (self.supported_only, self.hide_installed):
@@ -444,6 +450,7 @@ class DictionaryCenter(QDialog):
         bar2.addWidget(self.source_combo, 1)
         bar2.addWidget(self.license_combo, 1)
         bar2.addWidget(self.format_combo, 1)
+        bar2.addWidget(self.kind_combo, 1)
         bar2.addWidget(self.supported_only)
         bar2.addWidget(self.hide_installed)
         bar2.addStretch(1)
@@ -549,7 +556,7 @@ class DictionaryCenter(QDialog):
         f = {"text": self.search.text().strip(), "src": self.from_combo.currentData() or "",
              "dst": self.to_combo.currentData() or "", "source": self.source_combo.currentData() or "",
              "license": self.license_combo.currentData() or "all", "fmt": self.format_combo.currentData() or "",
-             "supported_only": self.supported_only.isChecked()}
+             "supported_only": self.supported_only.isChecked(), "kind": self.kind_combo.currentData() or ""}
         rows = [e for e in entries if matches(e, **f) and not (self.hide_installed.isChecked() and e["id"] in inst)]
         self.model.installed = set(inst)
         self.model.updates = {e["id"] for _r, e in self.installer.updates(entries)}
@@ -1050,7 +1057,14 @@ class DictionaryCenter(QDialog):
             return
         menu = QMenu(self)
         menu.addAction(icon("help"), t("Bilgi"), self._mine_info)
+        menu.addAction(t("Etkinleştir"), lambda: self._mine_enable(True))
+        menu.addAction(t("Kapat"), lambda: self._mine_enable(False))
         menu.addAction(t("Yalnızca bunu etkinleştir"), self._mine_solo)
+        groups = self._groups()
+        if groups is not None and groups.items:
+            sub = menu.addMenu(t("Gruba ekle"))
+            for g in groups.names():
+                sub.addAction(g, lambda g=g: self._mine_group(g))
         menu.addAction(icon("refresh"), t("Yeniden indeksle"), self._mine_reindex)
         menu.addAction(icon("folder"), t("Klasörü aç"), self._mine_open_folder)
         menu.addSeparator()
@@ -1059,6 +1073,20 @@ class DictionaryCenter(QDialog):
         menu.addSeparator()
         menu.addAction(icon("remove"), t("Kaldır…"), self._mine_remove)
         menu.exec(self.mine.viewport().mapToGlobal(pos))
+
+    def _mine_enable(self, on: bool) -> None:
+        for n in self._mine_selected():
+            self.qm.set_enabled(n, on)
+        self.dictionaries_changed.emit()
+
+    def _groups(self):
+        """The main window's groups (None in a window of its own)."""
+        return getattr(self.parent(), "groups", None)
+
+    def _mine_group(self, group: str) -> None:
+        ids = [i for i in (self.qm.dict_id(n) for n in self._mine_selected()) if i]
+        self._groups().add(group, ids)
+        self.parent()._groups_changed()  # noqa: SLF001
 
     def _mine_solo(self) -> None:
         names = set(self._mine_selected())

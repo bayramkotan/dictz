@@ -101,7 +101,10 @@ pub mod slob;
 #[cfg(feature = "center")]
 pub mod sources;
 pub mod stardict;
+#[cfg(feature = "center")]
+pub mod stats;
 pub mod suggest;
+pub mod sysvoice;
 pub mod text;
 #[cfg(any(feature = "center", feature = "update"))]
 pub mod tls;

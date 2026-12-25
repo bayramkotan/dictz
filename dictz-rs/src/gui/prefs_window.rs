@@ -361,6 +361,8 @@ impl PrefsWindow {
                     let label = |k: &str| {
                         if k == "off" {
                             tr("Okuma (kapalı)")
+                        } else if voices::is_system(k) {
+                            tr("Bilgisayarın kendi sesi")
                         } else {
                             voices::describe(k)
                         }
@@ -381,19 +383,25 @@ impl PrefsWindow {
                     let off = key == "off";
                     let busy = !off && super::voice::downloading(&key);
                     let installed = !off && voices::installed(&key, &folder);
-                    if off {
+                    let own = voices::is_system(&key);
+                    if off || (own && installed) {
                         ui.label("—");
                     } else if busy {
                         ui.label(tr("İndiriliyor…"));
                     } else if installed {
                         ui.colored_label(green, format!("✓ {}", tr("İndirildi")));
+                    } else if own {
+                        ui.weak(tr("Bu bilgisayarda yok"));
                     } else {
                         ui.weak(voices::megabytes(voices::voice_bytes(&key)));
                     }
                     ui.horizontal(|ui| {
                         let can = !off && !busy && voices::available();
                         let text = if installed { tr("Sil") } else { tr("İndir") };
-                        if ui.add_enabled(can, egui::Button::new(text)).clicked() {
+                        if ui
+                            .add_enabled(can && !own, egui::Button::new(text))
+                            .clicked()
+                        {
                             events.push(Event::Voice(if installed {
                                 VoiceAct::Remove(key.clone())
                             } else {

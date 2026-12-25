@@ -43,10 +43,16 @@ def test_rust_has_the_same_catalog() -> None:
 def test_catalog_is_whole() -> None:
     cat = voices.catalog()
     for lang, entry in cat["languages"].items():
+        assert entry["name"] and entry["hello"]
+        assert cat["voices"][f"system-{lang}"]["lang"] == lang  # the computer's own voice (0.4.4)
+        if entry["default"] == "off":
+            assert voices.voices_for(lang) == [f"system-{lang}"]
+            continue
         assert entry["default"] in cat["voices"], lang
         assert cat["voices"][entry["default"]]["lang"] == lang
-        assert entry["name"] and entry["hello"]
     for key, v in cat["voices"].items():
+        if voices.is_system(key):
+            continue
         assert key.startswith(f"{v['lang']}_") and v["bytes"] > 10_000_000
         assert v["quality"] in ("x_low", "medium", "high")
 

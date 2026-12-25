@@ -53,7 +53,7 @@ class Reader(QObject):
         where = voices.folder(self.prefs)
         self._serial += 1
         serial = self._serial
-        if voices.installed(key, where):
+        if voices.installed(key, where) or voices.is_system(key):
             self._start(serial, key, where, text)
             return True
         if key in self._downloading:

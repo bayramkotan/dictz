@@ -192,7 +192,7 @@ def pair_text(e: dict) -> str:
 
 
 def matches(e: dict, *, text: str = "", src: str = "", dst: str = "", source: str = "",
-            license: str = "all", fmt: str = "", supported_only: bool = False) -> bool:
+            license: str = "all", fmt: str = "", supported_only: bool = False, kind: str = "") -> bool:
     """The catalog filters (both editions, same rules)."""
     if src and e["source_lang"] != src:
         return False
@@ -201,6 +201,8 @@ def matches(e: dict, *, text: str = "", src: str = "", dst: str = "", source: st
     if source and e["source"] != source:
         return False
     if fmt and e["format"] != fmt:
+        return False
+    if kind and e["kind"] != kind:
         return False
     if supported_only and e["supported"] is False:
         return False

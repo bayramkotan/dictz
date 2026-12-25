@@ -29,6 +29,12 @@ His words (2026-12-25): "Şimdi senden çok detaylı bir çalışma istiyorum. T
 - **C library** (`dictz-rs/capi`, `dictz.h`): open, add, ask, in five functions.
 - Releases also have `SHA256SUMS.txt`, a Debian / Ubuntu package and (a little later) Linux ARM builds.
 
+- **The computer's own voices** — espeak-ng (Linux), the installed voices of Windows and macOS: for languages without an AI voice (Japanese, Korean, Hebrew, Greek, Uzbek, Turkmen …) or instead of one. *Tercihler → Sesli okuma*, `dct voice set ja system-ja`.
+- **The read-aloud language of one dictionary** — *Sözlük ayarları…*, `dct view NAME --voice en|off`.
+- **Statistics** — *Sözlükler → İstatistikler…*, `dct stats`: words and disk space per dictionary, format and language pair; `--compact` gives unused room back to the disk.
+- **Download speed limit**; **kind filter** in the catalog (`dct catalog --kind`); several dictionaries at once: switch on / off, add to a group.
+- **A tab remembers its group.** **Selecting looks up only while Ctrl / Alt / Shift is held**, when set (X11).
+- **Zipped sound packs** in the sound folders; **pictures and sounds** in your own dictionary.
 - **MDict dictionaries in their own look** (Python): the style sheet in the `.mdd` is used, inside that dictionary's articles only.
 
 ### Changed
@@ -36,6 +42,7 @@ His words (2026-12-25): "Şimdi senden çok detaylı bir çalışma istiyorum. T
 - A setup archive also carries the names, languages and settings given to dictionaries by hand.
 
 ### Fixed
+- An error in a thread when a second dictz closed quickly (Python).
 - Damaged dictionary files: no hang, no crash, no gigabytes of memory in any reader (MDict, StarDict, dictzip, Slob, DSL …); CI tries other damage on every run.
 - Rust: bold text and headwords use the article's own font; Hindi letters in the interface.
 

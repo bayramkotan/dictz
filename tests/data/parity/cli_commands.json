@@ -188,6 +188,10 @@
   "how one dictionary's articles look: folded, pictures, size, font, a note"
  ],
  [
+  "stats",
+  "words and disk space per dictionary, format and language pair"
+ ],
+ [
   "report",
   "what a problem report says about this computer (nothing is sent)"
  ],

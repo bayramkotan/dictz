@@ -113,6 +113,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "how one dictionary's articles look: folded, pictures, size, font, a note",
     ),
     (
+        "stats",
+        "words and disk space per dictionary, format and language pair",
+    ),
+    (
         "report",
         "what a problem report says about this computer (nothing is sent)",
     ),
@@ -1309,7 +1313,8 @@ fn cmd_voice(
                 l = match entries.first() {
                     Some(e) => {
                         let pair = qm.langs(&e.dictionary_id);
-                        voices::voice_lang(
+                        voices::lang_for(
+                            &qm.view(&e.dictionary_id).voice,
                             pair.as_ref().map(|(a, b)| (a.as_str(), b.as_str())),
                             &text,
                         )
@@ -1329,7 +1334,7 @@ fn cmd_voice(
             if !voices::available() {
                 die("error: this build of dictz has no AI voice (the `voice` feature)");
             }
-            if !voices::installed(&key, &where_) {
+            if !voices::installed(&key, &where_) && !voices::is_system(&key) {
                 eprintln!("downloading {key} ({}) …", voices::describe(&key));
                 if let Err(e) = voices::download(&key, &where_, |_, _| {}, || false) {
                     die(format!("error: {e}"));

@@ -179,6 +179,9 @@ SCHEMA: list[Setting] = [
             "Tek bir Ctrl+C yeter (kopyaladığınız her metin aranır)."),
     Setting("scan.selection", "bool", False, "Seçilen metni ara",
             "Yalnızca Linux: fareyle seçmek yeter (X11; Wayland'da masaüstüne bağlı)."),
+    Setting("scan.modifier", "choice", "", "Seçince ara: tuş",
+            "Seçilen kelime yalnızca bu tuş basılıyken aranır.",
+            choices=(("", "Tuş gerekmez"), ("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift"))),
     Setting("scan.double_copy_ms", "int", 500, "Ctrl+C+C aralığı", "milisaniye", min=150, max=2000),
     Setting("scan.max_length", "int", 80, "En uzun metin", "karakter; daha uzunu yok sayılır", min=1, max=1000),
     Setting("scan.near_cursor", "bool", True, "Pencereyi imlecin yanında aç"),
@@ -235,6 +238,8 @@ SCHEMA: list[Setting] = [
             "Kapalıyken katalog yalnızca açık ya da serbest lisanslı sözlükleri gösterir."),
     Setting("center.proxy", "str", "", "Vekil sunucu (proxy)",
             "Boş = sistemin ayarı; none = doğrudan; ya da http://sunucu:port"),
+    Setting("center.speed_limit", "int", 0, "İndirme hızı sınırı", "KB/sn, her indirme için; 0 = sınırsız.",
+            min=0, max=1000000),
     Setting("center.timeout", "int", 30, "Bağlantı zaman aşımı (saniye)", min=5, max=300),
     # --------------------------------------------------------------- audio
     Setting("audio.auto_play", "bool", False, "Aramada ilk sesi otomatik çal"),

@@ -866,7 +866,8 @@ def cmd_voice(ctx: Ctx, args) -> int:
     if not lang:
         qm = ctx.qm()
         entries = qm.search(text, exact=True, max_articles=1)
-        lang = voices.voice_lang(qm.langs(entries[0].dictionary_id), text) if entries else voices.guess_lang(text)
+        lang = voices.lang_for(
+            qm.view(entries[0].dictionary_id).get("voice", ""), qm.langs(entries[0].dictionary_id), text) if entries else voices.guess_lang(text)
     if not lang:
         raise SystemExit("error: the language is not known; give it with -l (e.g. -l en)")
     key = voices.chosen(lines, lang)

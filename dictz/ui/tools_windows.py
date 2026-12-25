@@ -614,6 +614,9 @@ class OwnDictionaryDialog(QDialog):
         foot = QHBoxLayout()
         paste = QPushButton(icon("copy"), t("Panodan yapıştır"))
         paste.clicked.connect(self._paste)
+        media = QPushButton(icon("image"), t("Resim ya da ses ekle…"))
+        media.setToolTip(t("Seçili kelimenin anlamına eklenir"))
+        media.clicked.connect(self._media)
         remove = QPushButton(icon("remove"), t("Sil"))
         remove.clicked.connect(self._remove)
         self.status = QLabel("")
@@ -624,7 +627,7 @@ class OwnDictionaryDialog(QDialog):
         close = QPushButton(t("Kapat"))
         close.setAutoDefault(False)
         close.clicked.connect(self.reject)
-        for w in (paste, remove):
+        for w in (paste, media, remove):
             w.setAutoDefault(False)
             foot.addWidget(w)
         foot.addWidget(self.status, 1)
@@ -666,6 +669,25 @@ class OwnDictionaryDialog(QDialog):
             self.add_row(w, d)
         self._keep_empty_row()
         self.table.scrollToBottom()
+
+    def _media(self) -> None:
+        r = self.table.currentRow()
+        if r < 0:
+            r = max(0, self.table.rowCount() - 2)
+        kinds = " ".join(f"*.{e}" for e in convert.MEDIA_EXTS)
+        path, _ = QFileDialog.getOpenFileName(self, _plain(t("Resim ya da ses ekle…")), "", f"{t('Resim ya da ses')} ({kinds})")
+        if path:
+            self.add_media(r, path)
+
+    def add_media(self, row: int, path: str) -> None:
+        try:
+            tag = convert.take_media(path, self.folder)
+        except OSError as e:
+            self.status.setText(t("Kaydedilemedi") + f": {e}")
+            return
+        it = self.table.item(row, 1)
+        text = it.text().rstrip() if it else ""
+        self.table.setItem(row, 1, QTableWidgetItem(f"{text}<br>{tag}" if text else tag))
 
     def _remove(self) -> None:
         for r in sorted({i.row() for i in self.table.selectedIndexes()}, reverse=True):
@@ -887,11 +909,23 @@ class ToolsMixin:
             self.popup_lookup(self.scan_popup.word)
 
     def _groups_changed(self) -> None:
+        self._use_group()
+        self._rerun_current()
+
+    def _use_group(self) -> None:
         g = self.groups
         self.query_manager.set_group(g.ids(g.active) if g.active else None)
+        self.tabs.group_now = g.active
         self.group_button.refresh()
         self._refresh_dictionary_bar()
-        self._rerun_current()
+
+    def _tab_group(self, _index: int = 0) -> None:
+        """Another tab: the group it was searched in is the active one again."""
+        v = self.tabs.current_view()
+        g = self.groups
+        if v is not None and v.word and v.group != g.active and (not v.group or g.get(v.group) is not None):
+            g.set_active(v.group)
+            self._use_group()
 
     def _edit_groups(self) -> None:
         GroupsDialog(self.groups, self.query_manager, self).exec()

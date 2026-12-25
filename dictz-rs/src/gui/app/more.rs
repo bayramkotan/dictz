@@ -18,6 +18,7 @@ pub(super) enum More {
     /// The words of this dictionary ("" = all that are on).
     Words(String),
     Report,
+    Stats,
     Tour,
     /// Search in this dictionary too: switch it on, leave the group or filter.
     Use(String),
@@ -38,6 +39,14 @@ struct WordsWin {
     filter: String,
     words: Vec<String>,
     shown: Vec<u32>,
+    status: String,
+}
+
+/// "İstatistikler": the numbers, the column sorted by.
+#[derive(Default)]
+struct StatsWin {
+    open: bool,
+    stats: crate::stats::Stats,
     status: String,
 }
 
@@ -70,6 +79,7 @@ type Kept<K, V> = Option<((K, Vec<String>), V)>;
 pub(super) struct MoreState {
     words: WordsWin,
     report: ReportWin,
+    stats: StatsWin,
     tour: TourWin,
     /// The question about a folder's name: word, old name, text.
     naming: Option<(String, String, String)>,
@@ -130,6 +140,11 @@ impl DictzApp {
                         &problems,
                     ),
                 };
+            }
+            More::Stats => {
+                self.more.stats.open = true;
+                self.more.stats.status.clear();
+                self.load_stats();
             }
             More::Tour => {
                 self.set_pref("state.toured", serde_json::Value::Bool(true));
@@ -401,6 +416,103 @@ impl DictzApp {
         w.words = words;
         w.shown = filter_words(&w.words, &w.filter);
         w.status.clear();
+    }
+
+    fn load_stats(&mut self) {
+        if let Some(index) = self.qm.index.as_ref() {
+            let rows = index.list_dictionaries(false).unwrap_or_default();
+            self.more.stats.stats = crate::stats::build(&self.data_dir, index, &rows);
+        }
+    }
+
+    fn stats_window(&mut self, ctx: &egui::Context) {
+        use crate::stats::{human, totals};
+        if !self.more.stats.open {
+            return;
+        }
+        let mut open = true;
+        let mut compact = false;
+        window(plain(tr("İstatistikler…")), [760.0, 520.0])
+            .open(&mut open)
+            .default_pos(ctx.screen_rect().center())
+            .show(ctx, |ui| {
+                let w = &self.more.stats;
+                let all = &w.stats.dictionaries;
+                let words: i64 = all.iter().map(|d| d.words).sum();
+                let disk: u64 = all.iter().map(|d| d.files + d.data).sum::<u64>() + w.stats.databases;
+                ui.horizontal(|ui| {
+                    for (n, what) in [
+                        (all.len().to_string(), tr("sözlük")),
+                        (super::group(words.max(0) as usize), tr("kelime")),
+                        (human(disk), tr("diskte")),
+                    ] {
+                        ui.label(RichText::new(n).size(22.0).strong());
+                        ui.weak(what);
+                        ui.add_space(18.0);
+                    }
+                });
+                let line = |by_pair: bool| {
+                    totals(&w.stats, by_pair)
+                        .iter()
+                        .take(8)
+                        .map(|(k, n, _)| format!("{} {n}", if k.is_empty() { "—" } else { k }))
+                        .collect::<Vec<_>>()
+                        .join("   ·   ")
+                };
+                ui.weak(line(false));
+                ui.weak(line(true));
+                ui.separator();
+                let mut rows: Vec<_> = all.iter().collect();
+                rows.sort_by(|a, b| b.words.cmp(&a.words).then_with(|| a.name.cmp(&b.name)));
+                let h = (ui.available_height() - 40.0).max(120.0);
+                egui_extras::TableBuilder::new(ui)
+                    .striped(true)
+                    .max_scroll_height(h)
+                    .min_scrolled_height(h)
+                    .column(egui_extras::Column::remainder().clip(true))
+                    .columns(egui_extras::Column::auto().at_least(80.0), 5)
+                    .header(20.0, |mut head| {
+                        for c in ["Ad", "Biçim", "Diller", "Kelime", "Dosyaları", "dictz verisi"] {
+                            head.col(|ui| {
+                                ui.strong(tr(c));
+                            });
+                        }
+                    })
+                    .body(|body| {
+                        body.rows(22.0, rows.len(), |mut row| {
+                            let d = rows[row.index()];
+                            for t in [
+                                visual_ltr(&self.qm.title(&d.name)),
+                                d.format.clone(),
+                                d.pair.clone(),
+                                super::group(d.words.max(0) as usize),
+                                human(d.files),
+                                human(d.data),
+                            ] {
+                                row.col(|ui| {
+                                    let t = RichText::new(t);
+                                    ui.label(if d.on { t } else { t.weak() });
+                                });
+                            }
+                        });
+                    });
+                ui.separator();
+                ui.horizontal(|ui| {
+                    compact = ui
+                        .button(tr("Boş yerleri diske geri ver"))
+                        .on_hover_text(tr(
+                            "Silinen sözlüklerden kalan boş yeri dictz'in veritabanlarından çıkarır; hiçbir şey silinmez.",
+                        ))
+                        .clicked();
+                    ui.weak(&w.status);
+                });
+            });
+        self.more.stats.open = open;
+        if compact {
+            let (freed, _) = crate::stats::compact(&self.data_dir);
+            self.more.stats.status = tr_args("{size} boşaltıldı", &[("size", &human(freed))]);
+            self.load_stats();
+        }
     }
 
     fn words_window(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
@@ -706,6 +818,7 @@ impl DictzApp {
 
     pub(super) fn more_windows(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
         self.words_window(ctx, actions);
+        self.stats_window(ctx);
         self.report_window(ctx);
         self.tour_window(ctx);
         self.naming_window(ctx);

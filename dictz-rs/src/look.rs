@@ -89,6 +89,8 @@ pub struct View {
     pub font: String,
     /// The reader's note.
     pub note: String,
+    /// Language its headwords are read in ("off" = no speaker).
+    pub voice: String,
 }
 
 impl View {
@@ -113,6 +115,7 @@ impl View {
             scale: if scale == 100 { 0 } else { scale },
             font: text("font"),
             note: text("note"),
+            voice: text("voice"),
         }
     }
 
@@ -132,7 +135,11 @@ impl View {
         if self.scale != 0 && self.scale != 100 {
             m.insert("scale".into(), json!(self.scale));
         }
-        for (k, t) in [("font", &self.font), ("note", &self.note)] {
+        for (k, t) in [
+            ("font", &self.font),
+            ("note", &self.note),
+            ("voice", &self.voice),
+        ] {
             if !t.is_empty() {
                 m.insert(k.into(), json!(t));
             }

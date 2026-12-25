@@ -538,11 +538,15 @@ pub fn program_args(cmd: &str, word: &str) -> Vec<String> {
     args.into_iter().map(|a| a.replace(WORD, word)).collect()
 }
 
+/// A sound file: its path, and its name inside when the path is a zip (packs
+/// may stay zipped, 0.4.4).
+type SoundFile = (PathBuf, Option<String>);
+
 /// Sound files named after words (`house.mp3`), like GoldenDict's Sound Dirs.
 #[derive(Default)]
 pub struct SoundFolders {
-    files: HashMap<String, Vec<PathBuf>>,
-    by_key: std::sync::Mutex<Vec<(String, PathBuf)>>,
+    files: HashMap<String, Vec<SoundFile>>,
+    by_key: std::sync::Mutex<Vec<(String, SoundFile)>>,
 }
 
 impl SoundFolders {
@@ -551,10 +555,14 @@ impl SoundFolders {
 
     /// Every sound file under `folders` (with subfolders).
     pub fn new(folders: &[String]) -> Self {
-        let mut files: HashMap<String, Vec<PathBuf>> = HashMap::new();
+        let mut files: HashMap<String, Vec<SoundFile>> = HashMap::new();
         for f in folders {
             let root = crate::paths::expand_user(f.trim());
             let mut all = Vec::new();
+            if root.is_file() {
+                add_zip(&root, &mut files);
+                continue;
+            }
             walk(&root, &mut all);
             all.sort();
             for p in all {
@@ -567,7 +575,9 @@ impl SoundFolders {
                         .file_stem()
                         .map(|s| s.to_string_lossy().to_lowercase())
                         .unwrap_or_default();
-                    files.entry(stem).or_default().push(p);
+                    files.entry(stem).or_default().push((p, None));
+                } else if ext == "zip" {
+                    add_zip(&p, &mut files);
                 }
             }
         }
@@ -594,24 +604,29 @@ impl SoundFolders {
         };
         let mut keys = self.by_key.lock().unwrap_or_else(|e| e.into_inner());
         let mut links = Vec::new();
-        for p in hits {
+        for hit in hits {
+            let p = match &hit.1 {
+                Some(inner) => std::path::Path::new(inner.as_str()),
+                None => hit.0.as_path(),
+            };
             let ext = p
                 .extension()
                 .map(|e| format!(".{}", e.to_string_lossy().to_lowercase()))
                 .unwrap_or_default();
-            let key = match keys.iter().find(|(_, v)| v == p) {
+            let key = match keys.iter().find(|(_, v)| v == hit) {
                 Some((k, _)) => k.clone(),
                 None => {
                     let k = format!("{}{}", keys.len(), ext);
-                    keys.push((k.clone(), p.clone()));
+                    keys.push((k.clone(), hit.clone()));
                     k
                 }
             };
-            let parent = p
-                .parent()
-                .and_then(|x| x.file_name())
-                .map(|x| x.to_string_lossy().into_owned())
-                .unwrap_or_default();
+            let parent = match &hit.1 {
+                Some(_) => hit.0.file_stem(),
+                None => p.parent().and_then(|x| x.file_name()),
+            }
+            .map(|x| x.to_string_lossy().into_owned())
+            .unwrap_or_default();
             let name = p
                 .file_name()
                 .map(|x| x.to_string_lossy().into_owned())
@@ -624,9 +639,48 @@ impl SoundFolders {
     /// The bytes of a file [`SoundFolders::lookup`] linked to.
     pub fn read(&self, key: &str) -> Option<Vec<u8>> {
         let keys = self.by_key.lock().unwrap_or_else(|e| e.into_inner());
-        let p = keys.iter().find(|(k, _)| k == key)?.1.clone();
+        let (path, inner) = keys.iter().find(|(k, _)| k == key)?.1.clone();
         drop(keys);
-        std::fs::read(p).ok()
+        let Some(inner) = inner else {
+            return std::fs::read(path).ok();
+        };
+        let mut z = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+        let f = z.by_name(&inner).ok()?;
+        if f.size() > 64 << 20 {
+            return None;
+        }
+        let mut out = Vec::new();
+        std::io::Read::read_to_end(&mut std::io::Read::take(f, 64 << 20), &mut out).ok()?;
+        Some(out)
+    }
+}
+
+fn add_zip(path: &std::path::Path, files: &mut HashMap<String, Vec<SoundFile>>) {
+    let Ok(f) = std::fs::File::open(path) else {
+        return;
+    };
+    let Ok(z) = zip::ZipArchive::new(std::io::BufReader::new(f)) else {
+        return;
+    };
+    let mut names: Vec<String> = z.file_names().map(String::from).collect();
+    names.sort();
+    for n in names {
+        let p = std::path::Path::new(&n);
+        let ext = p
+            .extension()
+            .map(|e| e.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        if n.ends_with('/') || !SOUND_EXTS.contains(&ext.as_str()) {
+            continue;
+        }
+        let stem = p
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        files
+            .entry(stem)
+            .or_default()
+            .push((path.to_path_buf(), Some(n)));
     }
 }
 

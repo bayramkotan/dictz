@@ -300,3 +300,134 @@ fn course_plans() {
         assert_eq!(course::same(a, b), c[2].as_bool().unwrap(), "{a} {b}");
     }
 }
+
+// ------------------------------------------------------------------ 0.4.4
+
+#[test]
+fn system_voice_like_python() {
+    use dictz::sysvoice;
+    let g: Value = serde_json::from_str(
+        &std::fs::read_to_string(parity().join("sysvoice_golden.json")).unwrap(),
+    )
+    .unwrap();
+    let extra: Vec<Value> = sysvoice::EXTRA
+        .iter()
+        .map(|(l, n, h)| json!([l, n, h]))
+        .collect();
+    assert_eq!(g["extra"], Value::Array(extra));
+    let listing = g["listing"].as_str().unwrap();
+    for x in g["mac_voice"].as_array().unwrap() {
+        let l = x[0].as_str().unwrap();
+        assert_eq!(x[1], sysvoice::mac_voice(listing, l), "{l}");
+    }
+    for x in g["command"].as_array().unwrap() {
+        let s = |i: usize| x[0][i].as_str().unwrap();
+        let (args, env) = sysvoice::command(
+            s(0),
+            s(1),
+            s(2),
+            s(3),
+            x[0][4].as_f64().unwrap(),
+            s(5),
+            s(6),
+        );
+        let env: serde_json::Map<String, Value> =
+            env.into_iter().map(|(k, v)| (k, Value::from(v))).collect();
+        assert_eq!(x[1], json!([args, env]));
+    }
+}
+
+#[test]
+fn statistics_and_compact() {
+    use dictz::stats;
+    let d = temp("stats");
+    let mut qm = QueryManager::new(Some(IndexStore::open(&d.join("dictz_index.db")).unwrap()));
+    for f in ["sample.dsl", "sample.bgl", "stardict/sample.ifo"] {
+        qm.add_dictionary(parity().join(f), true).unwrap();
+    }
+    let index = qm.index.as_ref().unwrap();
+    let st = stats::build(&d, index, &index.list_dictionaries(false).unwrap());
+    let r = st
+        .dictionaries
+        .iter()
+        .find(|r| r.name == "dictz parity sample")
+        .unwrap();
+    assert_eq!(
+        (r.format.as_str(), r.pair.as_str(), r.words, r.on),
+        ("dsl", "EN → TR", 7, true)
+    );
+    let dsl = std::fs::metadata(parity().join("sample.dsl"))
+        .unwrap()
+        .len();
+    assert!(r.files > dsl && r.data > 0 && st.databases > 0);
+    let n: usize = stats::totals(&st, false).iter().map(|x| x.1).sum();
+    assert_eq!(n, 3);
+    let h: Vec<String> = [0, 5, 640 << 10, 1536 << 10, 23 << 20, 3 << 30]
+        .into_iter()
+        .map(stats::human)
+        .collect();
+    assert_eq!(h, ["0 KB", "1 KB", "640 KB", "1.5 MB", "23 MB", "3.0 GB"]);
+    stats::compact(&d);
+    assert!(!qm.search("apple", true).is_empty());
+    drop(qm);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn zipped_sound_pack_and_own_media() {
+    use dictz::sources::SoundFolders;
+    use std::io::Write;
+    let d = temp("sounds");
+    std::fs::write(d.join("go.wav"), b"GO").unwrap();
+    std::fs::write(d.join("broken.zip"), b"PK no zip").unwrap();
+    let mut z = zip::ZipWriter::new(std::fs::File::create(d.join("en.zip")).unwrap());
+    let o = zip::write::SimpleFileOptions::default();
+    for (n, b) in [
+        ("a/House.mp3", "HOUSE"),
+        ("a/read.txt", "no"),
+        ("go.ogg", "OGG"),
+    ] {
+        z.start_file(n, o).unwrap();
+        z.write_all(b.as_bytes()).unwrap();
+    }
+    z.finish().unwrap();
+    let f = SoundFolders::new(&[d.to_string_lossy().into_owned()]);
+    assert_eq!(f.len(), 3);
+    assert!(f.lookup("house").contains("en/House.mp3"));
+    assert_eq!(f.read("0.mp3").unwrap(), b"HOUSE");
+    f.lookup("go");
+    let mut two = [f.read("1.ogg"), f.read("2.wav")].map(|x| x.unwrap_or_default());
+    two.sort();
+    assert_eq!(two, [b"GO".to_vec(), b"OGG".to_vec()]);
+    let one = SoundFolders::new(&[d.join("en.zip").to_string_lossy().into_owned()]);
+    assert_eq!(one.len(), 2);
+
+    let pic = d.join("Elma ağacı!.PNG");
+    let own = d.join("my");
+    std::fs::write(&pic, b"one").unwrap();
+    for _ in 0..2 {
+        let tag = convert::take_media(&pic, &own).unwrap();
+        assert_eq!(tag, "<img src=\"Elma_ağacı.png\">");
+    }
+    std::fs::write(&pic, b"two").unwrap();
+    let tag = convert::take_media(&pic, &own).unwrap();
+    assert_eq!(tag, "<img src=\"Elma_ağacı_2.png\">");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn speed_limit_and_voice_of_a_dictionary() {
+    use dictz::{center::net::pause, voices};
+    assert_eq!(pause(1 << 20, 1.0, 0), 0.0);
+    assert_eq!(pause(1 << 20, 1.0, 512), 1.0);
+    assert_eq!(pause(1 << 20, 9.0, 512), 0.0);
+    let pair = Some(("EN", "TR"));
+    assert_eq!(voices::lang_for("", pair, "house"), "en");
+    assert_eq!(voices::lang_for("de", pair, "house"), "de");
+    assert_eq!(voices::lang_for("off", pair, "house"), "");
+    assert_eq!(voices::chosen(&[], "he"), "off");
+    assert_eq!(
+        voices::chosen(&["he = system-he".into()], "he"),
+        "system-he"
+    );
+}

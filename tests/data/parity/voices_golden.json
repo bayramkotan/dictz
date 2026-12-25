@@ -1,26 +1,39 @@
 {
  "languages": [
   "ar",
+  "az",
+  "bg",
+  "bn",
   "ca",
   "cs",
   "cy",
   "da",
   "de",
+  "el",
   "en",
   "es",
+  "et",
   "fa",
   "fi",
   "fr",
+  "he",
   "hi",
+  "hr",
   "hu",
   "id",
   "is",
   "it",
+  "ja",
   "ka",
   "kk",
+  "ko",
+  "ku",
+  "ky",
   "lb",
+  "lt",
   "lv",
   "ml",
+  "ms",
   "ne",
   "nl",
   "no",
@@ -30,12 +43,18 @@
   "ru",
   "sk",
   "sl",
+  "sq",
   "sr",
   "sv",
   "sw",
+  "ta",
+  "te",
+  "th",
+  "tk",
   "tr",
   "uk",
   "ur",
+  "uz",
   "vi",
   "zh"
  ],
@@ -80,7 +99,8 @@
     "en_US-lessac-high",
     "en_US-libritts_r-medium",
     "en_US-ryan-high",
-    "en_US-ryan-medium"
+    "en_US-ryan-medium",
+    "system-en"
    ]
   ],
   [
@@ -88,13 +108,15 @@
    [
     "tr_TR-dfki-medium",
     "tr_TR-fahrettin-medium",
-    "tr_TR-fettah-medium"
+    "tr_TR-fettah-medium",
+    "system-tr"
    ]
   ],
   [
    "ar",
    [
-    "ar_JO-kareem-medium"
+    "ar_JO-kareem-medium",
+    "system-ar"
    ]
   ],
   [
@@ -265,7 +287,7 @@
     "en"
    ],
    "σπίτι",
-   ""
+   "el"
   ],
   [
    [
@@ -282,6 +304,36 @@
    ],
    "İstanbul",
    "tr"
+  ],
+  [
+   null,
+   "שלום",
+   "he"
+  ],
+  [
+   null,
+   "かな漢字",
+   "ja"
+  ],
+  [
+   null,
+   "한국어",
+   "ko"
+  ],
+  [
+   null,
+   "σπίτι",
+   "el"
+  ],
+  [
+   null,
+   "ไทย",
+   "th"
+  ],
+  [
+   null,
+   "தமிழ்",
+   "ta"
   ]
  ],
  "spoken": [

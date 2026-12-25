@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import os
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -88,9 +89,16 @@ def auth_headers(source: dict, password: str = "", token: str = "") -> dict[str,
     return {}
 
 
+def pause(got: int, seconds: float, limit: int) -> float:
+    """How long to wait so that ``got`` bytes in ``seconds`` stay under
+    ``limit`` KB per second (0 = no limit)."""
+    return max(0.0, got / (limit * 1024) - seconds) if limit > 0 else 0.0
+
+
 class Http:
-    def __init__(self, timeout: float = 30.0, proxy: str = "", headers: dict | None = None):
+    def __init__(self, timeout: float = 30.0, proxy: str = "", headers: dict | None = None, limit: int = 0):
         self.timeout = timeout
+        self.limit = limit  # KB per second and download, 0 = none (0.4.4)
         self.headers = headers or {}
         handlers: list = []
         if proxy == "none":
@@ -149,7 +157,7 @@ class Http:
                 have = 0
             length = resp.headers.get("Content-Length")
             total = (int(length) + have) if length and length.isdigit() else 0
-            done = have
+            done, start = have, time.monotonic()
             with open(part, "ab" if have else "wb") as f:
                 while True:
                     if cancelled is not None and cancelled():
@@ -164,6 +172,10 @@ class Http:
                     done += len(chunk)
                     if progress is not None:
                         progress(done, total)
+                    wait = pause(done - have, time.monotonic() - start, self.limit)
+                    while wait > 0 and not (cancelled is not None and cancelled()):
+                        time.sleep(min(wait, 0.2))
+                        wait -= 0.2
         if total and done < total:
             raise NetError(f"incomplete download ({done} of {total} bytes): {url}")
         return done

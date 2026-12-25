@@ -514,6 +514,27 @@ def _copy_media(book: Book, folder: Path) -> int:
     return n
 
 
+PICTURE_EXTS = ("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg")
+MEDIA_EXTS = (*PICTURE_EXTS, "mp3", "ogg", "wav", "flac", "m4a")
+
+
+def take_media(path: Path | str, folder: Path) -> str:
+    """Copy a picture or a sound next to one's own dictionary
+    (``res/<name>``) and return what shows it in a meaning (0.4.4)."""
+    path = Path(path)
+    data = path.read_bytes()
+    ext = path.suffix[1:].lower()
+    stem = re.sub(r"[^\w-]+", "_", path.stem).strip("_") or "file"
+    res = folder / "res"
+    res.mkdir(parents=True, exist_ok=True)
+    name, n = f"{stem}.{ext}", 1
+    while (res / name).exists() and (res / name).read_bytes() != data:
+        n += 1
+        name = f"{stem}_{n}.{ext}"
+    (res / name).write_bytes(data)
+    return f'<img src="{name}">' if ext in PICTURE_EXTS else f'<a href="sound://{name}">🔊</a>'
+
+
 def write(book: Book, target: Path | str, fmt: str, media: bool = True) -> tuple[Path, int]:
     """Write the dictionary; returns (the file, how many media files went along).
     ``target`` without a fitting ending gets it (``words`` → ``words.ifo``)."""

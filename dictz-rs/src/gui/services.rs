@@ -284,6 +284,34 @@ impl Services {
         }
     }
 
+    /// Is this key held now (`scan.modifier`: ctrl, alt, shift)? "" = no key
+    /// is asked for. Only X11 tells about other programs' keys; elsewhere the
+    /// selection is looked up without one.
+    pub fn key_held(key: &str) -> bool {
+        #[cfg(all(feature = "scan", target_os = "linux"))]
+        if let Some(on) = Self::x11_key(key) {
+            return on;
+        }
+        let _ = key;
+        true
+    }
+
+    #[cfg(all(feature = "scan", target_os = "linux"))]
+    fn x11_key(key: &str) -> Option<bool> {
+        use x11rb::connection::Connection;
+        use x11rb::protocol::xproto::{ConnectionExt as _, KeyButMask};
+        let want = match key {
+            "ctrl" => KeyButMask::CONTROL,
+            "alt" => KeyButMask::MOD1,
+            "shift" => KeyButMask::SHIFT,
+            _ => return None,
+        };
+        let (conn, screen) = x11rb::connect(None).ok()?;
+        let root = conn.setup().roots.get(screen)?.root;
+        let mask = conn.query_pointer(root).ok()?.reply().ok()?.mask;
+        Some(u16::from(mask) & u16::from(want) != 0)
+    }
+
     /// Global mouse position in physical pixels, if the platform tells.
     pub fn mouse_position() -> Option<(i32, i32)> {
         #[cfg(feature = "scan")]

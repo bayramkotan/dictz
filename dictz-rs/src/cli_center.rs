@@ -198,6 +198,9 @@ pub struct CatalogArgs {
     /// stardict, dsl, babylon, mdict, dictd …
     #[arg(long = "format", value_name = "FORMAT")]
     fmt: Option<String>,
+    /// only this kind
+    #[arg(long, value_parser = ["bilingual", "monolingual", "multilingual"])]
+    kind: Option<String>,
     /// only what dictz opens today
     #[arg(long)]
     supported: bool,
@@ -235,6 +238,7 @@ fn print_json(v: &Value) {
 fn http(ctx: &mut Ctx) -> Http {
     let p = ctx.prefs();
     Http::new(p.float("center.timeout"), &p.str("center.proxy"))
+        .limited(p.int("center.speed_limit"))
 }
 
 fn installer(ctx: &mut Ctx, verify: bool, keep: bool) -> Installer {
@@ -757,6 +761,7 @@ fn cmd_catalog(ctx: &mut Ctx, a: CatalogArgs) -> i32 {
                 license: a.license.clone(),
                 fmt: a.fmt.clone().unwrap_or_default().to_lowercase(),
                 supported_only: a.supported,
+                kind: a.kind.clone().unwrap_or_default(),
             };
             let mut hits = cat.search(&f);
             if a.limit > 0 {

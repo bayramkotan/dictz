@@ -16,7 +16,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use serde_json::Value;
+use serde_json::{json, Value};
+
+use crate::sysvoice;
 
 /// The catalog (`dictz/resources/voices.json`, copied here by make_samples.py).
 pub const CATALOG_JSON: &str = include_str!("voices.json");
@@ -51,7 +53,29 @@ fn err(msg: impl Into<String>) -> VoiceError {
 /// The parsed catalog.
 pub fn catalog() -> &'static Value {
     static CAT: OnceLock<Value> = OnceLock::new();
-    CAT.get_or_init(|| serde_json::from_str(CATALOG_JSON).expect("voices.json"))
+    CAT.get_or_init(|| {
+        let mut cat: Value = serde_json::from_str(CATALOG_JSON).expect("voices.json");
+        // the computer's own voices (0.4.4): one for every language
+        if let Some(l) = cat["languages"].as_object_mut() {
+            for (lang, name, hello) in sysvoice::EXTRA {
+                l.entry(lang.to_string())
+                    .or_insert_with(|| json!({"name": name, "hello": hello, "default": "off"}));
+            }
+        }
+        let langs: Vec<String> = cat["languages"]
+            .as_object()
+            .map(|l| l.keys().cloned().collect())
+            .unwrap_or_default();
+        if let Some(v) = cat["voices"].as_object_mut() {
+            for l in langs {
+                v.insert(
+                    format!("{}{l}", sysvoice::PREFIX),
+                    json!({"lang": l, "name": "system", "country": "", "quality": "", "speakers": 1, "bytes": 0}),
+                );
+            }
+        }
+        cat
+    })
 }
 
 fn language_entry(lang: &str) -> Option<&'static Value> {
@@ -95,6 +119,11 @@ pub fn sample(lang: &str) -> String {
     }
 }
 
+/// One of the computer's own voices (nothing to download).
+pub fn is_system(key: &str) -> bool {
+    key.starts_with(sysvoice::PREFIX)
+}
+
 /// The voice a language reads with until another is chosen.
 pub fn default_voice(lang: &str) -> String {
     language_entry(lang)
@@ -113,7 +142,7 @@ pub fn voices_for(lang: &str) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default();
-    keys.sort();
+    keys.sort_by_key(|k| (is_system(k), k.clone()));
     let first = default_voice(lang);
     let mut out = Vec::new();
     if keys.contains(&first) {
@@ -151,6 +180,9 @@ pub fn describe(key: &str) -> String {
     let Some(v) = voice_entry(key) else {
         return key.to_string();
     };
+    if is_system(key) {
+        return "the computer's own voice".into();
+    }
     let raw = vstr(v, "name");
     let name = catalog()["names"]
         .get(&raw)
@@ -253,6 +285,9 @@ pub fn guess_lang(word: &str) -> String {
     if any_in(word, |c| ('\u{10A0}'..='\u{10FF}').contains(&c)) {
         return s("ka");
     }
+    if any_in(word, |c| ('\u{3040}'..='\u{30FF}').contains(&c)) {
+        return s("ja");
+    }
     if any_in(word, |c| ('\u{4E00}'..='\u{9FFF}').contains(&c)) {
         return s("zh");
     }
@@ -265,7 +300,20 @@ pub fn guess_lang(word: &str) -> String {
     if any_in(word, |c| "ğışĞİŞ".contains(c)) {
         return s("tr");
     }
-    String::new()
+    // read by the computer's own voice, when it is chosen (0.4.4)
+    [
+        ("ko", '\u{AC00}'..='\u{D7AF}'),
+        ("he", '\u{0590}'..='\u{05FF}'),
+        ("el", '\u{0370}'..='\u{03FF}'),
+        ("th", '\u{0E00}'..='\u{0E7F}'),
+        ("bn", '\u{0980}'..='\u{09FF}'),
+        ("ta", '\u{0B80}'..='\u{0BFF}'),
+        ("te", '\u{0C00}'..='\u{0C7F}'),
+    ]
+    .into_iter()
+    .find(|(_, r)| any_in(word, |c| r.contains(&c)))
+    .map(|(l, _)| l.to_string())
+    .unwrap_or_default()
 }
 
 /// The language a dictionary's word is read in: the pair's source language
@@ -278,6 +326,20 @@ pub fn voice_lang(pair: Option<(&str, &str)>, word: &str) -> String {
         }
     }
     guess_lang(word)
+}
+
+/// [`voice_lang`], or what is set for the dictionary (`dct view --voice`):
+/// a language, or "off" = not read ("").
+pub fn lang_for(own: &str, pair: Option<(&str, &str)>, word: &str) -> String {
+    if own == "off" {
+        return String::new();
+    }
+    let l = lang_code(own);
+    if l.is_empty() {
+        voice_lang(pair, word)
+    } else {
+        l
+    }
 }
 
 fn dropped(c: char) -> bool {
@@ -388,6 +450,9 @@ fn model(key: &str, where_: &Path) -> PathBuf {
 
 /// Is a voice downloaded and unpacked?
 pub fn installed(key: &str, where_: &Path) -> bool {
+    if is_system(key) {
+        return sysvoice::available();
+    }
     let d = where_.join(key);
     let m = model(key, where_);
     m.metadata().map(|x| x.len() > 1_000_000).unwrap_or(false)
@@ -421,7 +486,12 @@ pub fn share_espeak(key: &str, where_: &Path) -> PathBuf {
 pub fn installed_voices(where_: &Path) -> Vec<String> {
     let mut v: Vec<String> = catalog()["voices"]
         .as_object()
-        .map(|o| o.keys().filter(|k| installed(k, where_)).cloned().collect())
+        .map(|o| {
+            o.keys()
+                .filter(|k| !is_system(k) && installed(k, where_))
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default();
     v.sort();
     v
@@ -449,6 +519,9 @@ pub fn size_on_disk(where_: &Path) -> u64 {
 
 /// Delete a voice.
 pub fn remove(key: &str, where_: &Path) {
+    if is_system(key) {
+        return;
+    }
     #[cfg(feature = "voice")]
     engine::forget(&where_.join(key));
     let _ = std::fs::remove_dir_all(where_.join(key));
@@ -532,9 +605,9 @@ pub fn download(
 ) -> Result<(), VoiceError> {
     use std::io::{Read, Write};
 
-    let Some(_) = voice_entry(key) else {
+    if voice_entry(key).is_none() || is_system(key) {
         return Err(err(format!("{key}: not a voice of dictz")));
-    };
+    }
     let part = where_.join(format!("{key}.tar.bz2.part"));
     let fail = |e: VoiceError| {
         let _ = std::fs::remove_file(&part);
@@ -658,6 +731,16 @@ pub fn speak_file(
 ) -> Result<PathBuf, VoiceError> {
     let _ = std::fs::create_dir_all(cache);
     let target = cache.join(cache_name(key, speed, text));
+    if !target.is_file() && is_system(key) {
+        let tmp = target.with_extension("part.wav");
+        sysvoice::speak(
+            &key[sysvoice::PREFIX.len()..],
+            &utterance(text),
+            speed,
+            &tmp,
+        )?;
+        std::fs::rename(&tmp, &target).map_err(|e| err(e.to_string()))?;
+    }
     if !target.is_file() {
         let (rate, pcm) = synthesize(key, where_, &utterance(text), speed)?;
         let tmp = target.with_extension("part");
@@ -784,6 +867,10 @@ mod tests {
     fn catalog_defaults_are_voices_of_their_language() {
         for lang in languages() {
             let d = default_voice(&lang);
+            if d == "off" {
+                assert_eq!(voices_for(&lang), [format!("system-{lang}")]);
+                continue; // only the computer reads it, when chosen
+            }
             assert_eq!(voice_lang_of(&d), lang);
             assert_eq!(voices_for(&lang)[0], d);
         }

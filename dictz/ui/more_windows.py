@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QGridLayout,
     QHBoxLayout,
+    QHeaderView,
     QInputDialog,
     QLabel,
     QLineEdit,
@@ -26,11 +27,13 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from ..core import course, i18n, matching, report
+from ..core import course, i18n, matching, report, stats
 from ..core.i18n import t
 from . import dicticons
 
@@ -328,6 +331,96 @@ class TourDialog(QDialog):
 
 # ================================================================ the main window's part
 
+class StatsWindow(QDialog):
+    """What the dictionaries hold and the room they take (``core.stats``)."""
+
+    def __init__(self, qm, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.qm = qm
+        self.setWindowTitle(t("İstatistikler…").rstrip("…"))
+        self.resize(820, 560)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 14, 16, 12)
+        lay.setSpacing(8)
+        self.head = QLabel()
+        self.head.setTextFormat(Qt.TextFormat.RichText)
+        self.lines = wrapped("", "hint")
+        lay.addWidget(self.head)
+        lay.addWidget(self.lines)
+        cols = [t("Ad"), t("Biçim"), t("Diller"), t("Kelime"), t("Dosyaları"), t("dictz verisi")]
+        self.table = QTableWidget(0, len(cols))
+        self.table.setHorizontalHeaderLabels(cols)
+        self.table.verticalHeader().hide()
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        hh = self.table.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        lay.addWidget(self.table, 1)
+        foot = QHBoxLayout()
+        compact = QPushButton(t("Boş yerleri diske geri ver"))
+        compact.setToolTip(t("Silinen sözlüklerden kalan boş yeri dictz'in veritabanlarından çıkarır; hiçbir şey silinmez."))
+        compact.setAutoDefault(False)
+        compact.clicked.connect(self._compact)
+        self.status = QLabel("")
+        self.status.setObjectName("hint")
+        foot.addWidget(compact)
+        foot.addWidget(self.status, 1)
+        lay.addLayout(foot)
+        self.load()
+
+    def load(self) -> None:
+        store = self.qm.index_store
+        st = stats.build(self.qm.data_dir, store) if store is not None else {"dictionaries": [], "databases": 0}
+        rows = sorted(st["dictionaries"], key=lambda d: (-d["words"], d["name"]))
+        disk = sum(d["files"] + d["data"] for d in rows) + st["databases"]
+        self.head.setText("&nbsp;&nbsp;&nbsp;&nbsp;".join(
+            f'<span style="font-size:22px;font-weight:600">{n}</span>&nbsp; {what}' for n, what in (
+                (len(rows), t("sözlük")), (f"{sum(d['words'] for d in rows):,}", t("kelime")),
+                (stats.human(disk), t("diskte")))))
+        self.lines.setText("\n".join("   ·   ".join(f"{k or '—'} {n}" for k, n, _w in stats.totals(st, key)[:8])
+                                     for key in ("format", "pair")))
+        self.table.setSortingEnabled(False)
+        self.table.setRowCount(len(rows))
+        right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        for i, d in enumerate(rows):
+            for c, (text, key) in enumerate(((self.qm.title(d["name"]), None), (d["format"], None), (d["pair"], None),
+                                             (f"{d['words']:,}", d["words"]), (stats.human(d["files"]), d["files"]),
+                                             (stats.human(d["data"]), d["data"]))):
+                it = _Cell(text, key)
+                if key is not None:
+                    it.setTextAlignment(right)
+                if not d["on"]:
+                    it.setForeground(self.palette().placeholderText())
+                self.table.setItem(i, c, it)
+            self.table.item(i, 0).setIcon(dicticons.qicon(d["name"]))
+        self.table.setSortingEnabled(True)
+        self.table.horizontalHeader().setSortIndicator(3, Qt.SortOrder.DescendingOrder)
+
+    def _compact(self) -> None:
+        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            freed, _busy = stats.compact(self.qm.data_dir)
+        finally:
+            QGuiApplication.restoreOverrideCursor()
+        self.status.setText(t("{size} boşaltıldı", size=stats.human(freed)))
+        self.load()
+
+
+class _Cell(QTableWidgetItem):
+    """Sorted by a number, not by its text."""
+
+    def __init__(self, text: str, key: int | None):
+        super().__init__(text)
+        self.key = key
+
+    def __lt__(self, other) -> bool:
+        a, b = self.key, getattr(other, "key", None)
+        return a < b if a is not None and b is not None else self.text().lower() < other.text().lower()
+
+
 class MoreMixin:
     """Menus and slots for ``MainWindow``."""
 
@@ -337,6 +430,9 @@ class MoreMixin:
             w = self._words_window = HeadwordsWindow(self.query_manager, self)
             w.word_chosen.connect(lambda word, d: self._open_found(word, d) if d else self._open_word(word))
         w.open_with(name if isinstance(name, str) else "")
+
+    def _stats(self) -> None:
+        StatsWindow(self.query_manager, self).exec()
 
     def _report_dialog(self) -> None:
         from ..core import repair

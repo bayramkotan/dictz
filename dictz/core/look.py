@@ -30,7 +30,9 @@ SCRIPTS: dict[str, str] = {
 #: what can be set for one dictionary (``view`` in dictionaries.json), in the
 #: order it is written: on / off ones, then the others
 VIEW_FLAGS = ("closed", "no_images", "rtl", "no_fulltext")
-VIEW_KEYS = (*VIEW_FLAGS, "scale", "font", "note")
+#: ``voice``: the language its headwords are read in ("off" = no speaker)
+VIEW_TEXTS = ("font", "note", "voice")
+VIEW_KEYS = (*VIEW_FLAGS, "scale", *VIEW_TEXTS)
 
 
 def style(name: str) -> dict[str, Any]:
@@ -50,7 +52,7 @@ def clean_view(d: Any) -> dict[str, Any]:
         n = max(50, min(300, int(scale)))
         if n != 100:
             out["scale"] = n
-    for k in ("font", "note"):
+    for k in VIEW_TEXTS:
         v = d.get(k)
         if isinstance(v, str) and v.strip():
             out[k] = v.strip()

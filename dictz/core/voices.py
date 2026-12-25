@@ -28,6 +28,8 @@ import threading
 import urllib.request
 from pathlib import Path
 
+from . import sysvoice
+
 CATALOG_FILE = Path(__file__).resolve().parent.parent / "resources" / "voices.json"
 USER_AGENT = "dictz (https://github.com/bayramkotan/dictz)"
 ALIASES = {"nb": "no", "nn": "no", "iw": "he", "in": "id", "zh-cn": "zh", "pt-br": "pt"}
@@ -45,7 +47,14 @@ class VoiceError(Exception):
 def catalog() -> dict:
     global _catalog
     if _catalog is None:
-        _catalog = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
+        cat = json.loads(CATALOG_FILE.read_text(encoding="utf-8"))
+        # the computer's own voices (0.4.4): one for every language
+        for lang, (name, hello) in sysvoice.EXTRA.items():
+            cat["languages"].setdefault(lang, {"name": name, "hello": hello, "default": "off"})
+        for lang in cat["languages"]:
+            cat["voices"][sysvoice.PREFIX + lang] = {"lang": lang, "name": "system", "country": "", "quality": "",
+                                                     "speakers": 1, "bytes": 0}
+        _catalog = cat
     return _catalog
 
 
@@ -68,9 +77,15 @@ def sample(lang: str) -> str:
 
 def voices_for(lang: str) -> list[str]:
     """The voices of a language, its default first, then by name."""
-    keys = sorted(k for k, v in catalog()["voices"].items() if v["lang"] == lang)
+    keys = sorted((k for k, v in catalog()["voices"].items() if v["lang"] == lang),
+                  key=lambda k: (is_system(k), k))
     first = default_voice(lang)
     return ([first] if first in keys else []) + [k for k in keys if k != first]
+
+
+def is_system(key: str) -> bool:
+    """One of the computer's own voices (nothing to download)."""
+    return key.startswith(sysvoice.PREFIX)
 
 
 def default_voice(lang: str) -> str:
@@ -83,6 +98,8 @@ def describe(key: str) -> str:
     v = catalog()["voices"].get(key)
     if v is None:
         return key
+    if is_system(key):
+        return "the computer's own voice"
     name = catalog().get("names", {}).get(v["name"]) or " ".join(
         w.capitalize() for w in v["name"].replace("_", " ").split())
     parts = [name, v["country"], megabytes(v["bytes"])]
@@ -119,6 +136,10 @@ def lang_code(code: str) -> str:
     return c if c in catalog()["languages"] else ""
 
 
+_SCRIPTS = (("ko", "\uac00", "\ud7af"), ("he", "\u0590", "\u05ff"), ("el", "\u0370", "\u03ff"),
+            ("th", "\u0e00", "\u0e7f"), ("bn", "\u0980", "\u09ff"), ("ta", "\u0b80", "\u0bff"), ("te", "\u0c00", "\u0c7f"))
+
+
 def guess_lang(word: str) -> str:
     """The language of a word from its letters, for a dictionary whose pair is not known."""
     if _ARABIC.search(word):
@@ -133,6 +154,8 @@ def guess_lang(word: str) -> str:
         return "sr" if _SERBIAN.search(word) else "ru"
     if re.search(r"[Ⴀ-ჿ]", word):
         return "ka"
+    if re.search(r"[぀-ヿ]", word):
+        return "ja"
     if re.search(r"[一-鿿]", word):
         return "zh"
     if re.search(r"[ऀ-ॿ]", word):
@@ -141,7 +164,8 @@ def guess_lang(word: str) -> str:
         return "ml"
     if _TURKISH.search(word):
         return "tr"
-    return ""
+    # read by the computer's own voice, when it is chosen (0.4.4)
+    return next((lang for lang, first, last in _SCRIPTS if any(first <= c <= last for c in word)), "")
 
 
 def voice_lang(pair: tuple[str, str] | None, word: str) -> str:
@@ -155,6 +179,14 @@ def voice_lang(pair: tuple[str, str] | None, word: str) -> str:
 
 
 _TIDY = re.compile(r"<[^>]+>|\{[^}]*\}|\[[^\]]*\]|\([^)]*\)|[ـۖ-ۭ‌-‏]")
+
+
+def lang_for(own: str, pair: tuple[str, str] | None, word: str) -> str:
+    """:func:`voice_lang`, or what is set for the dictionary (``dct view
+    --voice``): a language, or "off" = not read ("")."""
+    if own == "off":
+        return ""
+    return lang_code(own) or voice_lang(pair, word)
 
 
 def spoken_text(text: str, limit: int = 300) -> str:
@@ -218,6 +250,8 @@ ESPEAK = "espeak-ng-data"
 
 
 def installed(key: str, where: Path) -> bool:
+    if is_system(key):
+        return sysvoice.available()
     d = where / key
     m = _model(key, where)
     return m.is_file() and m.stat().st_size > 1_000_000 and (d / "tokens.txt").is_file() \
@@ -245,7 +279,7 @@ def share_espeak(key: str, where: Path) -> Path:
 
 
 def installed_voices(where: Path) -> list[str]:
-    return sorted(k for k in catalog()["voices"] if installed(k, where))
+    return sorted(k for k in catalog()["voices"] if not is_system(k) and installed(k, where))
 
 
 def size_on_disk(where: Path) -> int:
@@ -256,7 +290,7 @@ def download(key: str, where: Path, progress=None, cancelled=None, timeout: floa
     """Download and unpack a voice. ``progress(done, total)`` as it comes,
     ``cancelled()`` → True stops it. Raises :class:`VoiceError`."""
     v = catalog()["voices"].get(key)
-    if v is None:
+    if v is None or is_system(key):
         raise VoiceError(f"{key}: not a voice of dictz")
     part = where / f"{key}.tar.bz2.part"
     try:
@@ -326,6 +360,8 @@ def unpack(archive: Path, key: str, where: Path) -> None:
 
 
 def remove(key: str, where: Path) -> None:
+    if is_system(key):
+        return
     with _lock:
         _loaded.pop(str(where / key), None)
     shutil.rmtree(where / key, ignore_errors=True)
@@ -421,6 +457,10 @@ def speak_file(key: str, where: Path, text: str, speed: float, cache: Path) -> P
     """The WAV of ``text`` read by voice ``key`` in ``cache`` (made once)."""
     cache.mkdir(parents=True, exist_ok=True)
     target = cache / cache_name(key, speed, text)
+    if not target.is_file() and is_system(key):
+        tmp = target.with_suffix(".part.wav")
+        sysvoice.speak(key[len(sysvoice.PREFIX):], utterance(text), speed, tmp)
+        tmp.replace(target)
     if not target.is_file():
         rate, pcm = synthesize(key, where, utterance(text), speed)
         tmp = target.with_suffix(".part")

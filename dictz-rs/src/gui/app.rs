@@ -66,6 +66,8 @@ struct Tab {
     word: String,
     content: Content,
     generation: u64,
+    /// The group it was searched in (0.4.4); None = not known yet.
+    group: Option<String>,
 }
 
 impl Tab {
@@ -74,6 +76,7 @@ impl Tab {
             word: String::new(),
             content: Content::Welcome,
             generation: 0,
+            group: None,
         }
     }
     fn title(&self, max: usize) -> String {
@@ -264,7 +267,7 @@ impl SaySettings {
 fn say_button(
     ui: &mut egui::Ui,
     say: &SaySettings,
-    pair: Option<&(String, String)>,
+    (own, pair): (&str, Option<&(String, String)>),
     word: &str,
     size: f32,
     tint: Color32,
@@ -272,7 +275,7 @@ fn say_button(
     if !say.on {
         return None;
     }
-    let lang = crate::voices::voice_lang(pair.map(|(a, b)| (a.as_str(), b.as_str())), word);
+    let lang = crate::voices::lang_for(own, pair.map(|(a, b)| (a.as_str(), b.as_str())), word);
     if lang.is_empty() || crate::voices::chosen(&say.lines, &lang) == "off" {
         return None;
     }
@@ -810,7 +813,12 @@ impl DictzApp {
 
     fn say_entry(&mut self, dict: &str, headword: &str) -> bool {
         let pair = self.qm.langs(dict);
-        let lang = crate::voices::voice_lang(
+        let own = self.qm.view(dict).voice;
+        if own == "off" {
+            return false; // this dictionary is not read aloud (its settings)
+        }
+        let lang = crate::voices::lang_for(
+            &own,
             pair.as_ref().map(|(a, b)| (a.as_str(), b.as_str())),
             headword,
         );
@@ -855,7 +863,7 @@ impl DictzApp {
             speed: self.prefs.float("voice.speed"),
             cache: self.data_dir.join("media-cache"),
         };
-        if voices::installed(&key, &folder) {
+        if voices::installed(&key, &folder) || voices::is_system(&key) {
             voice::say(reading);
             return true;
         }
@@ -1012,6 +1020,7 @@ impl DictzApp {
                     if !self.prefs.bool("scan.enabled")
                         || !self.prefs.bool("scan.selection")
                         || focused
+                        || !Services::key_held(&self.prefs.str("scan.modifier"))
                     {
                         continue;
                     }
@@ -1417,7 +1426,7 @@ impl DictzApp {
                                                     if let Some(c) = say_button(
                                                         ui,
                                                         &say,
-                                                        look.langs.as_ref(),
+                                                        (&look.view.voice, look.langs.as_ref()),
                                                         &a.headword,
                                                         size * head_scale,
                                                         look.ink(dark),
@@ -2874,6 +2883,7 @@ impl DictzApp {
                     }
                     self.rerun_current();
                 }
+                Event::ToGroup(group, names) => self.add_to_group(&group, &names),
                 Event::SetOrder(names) => self.apply(ctx, Action::SetOrder(names)),
                 Event::Info(n) => self.info = Some(n),
                 Event::Reindex(names) => self.rebuild_dictionaries(ctx, names),
@@ -3594,6 +3604,7 @@ impl DictzApp {
                 }
             }
         }
+        self.tab_group();
         self.group_keys(ctx, actions);
         if self.fullscreen && ctx.input(|i| i.key_pressed(Key::Escape)) && !self.find_open {
             actions.push(Action::Fullscreen);
@@ -3820,6 +3831,9 @@ impl DictzApp {
                 ui.separator();
                 if item(ui, &tr("Kelime listesi…"), "") {
                     actions.push(Action::More(More::Words(String::new())));
+                }
+                if item(ui, &tr("İstatistikler…"), "") {
+                    actions.push(Action::More(More::Stats));
                 }
                 if item(ui, &tr("Grupları düzenle…"), "") {
                     actions.push(Action::Tool(Tool::Groups));
@@ -5408,6 +5422,7 @@ impl DictzApp {
                                         state.set_open(true);
                                     }
                                     let say_pair = looks.get(gi).and_then(|l| l.langs.clone());
+                                    let say_own = looks.get(gi).map(|l| l.view.voice.clone()).unwrap_or_default();
                                     let say_ink = looks.get(gi).map(|l| l.ink(dark)).unwrap_or(accent);
                                     let mut body = |ui: &mut egui::Ui, find: &mut render::Find| {
                                         if !note.is_empty() {
@@ -5420,7 +5435,7 @@ impl DictzApp {
                                             let mut local = Vec::new();
                                             ui.horizontal_wrapped(|ui| {
                                                 render::highlighted(ui, &a.headword, &|rt| { let rt = rt.font(egui::FontId::new(hw_size, hw_family.clone())).strong(); match head_color { Some(c) => rt.color(c), None => rt } }, &opts, find, None, if a.headword.chars().any(render::is_rtl_char) { render::Dir::Rtl } else { render::Dir::Ltr });
-                                                if let Some(c) = say_button(ui, &say, say_pair.as_ref(), &a.headword, hw_size, say_ink) {
+                                                if let Some(c) = say_button(ui, &say, (&say_own, say_pair.as_ref()), &a.headword, hw_size, say_ink) {
                                                     local.push(c);
                                                 }
                                             });
@@ -5927,6 +5942,24 @@ impl DictzApp {
                                 .hint_text(tr("Makalenin üstünde görünür"))
                                 .desired_width(220.0),
                         );
+                        ui.end_row();
+                        ui.label(tr("Seslendirme dili"));
+                        let shown = |c: &str| match c {
+                            "" => tr("Otomatik"),
+                            "off" => tr("Okunmasın"),
+                            c => crate::voices::language_name(c),
+                        };
+                        egui::ComboBox::from_id_salt("dict_voice")
+                            .selected_text(shown(&view.voice))
+                            .show_ui(ui, |ui| {
+                                for c in ["".to_string(), "off".to_string()]
+                                    .into_iter()
+                                    .chain(crate::voices::languages())
+                                {
+                                    let label = shown(&c);
+                                    ui.selectable_value(&mut view.voice, c, label);
+                                }
+                            });
                         ui.end_row();
                     });
                     ui.horizontal(|ui| {
@@ -6470,6 +6503,7 @@ mod tests {
     #[test]
     fn titles() {
         let t = Tab {
+            group: None,
             word: "abcdefghij".into(),
             content: Content::Welcome,
             generation: 0,

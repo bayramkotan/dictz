@@ -970,6 +970,47 @@ fn with_suffix(p: &Path, s: &str) -> PathBuf {
     PathBuf::from(o)
 }
 
+/// Pictures and sounds a meaning can show; the first seven are pictures.
+pub const MEDIA_EXTS: &[&str] = &[
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "mp3", "ogg", "wav", "flac", "m4a",
+];
+
+/// Copy a picture or a sound next to one's own dictionary (`res/<name>`) and
+/// return what shows it in a meaning (0.4.4).
+pub fn take_media(path: &Path, folder: &Path) -> std::io::Result<String> {
+    let data = std::fs::read(path)?;
+    let text = |o: Option<&std::ffi::OsStr>| {
+        o.map(|x| x.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
+    let ext = text(path.extension()).to_lowercase();
+    let mut stem = String::new();
+    for c in text(path.file_stem()).chars() {
+        if c.is_alphanumeric() || c == '_' || c == '-' {
+            stem.push(c);
+        } else if !stem.ends_with('_') {
+            stem.push('_');
+        }
+    }
+    let stem = match stem.trim_matches('_') {
+        "" => "file",
+        s => s,
+    };
+    let res = folder.join("res");
+    std::fs::create_dir_all(&res)?;
+    let (mut name, mut n) = (format!("{stem}.{ext}"), 1);
+    while res.join(&name).exists() && std::fs::read(res.join(&name))? != data {
+        n += 1;
+        name = format!("{stem}_{n}.{ext}");
+    }
+    std::fs::write(res.join(&name), &data)?;
+    Ok(if MEDIA_EXTS[..7].contains(&ext.as_str()) {
+        format!("<img src=\"{name}\">")
+    } else {
+        format!("<a href=\"sound://{name}\">🔊</a>")
+    })
+}
+
 /// Write the dictionary; returns (the file, how many media files went along).
 /// `target` without a fitting ending gets it (`words` → `words.ifo`).
 pub fn write(

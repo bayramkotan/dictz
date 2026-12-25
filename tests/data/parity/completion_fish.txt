@@ -47,6 +47,7 @@ complete -c dictz -n '__fish_use_subcommand' -a groups -d 'named sets of diction
 complete -c dictz -n '__fish_use_subcommand' -a serve -d 'the dictionaries as a local web page and JSON service'
 complete -c dictz -n '__fish_use_subcommand' -a learn -d 'learn words by topic: 28 languages, lessons, days in a row'
 complete -c dictz -n '__fish_use_subcommand' -a view -d 'how one dictionarys articles look: folded, pictures, size, font, a note'
+complete -c dictz -n '__fish_use_subcommand' -a stats -d 'words and disk space per dictionary, format and language pair'
 complete -c dictz -n '__fish_use_subcommand' -a report -d 'what a problem report says about this computer (nothing is sent)'
 complete -c dictz -n '__fish_use_subcommand' -a help -d 'show help'
 complete -c dictz -n '__fish_seen_subcommand_from lookup l remove rm enable disable move info reindex dump random' -a '(dictz dicts --names 2>/dev/null)'

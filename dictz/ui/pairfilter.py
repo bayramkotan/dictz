@@ -234,6 +234,15 @@ class LangsDialog(QDialog):
         self.note = QLineEdit(v.get("note", ""))
         self.note.setPlaceholderText(t("Makalenin üstünde görünür"))
         form.addRow(t("Notun"), self.note)
+        from ..core import voices
+
+        self.voice = QComboBox()
+        self.voice.addItem(t("Otomatik"), "")
+        self.voice.addItem(t("Okunmasın"), "off")
+        for code in voices.languages():
+            self.voice.addItem(voices.language_name(code), code)
+        self.voice.setCurrentIndex(max(0, self.voice.findData(v.get("voice", ""))))
+        form.addRow(t("Seslendirme dili"), self.voice)
         lay.addLayout(form)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         auto = bb.addButton(t("Otomatik"), QDialogButtonBox.ButtonRole.ResetRole)
@@ -256,5 +265,6 @@ class LangsDialog(QDialog):
             f = to = ""  # the same as found: nothing to keep by hand
         self.qm.set_langs(self.name, f, to, self.ck.currentData() or "")
         self.qm.set_view(self.name, {**{k: b.isChecked() for k, b in self.flags.items()}, "scale": self.scale.value(),
-                                     "font": self.font_box.currentText(), "note": self.note.text()})
+                                     "font": self.font_box.currentText(), "note": self.note.text(),
+                                     "voice": self.voice.currentData() or ""})
         self.accept()

@@ -532,7 +532,7 @@ class PreferencesDialog(_SettingsEditing, QDialog):
             table.setItem(i, 0, item)
             combo = QComboBox()
             for key in voices.voices_for(lang):
-                combo.addItem(voices.describe(key), key)
+                combo.addItem(t("Bilgisayarın kendi sesi") if voices.is_system(key) else voices.describe(key), key)
             combo.addItem(t("Okuma (kapalı)"), "off")
             combo.currentIndexChanged.connect(lambda _i, lg=lang: self._voice_chosen(lg))
             table.setCellWidget(i, 1, combo)
@@ -594,17 +594,19 @@ class PreferencesDialog(_SettingsEditing, QDialog):
             off = key == "off"
             have = not off and voices.installed(key, where)
             busy = self._voice_reader is not None and not off and self._voice_reader.downloading(key)
-            if off:
+            if off or (voices.is_system(key) and have):
                 status.setText("—")
             elif busy:
                 status.setText(t("İndiriliyor…"))
             elif have:
                 status.setText("✓ " + t("İndirildi"))
+            elif voices.is_system(key):
+                status.setText(t("Bu bilgisayarda yok"))
             else:
                 status.setText(voices.megabytes(voices.catalog()["voices"][key]["bytes"]))
             status.setStyleSheet("color: #2e9d5b; font-weight: 600" if have else "")
             get.setText(t("Sil") if have else t("İndir"))
-            get.setEnabled(not off and not busy and self._voice_reader is not None)
+            get.setEnabled(not off and not voices.is_system(key) and not busy and self._voice_reader is not None)
             play.setEnabled(not off and not busy and self._voice_reader is not None and voices.available())
         n = voices.installed_voices(where)
         self._voice_info.setText(

@@ -131,9 +131,20 @@ pub trait Fetch: Sync {
     }
 }
 
+/// How long to wait so that `got` bytes in `seconds` stay under `limit` KB per
+/// second (0 = no limit).
+pub fn pause(got: u64, seconds: f64, limit: u64) -> f64 {
+    if limit == 0 {
+        return 0.0;
+    }
+    (got as f64 / (limit as f64 * 1024.0) - seconds).max(0.0)
+}
+
 /// The real client.
 pub struct Http {
     agent: ureq::Agent,
+    /// KB per second and download, 0 = no limit (0.4.4).
+    pub limit: u64,
     /// Extra headers on every request.
     pub headers: Vec<(String, String)>,
 }
@@ -157,8 +168,15 @@ impl Http {
         }
         Self {
             agent: b.build(),
+            limit: 0,
             headers: vec![],
         }
+    }
+
+    /// With a speed limit for downloads (`center.speed_limit`).
+    pub fn limited(mut self, kb: i64) -> Self {
+        self.limit = kb.max(0) as u64;
+        self
     }
 
     fn req(&self, method: &str, url: &str, headers: &[(String, String)]) -> ureq::Request {
@@ -231,6 +249,7 @@ impl Http {
         let mut rd = resp.into_reader();
         let mut buf = vec![0u8; 256 * 1024];
         let mut done = have;
+        let start = std::time::Instant::now();
         loop {
             if cancelled() {
                 return Err(DownloadError::Cancelled);
@@ -245,6 +264,11 @@ impl Http {
                 .map_err(|e| net(format!("{}: {}", e, part.display()), 0))?;
             done += n as u64;
             progress(done, total);
+            let mut wait = pause(done - have, start.elapsed().as_secs_f64(), self.limit);
+            while wait > 0.0 && !cancelled() {
+                std::thread::sleep(Duration::from_secs_f64(wait.min(0.2)));
+                wait -= 0.2;
+            }
         }
         if total > 0 && done < total {
             return Err(net(

@@ -774,6 +774,16 @@ pub static SCHEMA: &[Setting] = &[
         choices: &[],
     },
     Setting {
+        key: "scan.modifier",
+        kind: Kind::Choice,
+        default: Def::Str(""),
+        label: "Seçince ara: tuş",
+        help: "Seçilen kelime yalnızca bu tuş basılıyken aranır.",
+        min: None,
+        max: None,
+        choices: &[("", "Tuş gerekmez"), ("ctrl", "Ctrl"), ("alt", "Alt"), ("shift", "Shift")],
+    },
+    Setting {
         key: "scan.double_copy_ms",
         kind: Kind::Int,
         default: Def::Int(500),
@@ -1091,6 +1101,16 @@ pub static SCHEMA: &[Setting] = &[
         help: "Boş = sistemin ayarı; none = doğrudan; ya da http://sunucu:port",
         min: None,
         max: None,
+        choices: &[],
+    },
+    Setting {
+        key: "center.speed_limit",
+        kind: Kind::Int,
+        default: Def::Int(0),
+        label: "İndirme hızı sınırı",
+        help: "KB/sn, her indirme için; 0 = sınırsız.",
+        min: Some(0.0),
+        max: Some(1000000.0),
         choices: &[],
     },
     Setting {

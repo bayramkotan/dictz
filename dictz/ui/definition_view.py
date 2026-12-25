@@ -116,6 +116,7 @@ class DefinitionView(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         self.word = ""
+        self.group = ""
         self.entries: list[DictionaryEntry] = []
         self.suggestions: list[tuple[str, float]] = []
         self._body = ""
@@ -292,11 +293,11 @@ class DefinitionView(QWidget):
                 f'<span class="chev">▾</span></summary><div class="dbody" style="{own}">{note}'
             )
             for e in items:
-                parts.append(self._article(e, dark, say=self._say_lang(lk.langs, e.headword)))
+                parts.append(self._article(e, dark, say=self._say_lang(lk.langs, e.headword, v.get("voice", ""))))
             parts.append("</div></details>")
         self.set_html("\n".join(parts))
 
-    def _say_lang(self, pair, word: str) -> str:
+    def _say_lang(self, pair, word: str, own: str = "") -> str:
         """The language the 🔊 beside the headword reads in ("" = no speaker, 0.3.8)."""
         p = self.prefs
         if not (p["voice.enabled"] and p["voice.speaker"]):
@@ -305,7 +306,7 @@ class DefinitionView(QWidget):
 
         if not voices.available():
             return ""
-        lang = voices.voice_lang(pair, word)
+        lang = voices.lang_for(own, pair, word)
         return lang if lang and voices.chosen(p["voice.voices"], lang) != "off" else ""
 
     @staticmethod
@@ -362,7 +363,7 @@ class DefinitionView(QWidget):
             for j, e in enumerate(items):
                 if j:
                     parts.append(sep)
-                body = self._article(e, dark, plain=True, say=self._say_lang(lk.langs, e.headword))
+                body = self._article(e, dark, plain=True, say=self._say_lang(lk.langs, e.headword, v.get("voice", "")))
                 if v.get("no_images"):
                     body = re.sub(r"(?i)<img\b[^>]*>", "", body)
                 parts.append(plainview.plain_body(body, speaker, max_w, max_h))

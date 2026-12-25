@@ -16,8 +16,10 @@ from __future__ import annotations
 import html
 import json
 import re
+import zipfile
+import zlib
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote
 
 from ..core.media import media_kind
@@ -303,15 +305,32 @@ class SoundFolders:
     NAME = "Ses klasörleri"
 
     def __init__(self, folders: list[str]) -> None:
-        self.files: dict[str, list[Path]] = {}
+        # a file, or (zip, name in it): packs may stay zipped (0.4.4)
+        self.files: dict[str, list[Path | tuple[Path, str]]] = {}
         for folder in folders:
             root = Path(str(folder)).expanduser()
+            if root.is_file():
+                self._add_zip(root)
+                continue
             if not root.is_dir():
                 continue
             for p in sorted(root.rglob("*")):
                 if p.suffix.lower() in SOUND_EXTS and p.is_file():
                     self.files.setdefault(p.stem.lower(), []).append(p)
-        self._by_key: dict[str, Path] = {}
+                elif p.suffix.lower() == ".zip" and p.is_file():
+                    self._add_zip(p)
+        self._by_key: dict[str, Path | tuple[Path, str]] = {}
+
+    def _add_zip(self, path: Path) -> None:
+        try:
+            with zipfile.ZipFile(path) as z:
+                names = sorted(z.namelist())
+        except (OSError, zipfile.BadZipFile, ValueError):
+            return
+        for n in names:
+            inner = PurePosixPath(n)
+            if inner.suffix.lower() in SOUND_EXTS and not n.endswith("/"):
+                self.files.setdefault(inner.stem.lower(), []).append((path, n))
 
     def __len__(self) -> int:
         return sum(len(v) for v in self.files.values())
@@ -321,21 +340,25 @@ class SoundFolders:
         hits = self.files.get(word.strip().lower(), [])
         links = []
         for p in hits:
-            key = f"{len(self._by_key)}{p.suffix.lower()}"
+            name = PurePosixPath(p[1]).name if isinstance(p, tuple) else p.name
+            key = f"{len(self._by_key)}{PurePosixPath(name).suffix.lower()}"
             for k, v in self._by_key.items():
                 if v == p:
                     key = k
                     break
             self._by_key[key] = p
-            links.append((key, f"{p.parent.name}/{p.name}"))
+            links.append((key, f"{p[0].stem if isinstance(p, tuple) else p.parent.name}/{name}"))
         return sound_article(links)
 
     def read(self, name: str) -> bytes | None:
         p = self._by_key.get(name)
         try:
+            if isinstance(p, tuple):
+                with zipfile.ZipFile(p[0]) as z:
+                    return z.read(p[1]) if z.getinfo(p[1]).file_size <= 64 << 20 else None
             return p.read_bytes() if p else None
-        except OSError:
-            return None
+        except (OSError, KeyError, ValueError, RuntimeError, EOFError, zipfile.BadZipFile, zlib.error):
+            return None  # moved, damaged or locked: no sound
 
 
 class RemoteSounds:
