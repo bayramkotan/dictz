@@ -718,7 +718,8 @@ pub fn cache_name(key: &str, speed: f64, text: &str) -> String {
 
 /// Can this build read aloud?
 pub fn available() -> bool {
-    cfg!(feature = "voice")
+    // it brought the program down last time (0.4.4): off until "try again"
+    cfg!(feature = "voice") && !crate::crash::is_off("voice")
 }
 
 /// The WAV of `text` read by voice `key` (made once, kept in `cache`).
@@ -823,7 +824,7 @@ mod engine {
             },
             ..Default::default()
         };
-        let tts = OfflineTts::create(&cfg)
+        let tts = crate::crash::doing("voice", || OfflineTts::create(&cfg))
             .ok_or_else(|| err(format!("{key}: the voice could not be loaded")))?;
         let tts = Arc::new(tts);
         map.insert(dir, tts.clone());

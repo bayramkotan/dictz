@@ -32,6 +32,7 @@ COMMANDS = [
     ("suggest", "headwords starting with a prefix (+ fuzzy fill)"),
     ("fuzzy", "\"did you mean\" candidates for a word"),
     ("random", "a random article"),
+    ("gloss", "a sentence word by word: each word and its meaning"),
     ("dicts", "list dictionaries"),
     ("add", "add dictionary files or folders"),
     ("remove", "remove dictionaries from dictz (files are kept)"),
@@ -351,6 +352,28 @@ def cmd_fuzzy(ctx: Ctx, args) -> int:
         for w, s in hits:
             print(f"{s:6.2f}  {w}")
     return 0 if hits else 1
+
+
+def cmd_gloss(ctx: Ctx, args) -> int:
+    text = " ".join(args.text).strip()
+    if text == "-":
+        text = sys.stdin.read()
+    p = ctx.prefs
+    qm = ctx.qm(ctx.resolve_names(args.dict) if args.dict else None)
+    # one word is a sentence too
+    pieces = qm.phrase_pieces(text, lambda w: _forms(p, w)) or [
+        (w, w if qm.found_in(w) else next((f for f in _forms(p, w) if qm.found_in(f)), "")) for w in text.split()[:1]]
+    rows = [{"text": part, "headword": hit, **dict(zip(("meaning", "dictionary"), qm.meaning(hit) if hit else ("", ""),
+                                                       strict=True))} for part, hit in pieces]
+    if args.json:
+        _print_json(rows)
+    else:
+        out = Out(_use_color(args))
+        wide = max((len(r["text"]) for r in rows), default=0)
+        for r in rows:
+            other = f"{r['headword']}: " if r["headword"].lower() != r["text"].lower() else ""
+            print(f"{r['text']:<{wide}}  " + (other + r["meaning"] if r["headword"] else out.dim("—")))
+    return 0 if any(r["headword"] for r in rows) else 1
 
 
 def cmd_random(ctx: Ctx, args) -> int:
@@ -1455,6 +1478,12 @@ def build_parser() -> argparse.ArgumentParser:
     fz.add_argument("-c", "--cutoff", type=float, default=None, metavar="PCT", help="minimum similarity 0–100")
     fz.add_argument("--json", action="store_true")
 
+    gs = add("gloss")
+    gs.add_argument("text", nargs="+", help="the sentence, or - to read it from the input")
+    gs.add_argument("-d", "--dict", action="append", metavar="NAME", help="only this dictionary (repeatable)")
+    gs.add_argument("--json", action="store_true")
+    gs.add_argument("--no-color", action="store_true", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+
     rd = add("random")
     rd.add_argument("-d", "--dict", metavar="NAME")
     rd.add_argument("--day", action="store_true", help="the word of the day: the same one until midnight")
@@ -1605,7 +1634,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 HANDLERS = {
-    "lookup": cmd_lookup, "suggest": cmd_suggest, "fuzzy": cmd_fuzzy, "random": cmd_random,
+    "lookup": cmd_lookup, "suggest": cmd_suggest, "fuzzy": cmd_fuzzy, "random": cmd_random, "gloss": cmd_gloss,
     "dicts": cmd_dicts, "add": cmd_add, "remove": cmd_remove, "pairs": cmd_pairs, "langs": cmd_langs,
     "enable": lambda c, a: cmd_enable(c, a, True), "disable": lambda c, a: cmd_enable(c, a, False),
     "move": cmd_move, "info": cmd_info, "reindex": cmd_reindex, "scan": cmd_scan, "dump": cmd_dump,

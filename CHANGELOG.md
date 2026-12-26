@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.4] — 2026-12-26
+
+His words (2026-12-26): "dictz'i çok çok daha geliştir lütfen ve yeni versiyonu çıkaralım ama lütfen sürekli göçmesin."
+
+### Stays up (both editions)
+- **Closing no longer ends in "stopped working"** (Python): a check for updates, an online source or any other work still running in the background when the window was closed made Qt abort the whole program — on a slow network at every quick close.
+- **A damaged index or history no longer keeps dictz from starting**, for example after a power cut. The file is put aside as `….broken`; the index is built again, favourites and history are copied over as far as they can be read. Before, dictz did not open any more until the file was deleted by hand.
+- **An error in the window loses that moment, not the program:** it goes to `crash/errors.log`, the status bar says so, dictz keeps running.
+- **After a crash** the next start brings the tabs back, says what happened and leaves out the part that caused it (graphics acceleration, web view, AI voice) until *Yeniden dene* or the next version.
+- **Open tabs are saved every 20 seconds**; closing while the dictionaries still load no longer forgets the tabs of the last time.
+- **The window does not open** (graphics driver): dictz tries once more without the driver, then says what helps instead of ending silently (Rust).
+- **Very long pages** (over 2 MB) are shown instead of staying empty; an article view whose browser process died is drawn again (Python).
+- *Sınama* of a dictionary source no longer freezes the window (Python).
+- `dct report` and *Sorun bildir…* add the kind and place of the last errors — never a word, a path or a name.
+
+### A sentence word by word (both editions)
+- Search or select a whole sentence: when no dictionary has it, each word is listed **with its meaning**, idioms ("look up") kept together, inflected words found by their base form (kitaplarımızdan → kitap).
+- **`dct gloss "The books at home"`** — the same in the terminal; `--json`, `-d NAME`, `-` reads the input.
+
 His words (2026-12-25): "Şimdi senden çok detaylı bir çalışma istiyorum. Todo'daki her şeyi bitir. Desktop ve mobile için her şeyi bitir."
 
 ### Added (both editions, the same files and results)

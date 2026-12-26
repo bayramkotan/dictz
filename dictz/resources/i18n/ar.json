@@ -1080,5 +1080,13 @@
  "İstatistikler…": "إحصاءات…",
  "İstatistikler": "إحصاءات",
  "Dosyaları": "ملفاته",
- "dictz verisi": "بيانات dictz"
+ "dictz verisi": "بيانات dictz",
+ "Bir şey ters gitti, dictz çalışmaya devam ediyor:": "حدث خطأ ما، ويواصل dictz العمل:",
+ "Bu yüzden sade makale görünümü kullanılıyor.": "لذلك يُستخدم العرض البسيط للمواد.",
+ "Bu yüzden yapay zekâ sesi kapatıldı.": "لذلك أُوقف صوت الذكاء الاصطناعي.",
+ "Ekran kartı hızlandırması bu yüzden kapatıldı.": "لذلك أُوقف تسريع الرسوميات.",
+ "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "يكفي غالبًا تحديث برنامج تشغيل بطاقة الرسوميات. وإصدار Python من dictz يعمل أيضًا بلا بطاقة رسوميات.",
+ "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "أُغلق dictz من تلقاء نفسه في المرة الماضية. تُفتح ألسنتك من جديد.",
+ "dictz penceresini açamadı.": "لم يتمكن dictz من فتح نافذته.",
+ "dictz yeniden başlatılınca geçerli olur": "يسري عند إعادة تشغيل dictz"
 }

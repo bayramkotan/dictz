@@ -7,6 +7,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
+from . import safedb
+
 
 class HistoryStore:
     SCHEMA = """
@@ -32,15 +34,32 @@ class HistoryStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn: sqlite3.Connection | None = None
 
-    def open(self) -> None:
+    def _connect(self) -> sqlite3.Connection:
+        con = sqlite3.connect(str(self.db_path))
+        try:
+            con.row_factory = sqlite3.Row
+            con.executescript(self.SCHEMA)
+            if not any(r["name"] == "folder" for r in con.execute("PRAGMA table_info(favorites)")):
+                con.execute("ALTER TABLE favorites ADD COLUMN folder TEXT DEFAULT ''")  # 0.4.4
+            con.commit()
+        except BaseException:
+            con.close()
+            raise
+        return con
+
+    def open(self, thorough: bool = False) -> None:
+        """``thorough``: check the whole file first (after a crash)."""
         if self._conn is not None:
             return
-        self._conn = sqlite3.connect(str(self.db_path))
-        self._conn.row_factory = sqlite3.Row
-        self._conn.executescript(self.SCHEMA)
-        if not any(r["name"] == "folder" for r in self._conn.execute("PRAGMA table_info(favorites)")):
-            self._conn.execute("ALTER TABLE favorites ADD COLUMN folder TEXT DEFAULT ''")  # 0.4.4
-        self._conn.commit()
+        self._conn, broken = safedb.open_or_renew(self.db_path, self._connect, thorough)
+        if broken is not None:
+            with self._cursor() as cur:
+                cur.executemany("INSERT OR IGNORE INTO favorites (word, note, added_at) VALUES (?, ?, ?)",
+                                safedb.rows_left(broken, "SELECT word, note, added_at FROM favorites"))
+                cur.executemany("UPDATE favorites SET folder = ? WHERE word = ?",
+                                safedb.rows_left(broken, "SELECT folder, word FROM favorites WHERE folder <> ''"))
+                cur.executemany("INSERT INTO history (word, dictionary, looked_up) VALUES (?, ?, ?)",
+                                safedb.rows_left(broken, "SELECT word, dictionary, looked_up FROM history"))
 
     def close(self) -> None:
         if self._conn is not None:

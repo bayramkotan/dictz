@@ -370,8 +370,17 @@ def remove(key: str, where: Path) -> None:
 # ------------------------------------------------------------ reading
 def engine():
     """The sherpa-onnx module, or None (not installed, or onnxruntime does not load here)."""
+    from . import crash
+
+    if crash.is_off("voice"):  # it brought the program down last time
+        return None
+    import sys
+
+    if "sherpa_onnx" in sys.modules:
+        return sys.modules["sherpa_onnx"] if hasattr(sys.modules["sherpa_onnx"], "OfflineTts") else None
     try:
-        import sherpa_onnx
+        with crash.doing("voice"):
+            import sherpa_onnx
     except Exception:
         return None
     return sherpa_onnx if hasattr(sherpa_onnx, "OfflineTts") else None
@@ -396,7 +405,11 @@ def _load(key: str, where: Path):
                 vits=so.OfflineTtsVitsModelConfig(model=str(_model(key, where)), tokens=str(d / "tokens.txt"),
                                                   data_dir=str(espeak)),
                 num_threads=2))
-            tts = so.OfflineTts(cfg)
+            from . import crash
+
+            with crash.doing("voice"):
+                tts = so.OfflineTts(cfg)
+                tts.generate("a.", sid=0, speed=2.0)  # the first reading, where a bad engine falls over
             _loaded[str(d)] = tts
         return tts
 

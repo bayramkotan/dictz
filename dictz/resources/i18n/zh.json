@@ -1080,5 +1080,13 @@
  "İstatistikler…": "统计…",
  "İstatistikler": "统计",
  "Dosyaları": "词典文件",
- "dictz verisi": "dictz 数据"
+ "dictz verisi": "dictz 数据",
+ "Bir şey ters gitti, dictz çalışmaya devam ediyor:": "出了点问题，dictz 会继续运行：",
+ "Bu yüzden sade makale görünümü kullanılıyor.": "因此改用简单的词条视图。",
+ "Bu yüzden yapay zekâ sesi kapatıldı.": "因此已关闭 AI 语音。",
+ "Ekran kartı hızlandırması bu yüzden kapatıldı.": "因此已关闭图形加速。",
+ "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "通常更新显卡驱动就够了。dictz 的 Python 版没有显卡也能运行。",
+ "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "dictz 上次自行关闭了。正在重新打开你的标签页。",
+ "dictz penceresini açamadı.": "dictz 无法打开窗口。",
+ "dictz yeniden başlatılınca geçerli olur": "重新启动 dictz 后生效"
 }

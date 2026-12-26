@@ -1080,5 +1080,13 @@
  "İstatistikler…": "統計…",
  "İstatistikler": "統計",
  "Dosyaları": "辞書のファイル",
- "dictz verisi": "dictz のデータ"
+ "dictz verisi": "dictz のデータ",
+ "Bir şey ters gitti, dictz çalışmaya devam ediyor:": "問題が起きましたが、dictz は動き続けます：",
+ "Bu yüzden sade makale görünümü kullanılıyor.": "そのため、記事をシンプル表示にしています。",
+ "Bu yüzden yapay zekâ sesi kapatıldı.": "そのため、AI 音声をオフにしました。",
+ "Ekran kartı hızlandırması bu yüzden kapatıldı.": "そのため、グラフィックアクセラレーションをオフにしました。",
+ "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "たいていはグラフィックドライバーの更新で直ります。dictz の Python 版はグラフィックカードなしでも動きます。",
+ "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "前回、dictz がひとりでに終了しました。タブを開き直しています。",
+ "dictz penceresini açamadı.": "dictz はウィンドウを開けませんでした。",
+ "dictz yeniden başlatılınca geçerli olur": "dictz を再起動すると有効になります"
 }

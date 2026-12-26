@@ -12,7 +12,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QRectF, QSize, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QGuiApplication, QTextDocument
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -52,6 +52,7 @@ from ..core.i18n import t
 from ..storage import fulltext
 from . import dicticons, themes
 from .icons import icon
+from .threads import SafeThread
 
 ROLE_WORD = Qt.ItemDataRole.UserRole
 ROLE_HTML = Qt.ItemDataRole.UserRole + 1
@@ -62,7 +63,7 @@ def _plain(text: str) -> str:
     return text.rstrip("…")
 
 
-class Task(QThread):
+class Task(SafeThread):
     """Run ``fn(task)`` in a thread; ``ended(result, error)`` on the window's thread."""
 
     step = Signal(str, int, int)
@@ -879,6 +880,30 @@ class RepairStrip(QFrame):
         close.setToolTip(t("Kapat"))
         close.clicked.connect(self.hide)
         row.addWidget(close)
+
+
+class NoticeStrip(QFrame):
+    """A slim line above the articles with a message and its buttons (0.4.4)."""
+
+    def __init__(self, text: str, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setObjectName("find_bar")
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(12, 6, 8, 6)
+        self.label = QLabel(text)
+        self.label.setWordWrap(True)
+        self._row.addWidget(self.label, 1)
+        close = QToolButton()
+        close.setText("✕")
+        close.setToolTip(t("Kapat"))
+        close.clicked.connect(self.hide)
+        self._row.addWidget(close)
+
+    def add(self, text: str, slot: Callable[[], object]) -> QPushButton:
+        b = QPushButton(text)
+        b.clicked.connect(lambda: slot())
+        self._row.insertWidget(self._row.count() - 1, b)
+        return b
 
 
 # ================================================================ the main window's part

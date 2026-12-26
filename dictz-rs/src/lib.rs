@@ -54,6 +54,7 @@ pub mod cli;
 #[cfg(feature = "center")]
 pub mod convert;
 pub mod course;
+pub mod crash;
 pub mod desktop;
 pub mod dictdata;
 pub mod dictident;
@@ -89,6 +90,7 @@ pub mod registry;
 #[cfg(feature = "center")]
 pub mod repair;
 pub mod report;
+pub mod safedb;
 pub mod scancache;
 pub mod scantext;
 pub mod selftest;

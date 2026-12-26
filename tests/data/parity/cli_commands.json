@@ -20,6 +20,10 @@
   "a random article"
  ],
  [
+  "gloss",
+  "a sentence word by word: each word and its meaning"
+ ],
+ [
   "dicts",
   "list dictionaries"
  ],

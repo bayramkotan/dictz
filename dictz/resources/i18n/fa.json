@@ -1080,5 +1080,13 @@
  "İstatistikler…": "آمار…",
  "İstatistikler": "آمار",
  "Dosyaları": "پرونده‌ها",
- "dictz verisi": "داده‌های dictz"
+ "dictz verisi": "داده‌های dictz",
+ "Bir şey ters gitti, dictz çalışmaya devam ediyor:": "مشکلی پیش آمد، dictz به کارش ادامه می‌دهد:",
+ "Bu yüzden sade makale görünümü kullanılıyor.": "به همین دلیل نمای سادهٔ مدخل‌ها به کار می‌رود.",
+ "Bu yüzden yapay zekâ sesi kapatıldı.": "به همین دلیل صدای هوش مصنوعی خاموش شد.",
+ "Ekran kartı hızlandırması bu yüzden kapatıldı.": "به همین دلیل شتاب‌دهی گرافیکی خاموش شد.",
+ "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "بیشتر وقت‌ها به‌روزرسانی راه‌انداز کارت گرافیک کافی است. نسخهٔ پایتون dictz بدون کارت گرافیک هم کار می‌کند.",
+ "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "dictz دفعهٔ پیش خودبه‌خود بسته شد. زبانه‌هایتان دوباره باز می‌شوند.",
+ "dictz penceresini açamadı.": "dictz نتوانست پنجره‌اش را باز کند.",
+ "dictz yeniden başlatılınca geçerli olur": "با راه‌اندازی دوبارهٔ dictz اعمال می‌شود"
 }

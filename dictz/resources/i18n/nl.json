@@ -1080,5 +1080,13 @@
  "İstatistikler…": "Statistieken…",
  "İstatistikler": "Statistieken",
  "Dosyaları": "Bestanden",
- "dictz verisi": "Gegevens van dictz"
+ "dictz verisi": "Gegevens van dictz",
+ "Bir şey ters gitti, dictz çalışmaya devam ediyor:": "Er ging iets mis, dictz draait door:",
+ "Bu yüzden sade makale görünümü kullanılıyor.": "Daarom wordt de eenvoudige artikelweergave gebruikt.",
+ "Bu yüzden yapay zekâ sesi kapatıldı.": "Daarom is de AI-stem uitgezet.",
+ "Ekran kartı hızlandırması bu yüzden kapatıldı.": "Daarom is de grafische versnelling uitgezet.",
+ "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Meestal is het bijwerken van het grafische stuurprogramma genoeg. De Python-editie van dictz werkt ook zonder grafische kaart.",
+ "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "dictz sloot de vorige keer vanzelf af. Je tabbladen worden weer geopend.",
+ "dictz penceresini açamadı.": "dictz kon zijn venster niet openen.",
+ "dictz yeniden başlatılınca geçerli olur": "geldt zodra dictz opnieuw is gestart"
 }

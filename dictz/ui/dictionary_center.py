@@ -283,16 +283,26 @@ class SourceDialog(QDialog):
                 "notes": self.notes.toPlainText().strip(), "enabled": self.enabled.isChecked()}
 
     def _test(self) -> None:
+        """Read the source in a thread: a slow server never freezes the window."""
         from ..center.sources import clean
+        from .threads import SafeThread
 
         src = clean({**self.source, **self.values(), "id": self.source.get("id") or "test"})
+        password, token, http = self.password.text(), self.token.text(), self.http
+
+        class Ask(SafeThread):
+            said = Signal(str)
+
+            def run(self) -> None:
+                try:
+                    self.said.emit(t("Tamam: {n} sözlük bulundu", n=len(adapters.read(src, http, password, token))))
+                except Exception as exc:  # noqa: BLE001 — shown in the window
+                    self.said.emit(t("Olmadı:") + f" {exc}")
+
         self.test_label.setText(t("Okunuyor…"))
-        QGuiApplication.processEvents()
-        try:
-            n = len(adapters.read(src, self.http, self.password.text(), self.token.text()))
-            self.test_label.setText(t("Tamam: {n} sözlük bulundu", n=n))
-        except Exception as exc:  # noqa: BLE001
-            self.test_label.setText(t("Olmadı:") + f" {exc}")
+        self._asking = Ask()  # an answer to an older question changes nothing
+        self._asking.said.connect(self.test_label.setText)
+        self._asking.start()
 
     def _ok(self) -> None:
         v = self.values()

@@ -162,27 +162,6 @@ fn star(p: &egui::Painter, at: Pos2, r: f32, color: Color32) {
     ));
 }
 
-/// `apple [♪ a.wav] [a.png]` → `apple`.
-pub(super) fn without_files(line: &str) -> String {
-    let mut out = String::new();
-    let mut rest = line;
-    while let Some((a, b)) = rest.split_once('[') {
-        let Some((tag, after)) = b.split_once(']') else {
-            break;
-        };
-        let file = tag.starts_with('♪')
-            || tag
-                .rsplit_once('.')
-                .is_some_and(|(_, e)| (3..=4).contains(&e.len()) && e.is_ascii());
-        out += a;
-        if !file {
-            out += &format!("[{tag}]");
-        }
-        rest = after;
-    }
-    (out + rest).trim_end().to_string()
-}
-
 impl Learn {
     fn lang(&self) -> &str {
         &self.progress.lang
@@ -1408,7 +1387,7 @@ impl DictzApp {
             let text: Vec<String> = crate::html::to_text(&e.definition)
                 .trim()
                 .lines()
-                .map(without_files)
+                .map(crate::html::without_files)
                 .collect();
             parts.push(format!(
                 "{}\n{}",

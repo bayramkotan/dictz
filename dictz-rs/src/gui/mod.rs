@@ -11,8 +11,11 @@ mod audio;
 mod center;
 mod dictbadge;
 mod fonts;
+mod guarded;
 mod keys;
 mod langflags;
+#[cfg(test)]
+mod monkey;
 mod prefs_window;
 mod render;
 mod services;
@@ -107,6 +110,8 @@ pub fn run(
         }
     }
     prefs.migrate_from_ini(&data_dir.join(PREFS_FILE));
+    crate::crash::start(&data_dir, _lock.is_some());
+    without_driver();
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_title("dictz")
         .with_app_id("dictz")
@@ -122,18 +127,70 @@ pub fn run(
         persist_window: prefs.bool("general.remember_window"),
         ..Default::default()
     };
-    eframe::run_native(
-        "dictz",
-        options,
-        Box::new(move |cc| {
-            let mut a = app::DictzApp::new(cc, data_dir, prefs, files, popup);
-            if autostart {
-                a.start_in_tray();
+    let opened = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        eframe::run_native(
+            "dictz",
+            options,
+            Box::new(move |cc| {
+                let mut a = app::DictzApp::new(cc, data_dir, prefs, files, popup);
+                if autostart {
+                    a.start_in_tray();
+                }
+                Ok(Box::new(guarded::Guarded::new(a)))
+            }),
+        )
+    }));
+    match opened {
+        Ok(Ok(())) => {
+            crate::crash::close();
+            Ok(())
+        }
+        Ok(Err(e)) => {
+            drop(_lock);
+            start_again(e.to_string())
+        }
+        Err(_) => {
+            drop(_lock);
+            start_again(crate::crash::news().join("\n"))
+        }
+    }
+}
+
+/// After a start that failed: Mesa's software OpenGL instead of the graphics
+/// driver. Windows has no such thing; there the message says what helps.
+fn without_driver() {
+    #[cfg(target_os = "linux")]
+    if crate::crash::is_off("gpu") {
+        std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1");
+    }
+}
+
+/// The window did not open: once more in a new process (it leaves out the
+/// graphics driver, see `crash`), then a message instead of silence.
+fn start_again(error: String) -> Result<(), String> {
+    const AGAIN: &str = "DICTZ_START_AGAIN";
+    if std::env::var_os(AGAIN).is_none() {
+        if let Ok(exe) = std::env::current_exe() {
+            let again = std::process::Command::new(exe)
+                .args(std::env::args_os().skip(1))
+                .env(AGAIN, "1")
+                .spawn();
+            if again.is_ok() {
+                return Ok(());
             }
-            Ok(Box::new(a))
-        }),
-    )
-    .map_err(|e| e.to_string())
+        }
+    }
+    let text = format!(
+        "{}\n\n{error}\n\n{}",
+        crate::i18n::tr("dictz penceresini açamadı."),
+        crate::i18n::tr("Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.")
+    );
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title("dictz")
+        .set_description(text)
+        .show();
+    Err(error)
 }
 
 /// 64×64 window icon (the same pixels as the Python edition's).

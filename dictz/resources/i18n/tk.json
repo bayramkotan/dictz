@@ -1080,5 +1080,13 @@
  "İstatistikler…": "Statistika…",
  "İstatistikler": "Statistika",
  "Dosyaları": "Faýllary",
- "dictz verisi": "dictz maglumatlary"
+ "dictz verisi": "dictz maglumatlary",
+ "Bir şey ters gitti, dictz çalışmaya devam ediyor:": "Bir zat nädogry gitdi, dictz işlemegini dowam etdirýär:",
+ "Bu yüzden sade makale görünümü kullanılıyor.": "Şonuň üçin makalalaryň ýönekeý görnüşi ulanylýar.",
+ "Bu yüzden yapay zekâ sesi kapatıldı.": "Şonuň üçin emeli aň sesi öçürildi.",
+ "Ekran kartı hızlandırması bu yüzden kapatıldı.": "Şonuň üçin grafiki çaltlandyrma öçürildi.",
+ "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Köplenç wideokartanyň sürüjisini täzelemek ýeterlik. dictz-iň Python neşiri wideokartasyz hem işleýär.",
+ "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "Geçen gezek dictz öz-özünden ýapyldy. Goýmalaryňyz täzeden açylýar.",
+ "dictz penceresini açamadı.": "dictz penjiresini açyp bilmedi.",
+ "dictz yeniden başlatılınca geçerli olur": "dictz täzeden işledilende güýje girýär"
 }

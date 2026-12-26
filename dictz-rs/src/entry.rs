@@ -49,6 +49,32 @@ fn run_gui(data_dir: PathBuf, files: Vec<PathBuf>, popup: Option<String>, autost
         eprintln!("dictz: {}", e);
         std::process::exit(1);
     }
+    leave();
+}
+
+/// End the process now (0.4.4). Everything is saved; the voice engine and the
+/// graphics driver would otherwise be taken apart while a thread of theirs may
+/// still run, and the program would "stop working" on closing.
+#[cfg(feature = "gui")]
+#[allow(unsafe_code)]
+fn leave() -> ! {
+    use std::io::Write;
+    let _ = std::io::stdout().flush();
+    #[cfg(windows)]
+    // SAFETY: ends this very process; no memory is touched.
+    unsafe {
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+        TerminateProcess(GetCurrentProcess(), 0);
+    }
+    #[cfg(unix)]
+    // SAFETY: ends this very process without running exit handlers.
+    unsafe {
+        libc::_exit(0)
+    }
+    #[allow(unreachable_code)]
+    {
+        std::process::exit(0)
+    }
 }
 
 #[cfg(not(feature = "gui"))]

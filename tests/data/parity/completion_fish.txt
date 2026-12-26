@@ -5,6 +5,7 @@ complete -c dictz -n '__fish_use_subcommand' -a lookup -d 'look a word up and pr
 complete -c dictz -n '__fish_use_subcommand' -a suggest -d 'headwords starting with a prefix (+ fuzzy fill)'
 complete -c dictz -n '__fish_use_subcommand' -a fuzzy -d '"did you mean" candidates for a word'
 complete -c dictz -n '__fish_use_subcommand' -a random -d 'a random article'
+complete -c dictz -n '__fish_use_subcommand' -a gloss -d 'a sentence word by word: each word and its meaning'
 complete -c dictz -n '__fish_use_subcommand' -a dicts -d 'list dictionaries'
 complete -c dictz -n '__fish_use_subcommand' -a add -d 'add dictionary files or folders'
 complete -c dictz -n '__fish_use_subcommand' -a remove -d 'remove dictionaries from dictz (files are kept)'

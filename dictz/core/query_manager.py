@@ -691,11 +691,17 @@ class QueryManager:
         always the longest run of words (up to five) some dictionary has;
         ``forms(word)`` gives a single word's base forms. A word nothing is
         found for is left out."""
+        out = [hit for _part, hit in self.phrase_pieces(text, forms) if hit]
+        return list(dict.fromkeys(out))
+
+    def phrase_pieces(self, text: str, forms=None) -> list[tuple[str, str]]:
+        """Every piece of the phrase in its order: what is written, the headword
+        found for it ("" = none)."""
         words = [w.strip(".,;:!?\"'()[]{}«»“”‘’…،؛؟。、") for w in text.split()]
         words = [w for w in words if w]
         if len(words) < 2:
             return []
-        out: list[str] = []
+        out: list[tuple[str, str]] = []
         i = 0
         while i < len(words):
             for n in range(min(5, len(words) - i), 0, -1):
@@ -704,13 +710,22 @@ class QueryManager:
                 if hit is None and n == 1 and forms is not None:
                     hit = next((f for f in forms(part) if self.found_in(f)), None)
                 if hit is not None:
-                    if hit not in out:
-                        out.append(hit)
+                    out.append((part, hit))
                     i += n
                     break
             else:
+                out.append((words[i], ""))
                 i += 1
         return out
+
+    def meaning(self, word: str, limit: int = 90) -> tuple[str, str]:
+        """The first dictionary's article of ``word`` in one line: (text, dictionary)."""
+        from .htmltext import gist
+
+        for e in self.search(word, exact=True, max_articles=3):
+            if text := gist(e.definition, e.headword, limit):
+                return text, e.dictionary_id
+        return "", ""
 
     def suggest(self, prefix: str, limit: int = 30, fuzzy_fill_below: int = FUZZY_FILL_BELOW,
                 fuzzy_limit: int = _fuzzy.DEFAULT_LIMIT,

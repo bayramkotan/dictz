@@ -474,6 +474,15 @@ pub struct DictzApp {
     quitting: bool,
     pending_popup: Option<String>,
     tray_hint_shown: bool,
+    /// The last session ended in a crash: the part left out, anything off.
+    hurt: Option<(String, bool)>,
+    settled: bool,
+    tabs_restored: bool,
+    saved_at: Instant,
+    saved_state: String,
+    /// Panic in the next frames (the monkey test).
+    #[cfg(test)]
+    pub(super) boom: u32,
     started: Instant,
     // 0.3.6: morphology, transliteration, extra sources, Anki
     morph: Option<crate::morph::Morphology>,
@@ -507,7 +516,9 @@ impl DictzApp {
         let anki = channel();
         let _ = std::fs::create_dir_all(&data_dir);
         let mut status = None;
-        let index = match IndexStore::open(&data_dir.join(INDEX_DB)) {
+        // after a crash the files are looked at closely
+        let hurt = crate::crash::last_time();
+        let index = match IndexStore::open_after_crash(&data_dir.join(INDEX_DB), hurt.is_some()) {
             Ok(i) => Some(i),
             Err(e) => {
                 status = Some((
@@ -518,7 +529,8 @@ impl DictzApp {
                 None
             }
         };
-        let history = HistoryStore::open(&data_dir.join(HISTORY_DB)).ok();
+        let history =
+            HistoryStore::open_after_crash(&data_dir.join(HISTORY_DB), hurt.is_some()).ok();
         if let Some(h) = &history {
             let _ = h.purge(prefs.int("history.max_entries"));
         }
@@ -624,6 +636,13 @@ impl DictzApp {
             pending_popup: popup,
             tray_hint_shown: false,
             started: Instant::now(),
+            hurt,
+            settled: false,
+            tabs_restored: false,
+            saved_at: Instant::now(),
+            saved_state: String::new(),
+            #[cfg(test)]
+            boom: 0,
             prefs,
         };
         app.start_hidden = app.prefs.bool("general.start_in_tray");
@@ -1130,12 +1149,12 @@ impl DictzApp {
         }
         let id = egui::ViewportId::from_hash_of("dictz-scan-popup");
         let mut close = false;
-        let hidden = match &self.popup.content {
-            Content::NotFound { query, .. } => {
-                let q = query.clone();
-                self.hidden_for(&q)
+        let (hidden, meanings) = match &self.popup.content {
+            Content::NotFound { query, suggestions } => {
+                let (q, s) = (query.clone(), suggestions.clone());
+                (self.hidden_for(&q), self.meanings_of(&s))
             }
-            _ => Vec::new(),
+            _ => Default::default(),
         };
         let mut use_hidden: Option<String> = None;
         let mut use_group: Option<String> = None;
@@ -1468,13 +1487,20 @@ impl DictzApp {
                                         if !suggestions.is_empty() {
                                             ui.add_space(8.0);
                                             ui.strong(guess_title(suggestions));
-                                            for (w, score) in suggestions {
+                                            for (i, (w, score)) in suggestions.iter().enumerate() {
                                                 ui.horizontal(|ui| {
                                                     if ui.link(w).clicked() {
                                                         lookup = Some(w.clone());
                                                     }
                                                     if *score > 0.0 {
                                                         ui.weak(crate::i18n::percent(*score));
+                                                    } else if let Some(m) = meanings.get(i) {
+                                                        ui.add(
+                                                            egui::Label::new(
+                                                                RichText::new(m).weak(),
+                                                            )
+                                                            .truncate(),
+                                                        );
                                                     }
                                                 });
                                             }
@@ -2019,6 +2045,11 @@ impl DictzApp {
     }
 
     fn loading_finished(&mut self, ctx: &egui::Context) {
+        self.finish_loading(ctx);
+        self.tabs_restored = true;
+    }
+
+    fn finish_loading(&mut self, ctx: &egui::Context) {
         // the order is already in dictionaries.json; dictionaries that did
         // not load keep their place there
         self.load_progress = None;
@@ -5237,12 +5268,13 @@ impl DictzApp {
             return;
         }
         // what the welcome and the not-found page need (kept between the frames)
-        let (mut day, mut hidden) = (None, Vec::new());
+        let (mut day, mut hidden, mut meanings) = (None, Vec::new(), Vec::new());
         match self.tabs.get(self.current).map(|t| &t.content) {
             Some(Content::Welcome) => day = self.word_of_day(),
-            Some(Content::NotFound { query, .. }) => {
-                let q = query.clone();
+            Some(Content::NotFound { query, suggestions }) => {
+                let (q, s) = (query.clone(), suggestions.clone());
                 hidden = self.hidden_for(&q);
+                meanings = self.meanings_of(&s);
             }
             _ => {}
         }
@@ -5381,13 +5413,15 @@ impl DictzApp {
                                     ui.add_space(16.0);
                                     ui.label(RichText::new(guess_title(suggestions)).size(size * 1.1).strong());
                                     ui.add_space(4.0);
-                                    for (w, score) in suggestions {
+                                    for (i, (w, score)) in suggestions.iter().enumerate() {
                                         ui.horizontal(|ui| {
                                             let r = ui
                                                 .add(egui::Label::new(RichText::new(w).size(size).color(accent).underline()).sense(egui::Sense::click()))
                                                 .on_hover_cursor(egui::CursorIcon::PointingHand);
                                             if *score > 0.0 {
                                                 ui.label(RichText::new(format!("  {}", crate::i18n::percent(*score))).size(size * 0.8).weak());
+                                            } else if let Some(m) = meanings.get(i) {
+                                                ui.add(egui::Label::new(RichText::new(m).size(size * 0.92).weak()).truncate());
                                             }
                                             if r.clicked() {
                                                 actions.push(Action::OpenWord(w.clone()));
@@ -6146,7 +6180,104 @@ impl DictzApp {
         }
     }
 
+    /// The strip after a crash, errors from any thread, and the tabs saved
+    /// every 20 seconds (0.4.4).
+    fn stay_up(&mut self, ctx: &egui::Context) {
+        if let Some(last) = crate::crash::news().pop() {
+            self.set_status(
+                format!(
+                    "{} {last}",
+                    tr("Bir şey ters gitti, dictz çalışmaya devam ediyor:")
+                ),
+                8,
+            );
+        }
+        if !self.settled && self.started.elapsed().as_secs_f32() > crate::crash::SETTLED {
+            self.settled = true;
+            crate::crash::settled();
+        }
+        if self.tabs_restored && self.saved_at.elapsed() > Duration::from_secs(20) {
+            self.saved_at = Instant::now();
+            let words: Vec<&str> = self.tabs.iter().map(|t| t.word.as_str()).collect();
+            let now = format!("{}\n{}\n{}", self.search, self.current, words.join("\n"));
+            if now != self.saved_state {
+                self.saved_state = now;
+                self.save_state();
+            }
+        }
+        if self.hurt.is_none() {
+            return;
+        }
+        let (part, any_off) = self.hurt.clone().unwrap_or_default();
+        let mut close = false;
+        let mut act = None;
+        egui::TopBottomPanel::top("after-crash").show(ctx, |ui| {
+            ui.add_space(3.0);
+            ui.horizontal_wrapped(|ui| {
+                let why = match part.as_str() {
+                    "gpu" => tr("Ekran kartı hızlandırması bu yüzden kapatıldı."),
+                    "voice" => tr("Bu yüzden yapay zekâ sesi kapatıldı."),
+                    _ => String::new(),
+                };
+                ui.label(format!(
+                    "{} {why}",
+                    tr("dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.")
+                ));
+                if ui.button(tr("Sorun bildir…")).clicked() {
+                    act = Some(more::More::Report);
+                }
+                if any_off && ui.button(tr("Yeniden dene")).clicked() {
+                    crate::crash::try_again();
+                    self.set_status(tr("dictz yeniden başlatılınca geçerli olur"), 6);
+                    close = true;
+                }
+                if ui.button(tr("Kapat")).clicked() {
+                    close = true;
+                }
+            });
+            ui.add_space(3.0);
+        });
+        if close {
+            self.hurt = None;
+        }
+        if let Some(m) = act {
+            self.more(ctx, m);
+        }
+    }
+
+    /// The same error again and again: every extra window is closed, a page
+    /// that cannot be drawn becomes the start page.
+    pub(super) fn calm_down(&mut self) {
+        self.prefs_win = None;
+        self.center_open = false;
+        self.show_about = false;
+        self.show_shortcuts = false;
+        self.show_cli = false;
+        self.info = None;
+        self.rename = None;
+        self.langs_edit = None;
+        self.art_menu = None;
+        self.confirm = None;
+        self.more = Default::default();
+        self.learn = Default::default();
+        self.keyboard = Default::default();
+        self.hurt = None;
+        self.popup = Popup::default();
+        self.tabs = vec![Tab::welcome()];
+        self.current = 0;
+        self.search.clear();
+        self.show_suggestions = false;
+    }
+
+    /// What is saved before the program gives up.
+    pub(super) fn last_words(&mut self) {
+        self.save_prefs();
+    }
+
     fn save_state(&mut self) {
+        if !self.tabs_restored {
+            return; // the tabs of the last time are not open yet: keep them
+        }
         let words: Vec<Value> = self
             .tabs
             .iter()
@@ -6167,6 +6298,11 @@ impl DictzApp {
 impl eframe::App for DictzApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame_no += 1;
+        #[cfg(test)]
+        if self.boom > 0 {
+            self.boom -= 1;
+            panic!("a test panic");
+        }
         self.article_menu_step(ctx);
         self.voice_events(ctx);
         if let Some(until) = self.audio_note_until {
@@ -6232,6 +6368,7 @@ impl eframe::App for DictzApp {
                 self.menu_bar(ui, &mut actions);
             }
         });
+        self.stay_up(ctx);
         egui::TopBottomPanel::top("toolbar")
             .frame(
                 egui::Frame::side_top_panel(&ctx.style())

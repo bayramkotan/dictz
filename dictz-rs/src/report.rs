@@ -10,7 +10,13 @@ pub const ISSUES: &str = "https://github.com/kotan-tech/dictz/issues/new";
 
 /// The text under the user's own words. `rows`: format and on/off of each
 /// dictionary; `problems`: the kinds `dct doctor` found.
-pub fn build(system: &str, language: &str, rows: &[(String, bool)], problems: &[&str]) -> String {
+pub fn build(
+    system: &str,
+    language: &str,
+    rows: &[(String, bool)],
+    problems: &[&str],
+    extra: &[String],
+) -> String {
     let count = |it: &mut dyn Iterator<Item = &str>| {
         let mut m: BTreeMap<String, usize> = BTreeMap::new();
         for k in it {
@@ -28,6 +34,9 @@ pub fn build(system: &str, language: &str, rows: &[(String, bool)], problems: &[
         out += &format!(", {k}: {n}");
     }
     out.push('\n');
+    for x in extra {
+        out += &format!("- {x}\n");
+    }
     for (k, n) in count(&mut problems.iter().copied()) {
         out += &format!("- doctor: {k} × {n}\n");
     }

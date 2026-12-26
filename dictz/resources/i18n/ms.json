@@ -1080,5 +1080,13 @@
  "İstatistikler…": "Statistik…",
  "İstatistikler": "Statistik",
  "Dosyaları": "Failnya",
- "dictz verisi": "Data dictz"
+ "dictz verisi": "Data dictz",
+ "Bir şey ters gitti, dictz çalışmaya devam ediyor:": "Ada sesuatu yang tidak kena, dictz terus berjalan:",
+ "Bu yüzden sade makale görünümü kullanılıyor.": "Oleh itu paparan artikel ringkas digunakan.",
+ "Bu yüzden yapay zekâ sesi kapatıldı.": "Oleh itu suara AI dimatikan.",
+ "Ekran kartı hızlandırması bu yüzden kapatıldı.": "Oleh itu pecutan grafik dimatikan.",
+ "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Biasanya cukup dengan mengemas kini pemacu grafik. Edisi Python dictz juga berfungsi tanpa kad grafik.",
+ "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "Kali terakhir dictz tertutup sendiri. Tab anda sedang dibuka semula.",
+ "dictz penceresini açamadı.": "dictz tidak dapat membuka tetingkapnya.",
+ "dictz yeniden başlatılınca geçerli olur": "berkuat kuasa apabila dictz dimulakan semula"
 }

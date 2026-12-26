@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Iterator
 
 from ..parsers.base import Dictionary
+from . import safedb
 from .registry import REGISTRY_FILE, Registry, norm_path, unique_name
 
 
@@ -65,17 +66,31 @@ class IndexStore:
         self.registry = Registry(registry_path if registry_path is not None
                                  else self.db_path.parent / REGISTRY_FILE)
 
-    def open(self) -> None:
+    def _connect(self) -> sqlite3.Connection:
+        con = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        try:
+            con.row_factory = sqlite3.Row
+            con.executescript(self.SCHEMA)
+            with suppress(sqlite3.OperationalError):
+                con.execute("ALTER TABLE dictionaries ADD COLUMN sort_order INTEGER DEFAULT 0")
+            with suppress(sqlite3.OperationalError):
+                con.execute("ALTER TABLE dictionaries ADD COLUMN mtime REAL DEFAULT 0")
+            con.commit()
+        except BaseException:
+            con.close()
+            raise
+        return con
+
+    def open(self, thorough: bool = False) -> None:
+        """``thorough``: check the whole file first (after a crash)."""
         if self._conn is not None:
             return
-        self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.executescript(self.SCHEMA)
-        with suppress(sqlite3.OperationalError):
-            self._conn.execute("ALTER TABLE dictionaries ADD COLUMN sort_order INTEGER DEFAULT 0")
-        with suppress(sqlite3.OperationalError):
-            self._conn.execute("ALTER TABLE dictionaries ADD COLUMN mtime REAL DEFAULT 0")
-        self._conn.commit()
+        self._conn, broken = safedb.open_or_renew(self.db_path, self._connect, thorough)
+        if broken is not None:  # damaged: the dictionaries are put into the new one again
+            for it in self.registry.items:
+                it["indexed"] = False
+            if self.registry.exists():
+                self.registry.save()
         self._migrate_to_registry()
 
     def _migrate_to_registry(self) -> None:

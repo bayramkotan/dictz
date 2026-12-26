@@ -491,6 +491,19 @@ def article_sounds(definition: str) -> list[tuple[str, str]]:
     return sounds(parse(definition)) if looks_like_html(definition) else []
 
 
+_IPA_FIRST = re.compile(r"^(?:/[^/\s][^/]{0,60}/|\[[^\]]{1,60}\])\s*")
+
+
+def gist(definition: str, headword: str, limit: int) -> str:
+    """The beginning of an article in one line, without the headword and the
+    pronunciation it starts with: ``n. 1. ev, konut 2. bina`` (0.4.4)."""
+    text = " ".join(without_files(to_text(definition)).split())
+    if headword and text.lower().startswith(headword.lower()):
+        text = text[len(headword):].lstrip(" .,:;—-")
+    text = _IPA_FIRST.sub("", text, count=1)
+    return text[:limit].rsplit(" ", 1)[0] + "…" if len(text) > limit else text
+
+
 def without_files(text: str) -> str:
     """:func:`to_text` without the names of pictures and sounds: ``apple [♪ a.wav]`` → ``apple``."""
     return re.sub(r"\[(♪ [^\]]*|[^\]]*\.\w{3,4})\]", "", text)

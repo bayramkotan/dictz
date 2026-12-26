@@ -1080,5 +1080,13 @@
  "İstatistikler…": "आँकड़े…",
  "İstatistikler": "आँकड़े",
  "Dosyaları": "इसकी फ़ाइलें",
- "dictz verisi": "dictz का डेटा"
+ "dictz verisi": "dictz का डेटा",
+ "Bir şey ters gitti, dictz çalışmaya devam ediyor:": "कुछ गड़बड़ हुई, dictz चलता रहेगा:",
+ "Bu yüzden sade makale görünümü kullanılıyor.": "इसलिए लेखों का सादा दृश्य इस्तेमाल हो रहा है।",
+ "Bu yüzden yapay zekâ sesi kapatıldı.": "इसलिए AI आवाज़ बंद कर दी गई।",
+ "Ekran kartı hızlandırması bu yüzden kapatıldı.": "इसलिए ग्राफ़िक्स त्वरण बंद कर दिया गया।",
+ "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "आम तौर पर ग्राफ़िक्स ड्राइवर अपडेट करना काफ़ी होता है। dictz का Python संस्करण बिना ग्राफ़िक्स कार्ड के भी चलता है।",
+ "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "पिछली बार dictz अपने आप बंद हो गया था। आपके टैब फिर से खुल रहे हैं।",
+ "dictz penceresini açamadı.": "dictz अपनी विंडो नहीं खोल सका।",
+ "dictz yeniden başlatılınca geçerli olur": "dictz दोबारा शुरू होने पर लागू होगा"
 }

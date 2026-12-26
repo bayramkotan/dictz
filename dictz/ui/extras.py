@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QThread, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
@@ -20,9 +20,10 @@ from ..core.morph import Morphology
 from ..parsers.base import DictionaryEntry
 from ..services import sources as _src
 from ..storage import exchange
+from .threads import SafeThread
 
 
-class _OnlineWorker(QThread):
+class _OnlineWorker(SafeThread):
     """Asks the network / program sources for one word, one after another;
     each answer is sent as soon as it is there."""
 
@@ -45,7 +46,7 @@ class _OnlineWorker(QThread):
                 self.found.emit(futs[f].name, self.word, got)
 
 
-class _AnkiWorker(QThread):
+class _AnkiWorker(SafeThread):
     done = Signal(str, object)  # word, error or None
 
     def __init__(self, prefs, front: str, back: str, sound: tuple[str, bytes] | None = None,

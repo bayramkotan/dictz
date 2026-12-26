@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection};
 
-use crate::DictzError;
+use crate::{safedb, DictzError};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS history (
@@ -34,7 +34,7 @@ fn now() -> f64 {
 }
 
 /// The favourites' folder came with 0.4.4.
-fn upgrade(conn: &Connection) -> Result<(), DictzError> {
+fn upgrade(conn: &Connection) -> rusqlite::Result<()> {
     let has = conn
         .prepare("PRAGMA table_info(favorites)")?
         .query_map([], |r| r.get::<_, String>(1))?
@@ -67,9 +67,60 @@ impl HistoryStore {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let conn = Connection::open(path)?;
-        conn.execute_batch(SCHEMA)?;
-        upgrade(&conn)?;
+        Self::open_after_crash(path, false)
+    }
+
+    /// Open; `thorough`: check the whole file first. A damaged file is put
+    /// aside and what can be read of it is kept (`safedb`).
+    pub fn open_after_crash(path: &Path, thorough: bool) -> Result<Self, DictzError> {
+        let (conn, broken) = safedb::open_or_renew(path, thorough, || {
+            let conn = Connection::open(path)?;
+            conn.execute_batch(SCHEMA)?;
+            upgrade(&conn)?;
+            Ok(conn)
+        })?;
+        if let Some(b) = broken {
+            let tx = conn.unchecked_transaction()?;
+            for (w, n, at) in
+                safedb::rows_left(&b, "SELECT word, note, added_at FROM favorites", |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, Option<String>>(1)?,
+                        r.get::<_, f64>(2)?,
+                    ))
+                })
+            {
+                tx.execute(
+                    "INSERT OR IGNORE INTO favorites (word, note, added_at) VALUES (?1, ?2, ?3)",
+                    params![w, n, at],
+                )?;
+            }
+            for (f, w) in safedb::rows_left(
+                &b,
+                "SELECT folder, word FROM favorites WHERE folder <> ''",
+                |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+            ) {
+                tx.execute(
+                    "UPDATE favorites SET folder = ?1 WHERE word = ?2",
+                    params![f, w],
+                )?;
+            }
+            for (w, d, at) in
+                safedb::rows_left(&b, "SELECT word, dictionary, looked_up FROM history", |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, Option<String>>(1)?,
+                        r.get::<_, f64>(2)?,
+                    ))
+                })
+            {
+                tx.execute(
+                    "INSERT INTO history (word, dictionary, looked_up) VALUES (?1, ?2, ?3)",
+                    params![w, d, at],
+                )?;
+            }
+            tx.commit()?;
+        }
         Ok(Self { conn })
     }
 

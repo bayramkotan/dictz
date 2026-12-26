@@ -98,6 +98,8 @@ welcome_state: Callable[[], tuple[bool, int]] | None = None
 not_found_extra: Callable[[str], list[tuple[str, str, bool]]] | None = None
 #: the word of the day: word, its first lines, dictionary
 word_of_day: Callable[[], tuple[str, str, str] | None] | None = None
+#: a headword's meaning in one line, for the words of a searched sentence
+meaning_of: Callable[[str], str] | None = None
 #: (dictionary, file) → a file of the dictionary: its own style sheet (0.4.4)
 resource: Callable[[str, str], bytes | None] | None = None
 
@@ -121,9 +123,11 @@ class DefinitionView(QWidget):
         self.suggestions: list[tuple[str, float]] = []
         self._body = ""
         self._zoom = 1.0
+        self._redraws = 0
         if HAS_WEBENGINE:
             self._view = QWebEngineView(self)
             self._view.setPage(_LinkPage(self.link_activated.emit, self._view))
+            self._view.page().renderProcessTerminated.connect(self._drawing_ended)
             layout.addWidget(self._view)
             self._html_mode = "web"
         else:
@@ -154,7 +158,7 @@ class DefinitionView(QWidget):
 
         if event.type() == QEvent.Type.MouseButtonDblClick:
             # the browser selects the word first; read it a moment later
-            QTimer.singleShot(60, self._emit_double_click)
+            QTimer.singleShot(60, self, self._emit_double_click)
         return super().eventFilter(obj, event)
 
     def _emit_double_click(self) -> None:
@@ -230,7 +234,7 @@ class DefinitionView(QWidget):
         if suggestions:
             items = "".join(
                 f'<li><a href="bword://{quote(w)}">{html.escape(w)}</a>'
-                + (f' <span class="score">{percent(score)}</span>' if score else "") + "</li>"
+                + (f' <span class="score">{percent(score)}</span>' if score else self._meaning(w)) + "</li>"
                 for w, score in suggestions
             )
             # score 0 = the words of a searched phrase (0.4.3), not a guess
@@ -252,6 +256,11 @@ class DefinitionView(QWidget):
             <p><a href="dictz-action:more:0">{html.escape(t("Daha çok sözlük bul…"))}</a></p>
         </div>"""
         self.set_html(body)
+
+    @staticmethod
+    def _meaning(word: str) -> str:
+        text = meaning_of(word) if meaning_of is not None else ""
+        return f' <span class="muted">{html.escape(text)}</span>' if text else ""
 
     def show_entries(self, word: str, entries: list[DictionaryEntry]) -> None:
         if not entries:
@@ -375,7 +384,7 @@ class DefinitionView(QWidget):
         if HAS_WEBENGINE and not isinstance(self._view, QTextBrowser):
             view = self._view
             if done is not None:
-                view.printFinished.connect(done)  # type: ignore[attr-defined]
+                view.printFinished.connect(done, Qt.ConnectionType.SingleShotConnection)  # type: ignore[attr-defined]
             view.print(printer)  # type: ignore[attr-defined]
         else:
             self._view.document().print_(printer)  # type: ignore[attr-defined]
@@ -388,12 +397,41 @@ class DefinitionView(QWidget):
         full = (f"<!doctype html><html><head><meta charset='utf-8'><style>{css}</style></head>"
                 f"<body><main>{body_html}</main></body></html>")
         if self._html_mode == "web":
-            self._view.setHtml(full, QUrl("dictz://article/"))  # type: ignore[attr-defined]
             from PySide6.QtCore import QTimer
 
-            QTimer.singleShot(300, self._watch_double_clicks)
+            self._load_page(full)
+            QTimer.singleShot(300, self, self._watch_double_clicks)
         else:
             self._view.setHtml(full)  # type: ignore[attr-defined]
+
+    #: Qt hands ``setHtml`` to the browser as an address of at most 2 MB (every
+    #: letter outside ASCII counts six to nine there); a longer page stays empty.
+    MAX_INLINE = 1_900_000
+
+    def _load_page(self, full: str) -> None:
+        if len(quote(full, safe="")) < self.MAX_INLINE or self.prefs.path is None:
+            self._view.setHtml(full, QUrl("dictz://article/"))  # type: ignore[attr-defined]
+            return
+        page = self.prefs.path.parent / "cache" / f"page-{id(self):x}.html"
+        try:
+            page.parent.mkdir(parents=True, exist_ok=True)
+            page.write_text(full, encoding="utf-8")
+        except OSError:
+            self._view.setHtml(full, QUrl("dictz://article/"))  # type: ignore[attr-defined]
+            return
+        self._page_file = page
+        self._view.load(QUrl.fromLocalFile(str(page)))  # type: ignore[attr-defined]
+
+    def _drawing_ended(self, status, _code: int) -> None:
+        """The browser process that draws the article went away (memory, a
+        graphics driver): draw it again, a few times at most."""
+        from PySide6.QtCore import QTimer
+
+        if status == QWebEnginePage.RenderProcessTerminationStatus.NormalTerminationStatus:
+            return
+        self._redraws += 1
+        if self._redraws <= 3 and self._body:
+            QTimer.singleShot(400 * self._redraws, self, lambda: self.set_html(self._body))
 
     def _web_css(self) -> str:
         """The article style, then the reader's own (``article.css``)."""

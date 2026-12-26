@@ -148,11 +148,32 @@ pub struct IndexStore {
 impl IndexStore {
     /// Open (and create) the database at `path`.
     pub fn open(path: &Path) -> Result<Self, DictzError> {
+        Self::open_after_crash(path, false)
+    }
+
+    /// Open; `thorough`: check the whole file first. A damaged file is put
+    /// aside and the dictionaries are indexed again (`safedb`).
+    pub fn open_after_crash(path: &Path, thorough: bool) -> Result<Self, DictzError> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         let reg = path.parent().map(|p| p.join(REGISTRY_FILE));
-        Self::with_connection(Connection::open(path)?, reg)
+        let (conn, broken) = crate::safedb::open_or_renew(path, thorough, || {
+            let conn = Connection::open(path)?;
+            conn.execute_batch(SCHEMA)?;
+            Ok(conn)
+        })?;
+        let store = Self::with_connection(conn, reg)?;
+        if broken.is_some() {
+            let mut reg = store.registry.borrow_mut();
+            for e in &mut reg.items {
+                e.indexed = false;
+            }
+            if reg.exists() {
+                let _ = reg.save();
+            }
+        }
+        Ok(store)
     }
 
     /// Open the database at `db` with the list at `registry`.

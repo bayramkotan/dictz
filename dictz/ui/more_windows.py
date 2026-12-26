@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core import course, i18n, matching, report, stats
+from ..core import course, crash, i18n, matching, report, stats
 from ..core.i18n import t
 from . import dicticons
 
@@ -158,6 +158,7 @@ class ReportDialog(QDialog):
         lay.addWidget(self.what, 2)
         lay.addWidget(wrapped(t("Bu bilgiler de eklenir. Aradığın kelimeler, dosya yolları ve sözlük adları içinde yok."), "hint"))
         edition, system, extra = report.here()
+        extra = extra + (crash.current.summary() if crash.current is not None else [])
         self.info = QPlainTextEdit(report.build(edition, system, language, rows, problems, extra))
         lay.addWidget(self.info, 1)
         row = QHBoxLayout()
@@ -479,13 +480,10 @@ class MoreMixin:
         today = date.today().toordinal()
         names = tuple(n for n, _d in self.query_manager.enabled_snapshot())
         if getattr(self, "_day", (None,))[0] != (today, names):
-            from ..core.htmltext import to_text, without_files
+            from ..core.htmltext import gist
 
             e = self.query_manager.word_of_day(today) if self._loading_done and names else None
-            text = " ".join(without_files(to_text(e.definition)).split()) if e else ""
-            if text.lower().startswith(e.headword.lower() if e else "\0"):
-                text = text[len(e.headword):].lstrip(" .,:;—-")
-            cut = text[:160].rsplit(" ", 1)[0] + "…" if len(text) > 160 else text
+            cut = gist(e.definition, e.headword, 160) if e else ""
             self._day = ((today, names), (e.headword, cut, self.query_manager.title(e.dictionary_id)) if e else None)
         return self._day[1]
 

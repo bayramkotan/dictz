@@ -1,0 +1,12 @@
+[
+ {"prev": null, "native": false, "crashed": false, "new": "", "off": []},
+ {"prev": {"clean": true, "state": "running", "off": {"gpu": "0.4.4"}}, "native": false, "crashed": false, "new": "", "off": ["gpu"]},
+ {"prev": {"clean": true, "off": {"gpu": "0.4.3", "junk": "0.4.4"}}, "native": false, "crashed": false, "new": "", "off": []},
+ {"prev": {"clean": false, "state": "running", "doing": ""}, "native": false, "crashed": false, "new": "", "off": []},
+ {"prev": {"clean": false, "state": "running", "doing": ""}, "native": true, "crashed": true, "new": "", "off": []},
+ {"prev": {"clean": false, "state": "running", "doing": "", "crashes": 1}, "native": true, "crashed": true, "new": "gpu", "off": ["gpu"]},
+ {"prev": {"clean": false, "state": "running", "doing": "voice"}, "native": false, "crashed": true, "new": "voice", "off": ["voice"]},
+ {"prev": {"clean": false, "state": "starting", "doing": ""}, "native": false, "crashed": true, "new": "gpu", "off": ["gpu"]},
+ {"prev": {"clean": false, "state": "starting", "off": {"gpu": "0.4.4"}}, "native": true, "crashed": true, "new": "web", "off": ["gpu", "web"]},
+ {"prev": {"clean": false, "state": "starting", "off": {"gpu": "0.4.4", "web": "0.4.4"}, "crashes": 5}, "native": true, "crashed": true, "new": "", "off": ["gpu", "web"]}
+]

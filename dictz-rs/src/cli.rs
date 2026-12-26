@@ -22,6 +22,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("suggest", "headwords starting with a prefix (+ fuzzy fill)"),
     ("fuzzy", "\"did you mean\" candidates for a word"),
     ("random", "a random article"),
+    (
+        "gloss",
+        "a sentence word by word: each word and its meaning",
+    ),
     ("dicts", "list dictionaries"),
     ("add", "add dictionary files or folders"),
     ("remove", "remove dictionaries from dictz (files are kept)"),
@@ -420,6 +424,17 @@ enum Cmd {
         format: DumpFormat,
         #[arg(short = 'o', long, value_name = "FILE")]
         output: Option<PathBuf>,
+    },
+    /// a sentence word by word: each word and its meaning
+    Gloss {
+        /// the sentence, or - to read it from the input
+        #[arg(required = true)]
+        text: Vec<String>,
+        /// only this dictionary (repeatable)
+        #[arg(short = 'd', long, value_name = "NAME")]
+        dict: Vec<String>,
+        #[arg(long)]
+        json: bool,
     },
     /// base forms of a word (morphology, transliteration)
     Stem {
@@ -1809,6 +1824,65 @@ fn cmd_langs(
     0
 }
 
+fn cmd_gloss(ctx: &mut Ctx, text: &[String], dict: &[String], as_json: bool, out: &Out) -> i32 {
+    let mut text = text.join(" ").trim().to_string();
+    if text == "-" {
+        text.clear();
+        let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut text);
+    }
+    let p = ctx.prefs().clone();
+    let names = (!dict.is_empty()).then(|| ctx.resolve_names(dict));
+    let qm = ctx.qm(names, true);
+    let forms = |w: &str| cli_forms(&p, w);
+    let mut pieces = qm.phrase_pieces(&text, Some(&forms));
+    if pieces.is_empty() {
+        // one word is a sentence too
+        let has = |w: &str| !qm.found_in(w).is_empty();
+        if let Some(w) = text.split_whitespace().next() {
+            let hit = if has(w) {
+                Some(w.to_string())
+            } else {
+                forms(w).into_iter().find(|f| has(f))
+            };
+            pieces.push((w.to_string(), hit.unwrap_or_default()));
+        }
+    }
+    let rows: Vec<(String, String, (String, String))> = pieces
+        .into_iter()
+        .map(|(part, hit)| {
+            let m = if hit.is_empty() {
+                Default::default()
+            } else {
+                qm.meaning(&hit, 90)
+            };
+            (part, hit, m)
+        })
+        .collect();
+    if as_json {
+        print_json(&Value::Array(
+            rows.iter()
+                .map(|(t, h, m)| {
+                    json!({"text": t, "headword": h, "meaning": m.0, "dictionary": m.1})
+                })
+                .collect(),
+        ));
+    } else {
+        let wide = rows.iter().map(|r| r.0.chars().count()).max().unwrap_or(0);
+        for (t, h, m) in &rows {
+            let pad = " ".repeat(wide - t.chars().count());
+            let said = if h.is_empty() {
+                out.dim("—")
+            } else if h.to_lowercase() != t.to_lowercase() {
+                format!("{h}: {}", m.0)
+            } else {
+                m.0.clone()
+            };
+            println!("{t}{pad}  {said}");
+        }
+    }
+    i32::from(rows.iter().all(|r| r.1.is_empty()))
+}
+
 fn cmd_random(ctx: &mut Ctx, dict: Option<String>, day: bool, as_json: bool, out: &Out) -> i32 {
     let names = dict.map(|d| ctx.resolve_names(&[d]));
     let qm = ctx.qm(names.clone(), true);
@@ -2814,6 +2888,7 @@ pub fn run(args: Vec<String>) -> Outcome {
             format,
             output,
         }) => cmd_dump(&mut ctx, &target, format, output),
+        Some(Cmd::Gloss { text, dict, json }) => cmd_gloss(&mut ctx, &text, &dict, json, &out),
         Some(Cmd::Stem { word, json }) => {
             let forms = cli_forms(ctx.prefs(), word.join(" ").trim());
             if json {

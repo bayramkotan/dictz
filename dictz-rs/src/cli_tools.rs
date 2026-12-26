@@ -452,6 +452,7 @@ fn report(ctx: &mut Ctx, open: bool) -> i32 {
         if lang.is_empty() { "-" } else { &lang },
         &rows,
         &kinds,
+        &crate::crash::summary(&ctx.data_dir.join(crate::crash::FOLDER)),
     );
     print!("{text}");
     if open {

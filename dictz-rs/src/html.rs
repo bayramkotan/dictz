@@ -1090,6 +1090,58 @@ static CSS_COLORS: &[(&str, u32)] = &[
     ("yellowgreen", 0x9ACD32),
 ];
 
+/// `apple [♪ a.wav] [a.png]` → `apple`.
+pub fn without_files(line: &str) -> String {
+    let mut out = String::new();
+    let mut rest = line;
+    while let Some((a, b)) = rest.split_once('[') {
+        let Some((tag, after)) = b.split_once(']') else {
+            break;
+        };
+        let file = tag.starts_with('♪')
+            || tag
+                .rsplit_once('.')
+                .is_some_and(|(_, e)| (3..=4).contains(&e.len()) && e.is_ascii());
+        out += a;
+        if !file {
+            out += &format!("[{tag}]");
+        }
+        rest = after;
+    }
+    (out + rest).trim_end().to_string()
+}
+
+/// The beginning of an article in one line, without the headword and the
+/// pronunciation it starts with: `n. 1. ev, konut 2. bina` (0.4.4).
+pub fn gist(definition: &str, headword: &str, limit: usize) -> String {
+    let text: Vec<String> = to_text(definition).lines().map(without_files).collect();
+    let text = text.join(" ");
+    let mut text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !headword.is_empty() && text.to_lowercase().starts_with(&headword.to_lowercase()) {
+        let rest: String = text.chars().skip(headword.chars().count()).collect();
+        text = rest
+            .trim_start_matches([' ', '.', ',', ':', ';', '—', '-'])
+            .to_string();
+    }
+    for (open, close) in [('/', '/'), ('[', ']')] {
+        if let Some(rest) = text.strip_prefix(open) {
+            if let Some((ipa, after)) = rest.split_once(close) {
+                let n = ipa.chars().count();
+                let max = if open == '/' { 61 } else { 60 };
+                if n > 0 && n <= max && !(open == '/' && ipa.starts_with(char::is_whitespace)) {
+                    text = after.trim_start().to_string();
+                    break;
+                }
+            }
+        }
+    }
+    if text.chars().count() > limit {
+        let cut: String = text.chars().take(limit).collect();
+        return format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |x| x.0));
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

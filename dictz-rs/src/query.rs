@@ -1041,13 +1041,25 @@ impl QueryManager {
     /// `forms(word)` gives a single word's base forms. A word nothing is
     /// found for is left out.
     pub fn phrase_parts(&self, text: &str, forms: Option<Forms<'_>>) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for (_, hit) in self.phrase_pieces(text, forms) {
+            if !hit.is_empty() && !out.contains(&hit) {
+                out.push(hit);
+            }
+        }
+        out
+    }
+
+    /// Every piece of the phrase in its order: what is written, the headword
+    /// found for it ("" = none).
+    pub fn phrase_pieces(&self, text: &str, forms: Option<Forms<'_>>) -> Vec<(String, String)> {
         const EDGE: &str = ".,;:!?\"'()[]{}«»“”‘’…،؛؟。、";
         let words: Vec<&str> = text
             .split_whitespace()
             .map(|w| w.trim_matches(|c| EDGE.contains(c)))
             .filter(|w| !w.is_empty())
             .collect();
-        let mut out: Vec<String> = Vec::new();
+        let mut out: Vec<(String, String)> = Vec::new();
         if words.len() < 2 {
             return out;
         }
@@ -1055,6 +1067,7 @@ impl QueryManager {
         let mut i = 0;
         while i < words.len() {
             let mut step = 1;
+            let mut found = (words[i].to_string(), String::new());
             for n in (1..=5.min(words.len() - i)).rev() {
                 let part = words[i..i + n].join(" ");
                 let mut hit = (n < words.len() && has(&part)).then(|| part.clone());
@@ -1062,16 +1075,29 @@ impl QueryManager {
                     hit = forms.and_then(|f| f(&part).into_iter().find(|x| has(x)));
                 }
                 if let Some(h) = hit {
-                    if !out.contains(&h) {
-                        out.push(h);
-                    }
+                    found = (part, h);
                     step = n;
                     break;
                 }
             }
+            out.push(found);
             i += step;
         }
         out
+    }
+
+    /// The first dictionary's article of `word` in one line: (text, dictionary).
+    pub fn meaning(&self, word: &str, limit: usize) -> (String, String) {
+        self.search_in(word, true, None, Some(3))
+            .into_iter()
+            .map(|e| {
+                (
+                    crate::html::gist(&e.definition, &e.headword, limit),
+                    e.dictionary_id,
+                )
+            })
+            .find(|x| !x.0.is_empty())
+            .unwrap_or_default()
     }
 
     /// Headwords equal to `word` without case, whitespace and punctuation.

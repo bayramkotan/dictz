@@ -13,15 +13,16 @@ from __future__ import annotations
 import subprocess
 import sys
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..core import audio
 from ..core.i18n import t
+from .threads import SafeThread
 
 
-class _Run(QThread):
+class _Run(SafeThread):
     done = Signal(int, str)
 
     def __init__(self, cmd: list[str]):

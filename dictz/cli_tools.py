@@ -122,9 +122,10 @@ def add_parsers(add) -> None:
 
 
 def cmd_report(ctx, args) -> int:
-    from .core import report
+    from .core import crash, report
 
     edition, system, extra = report.here()
+    extra += crash.summary(ctx.data_dir / crash.FOLDER)
     text = report.build(edition, system, ctx.prefs["general.language"] or "-", ctx.rows(), doctor_problems(ctx), extra)
     print(text, end="")
     if args.open:

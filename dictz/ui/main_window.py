@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, Qt, QThread, QTimer, QUrl, Signal
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
-from ..core import i18n
+from ..core import crash, i18n
 from ..core import instance as _instance
 from ..core.hotkeys import HotkeyListener, wayland_session
 from ..core.htmltext import article_sounds
@@ -75,10 +75,11 @@ from .preferences_dialog import PreferencesDialog
 from .scan_popup import ScanPopup
 from .scanner import ClipboardScanner
 from .sidebar import Sidebar
-from .tools_windows import GroupButton, RepairStrip, ToolsMixin
+from .threads import SafeThread
+from .tools_windows import GroupButton, NoticeStrip, RepairStrip, ToolsMixin
 
 
-class DictionaryLoader(QThread):
+class DictionaryLoader(SafeThread):
     """Runs a :class:`~dictz.core.loading.LoadJob` (worker processes read the
     files, several at once); the window's thread only attaches the results."""
 
@@ -148,7 +149,7 @@ class LoadProgress(QWidget):
         self.show()
 
 
-class UpdateChecker(QThread):
+class UpdateChecker(SafeThread):
     result = Signal(str, str)  # latest, error
 
     def run(self) -> None:
@@ -163,6 +164,8 @@ class UpdateChecker(QThread):
 class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
     hotkey_pressed = Signal(str)
     remote_request = Signal(dict)
+    no_questions = False  # the session ends: close without asking
+    _went_wrong = Signal(str)  # an error in some thread (0.4.4)
     _suggest_result = Signal(str, str, object)  # kind, query, result (from the suggestion thread)
 
     def __init__(self, query_manager: QueryManager, history_store: HistoryStore, preferences: Preferences,
@@ -249,6 +252,53 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
             self.repair_strip = RepairStrip("PySide6-WebEngine", self)
             self.repair_strip.fix_requested.connect(self._repair_dialog)
             self.centralWidget().layout().insertWidget(0, self.repair_strip)
+        self._init_crash_guard()
+
+    # ================================================================ staying up (0.4.4)
+    def _init_crash_guard(self) -> None:
+        self._went_wrong.connect(lambda text: self.statusBar().showMessage(
+            t("Bir şey ters gitti, dictz çalışmaya devam ediyor:") + " " + text, 8000))
+        self._saved_state: tuple | None = None
+        self._autosave = QTimer(self)
+        self._autosave.timeout.connect(self._save_state_quietly)
+        self._autosave.start(20_000)
+        g = crash.current
+        if g is None:
+            return
+        g.on_error = self._went_wrong.emit
+        QTimer.singleShot(int(crash.SETTLED * 1000), g.settled)
+        if not g.crashed:
+            return
+        text = t("dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.")
+        why = {"gpu": t("Ekran kartı hızlandırması bu yüzden kapatıldı."),
+               "web": t("Bu yüzden sade makale görünümü kullanılıyor."),
+               "voice": t("Bu yüzden yapay zekâ sesi kapatıldı.")}.get(g.switched_off, "")
+        strip = NoticeStrip(f"{text} {why}".strip(), self)
+        strip.add(t("Sorun bildir…"), self._report_dialog)
+        if g.off:
+            strip.add(t("Yeniden dene"), lambda: (g.try_again(), strip.hide(), self.statusBar().showMessage(
+                t("dictz yeniden başlatılınca geçerli olur"), 6000)))
+        self.centralWidget().layout().insertWidget(0, strip)
+
+    def _state_now(self) -> tuple:
+        return (self.search_box.text(), tuple(self.tabs.open_words()), max(0, self.tabs.currentIndex()))
+
+    def _save_state(self) -> None:
+        last, words, tab = self._state_now()
+        self.prefs.set("state.last_search", last)
+        self.prefs.set("state.open_tabs", list(words))
+        self.prefs.set("state.current_tab", tab)
+
+    def _save_state_quietly(self) -> None:
+        """Every 20 seconds, when something changed: a crash loses no tabs."""
+        if not getattr(self, "_loading_done", False):
+            return  # the tabs of the last time are not open yet
+        now = self._state_now()
+        if now != self._saved_state:
+            self._saved_state = now
+            self._save_state()
+            with contextlib.suppress(OSError):
+                self.prefs.save()
 
     # ================================================================ build
     def _build_center(self) -> None:
@@ -263,6 +313,7 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
                                                  len(self.query_manager.loaded_names()))
         definition_view.not_found_extra = self._not_found_extra
         definition_view.word_of_day = self._word_of_day
+        definition_view.meaning_of = lambda word: self.query_manager.meaning(word)[0]
         definition_view.resource = self._resource
         self.tabs = DefinitionTabs(self.prefs)
         self.tabs.link_activated.connect(self._on_definition_link)
@@ -2134,7 +2185,7 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
                 self.tray.showMessage("dictz", t("dictz tepside çalışmaya devam ediyor."),
                                       QSystemTrayIcon.MessageIcon.Information, 3000)
             return
-        if self.prefs["general.confirm_quit"] and QMessageBox.question(
+        if self.prefs["general.confirm_quit"] and not self.no_questions and QMessageBox.question(
                 self, t("Çıkış"), t("dictz kapatılsın mı?")) != QMessageBox.StandardButton.Yes:
             event.ignore()
             return
@@ -2146,9 +2197,9 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
         qs = QSettings()
         qs.setValue("window/geometry", self.saveGeometry())
         qs.setValue("window/state", self.saveState())
-        self.prefs.set("state.last_search", self.search_box.text())
-        self.prefs.set("state.open_tabs", self.tabs.open_words())
-        self.prefs.set("state.current_tab", max(0, self.tabs.currentIndex()))
+        self._autosave.stop()
+        if self._loading_done:  # else the tabs of the last time are not open yet: keep them
+            self._save_state()
         if self.prefs["history.clear_on_exit"]:
             self.history.clear_history()
         with contextlib.suppress(OSError):
@@ -2507,6 +2558,8 @@ def _restart_detached() -> None:
 
     if os.environ.pop("DICTZ_QT_SCALE", None):
         os.environ.pop("QT_SCALE_FACTOR", None)  # ours: the new dictz reads the scale again
+    if os.environ.pop("DICTZ_SAFE", None):
+        os.environ.pop("DICTZ_NO_WEBENGINE", None)  # the new dictz decides again
     if getattr(sys, "frozen", False):
         program, args = sys.executable, sys.argv[1:]
     else:

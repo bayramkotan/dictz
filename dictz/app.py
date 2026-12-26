@@ -112,27 +112,6 @@ def run_gui(files: list[str] | None = None, popup: str | None = None, autostart:
     from .storage.history import HistoryStore
     from .storage.indexer import IndexStore
     from .storage.settings import SETTINGS_FILE, Preferences, migrate_from_qsettings
-    from .ui.main_window import MainWindow
-
-    # Interface scale (Preferences → Appearance): Qt reads it before the window exists.
-    scale = int(Preferences.load(user_data_dir() / SETTINGS_FILE)["appearance.ui_scale"])
-    if scale != 100 and "QT_SCALE_FACTOR" not in os.environ and QApplication.instance() is None:
-        os.environ["QT_SCALE_FACTOR"] = f"{scale / 100:.2f}"
-        os.environ["DICTZ_QT_SCALE"] = "1"  # set by dictz, not by the user (see _restart_detached)
-    from PySide6.QtCore import Qt as _Qt
-    from PySide6.QtGui import QGuiApplication
-
-    if QApplication.instance() is None:
-        # fractional Windows/Linux scales (125 %, 150 %) stay sharp and exact
-        QGuiApplication.setHighDpiScaleFactorRoundingPolicy(_Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
-    app = QApplication.instance() or QApplication(sys.argv[:1])
-    app.setApplicationName(APP_NAME)
-    app.setApplicationVersion(__version__)
-    app.setOrganizationName("Bayram Kotan")
-    app.setOrganizationDomain("bayramkotan.com")
-    from .ui.icons import app_icon
-
-    app.setWindowIcon(app_icon())
 
     data_dir = user_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
@@ -154,10 +133,31 @@ def run_gui(files: list[str] | None = None, popup: str | None = None, autostart:
         if _hand_over(data_dir, files or [], popup, autostart):  # an older dictz without the lock
             return 0
 
+    # Interface scale (Preferences → Appearance): Qt reads it before the window exists.
+    scale = int(Preferences.load(user_data_dir() / SETTINGS_FILE)["appearance.ui_scale"])
+    if scale != 100 and "QT_SCALE_FACTOR" not in os.environ and QApplication.instance() is None:
+        os.environ["QT_SCALE_FACTOR"] = f"{scale / 100:.2f}"
+        os.environ["DICTZ_QT_SCALE"] = "1"  # set by dictz, not by the user (see _restart_detached)
+    from PySide6.QtCore import Qt as _Qt
+    from PySide6.QtGui import QGuiApplication
+
+    if QApplication.instance() is None:
+        # fractional Windows/Linux scales (125 %, 150 %) stay sharp and exact
+        QGuiApplication.setHighDpiScaleFactorRoundingPolicy(_Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    guard = _guard(data_dir)
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    app.setApplicationName(APP_NAME)
+    app.setApplicationVersion(__version__)
+    app.setOrganizationName("Bayram Kotan")
+    app.setOrganizationDomain("bayramkotan.com")
+    from .ui.icons import app_icon
+
+    app.setWindowIcon(app_icon())
+
     index_store = IndexStore(data_dir / "dictz_index.db")
-    index_store.open()
+    index_store.open(thorough=guard.crashed)
     history_store = HistoryStore(data_dir / "dictz_history.db")
-    history_store.open()
+    history_store.open(thorough=guard.crashed)
 
     prefs = Preferences.load(data_dir / SETTINGS_FILE)
     migrate_from_qsettings(prefs)
@@ -169,6 +169,8 @@ def run_gui(files: list[str] | None = None, popup: str | None = None, autostart:
     if i18n.is_rtl():
         app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
     query_manager = QueryManager(index_store=index_store)
+
+    from .ui.main_window import MainWindow  # after the guard: it decides about the web viewer
 
     # The window opens at once; dictionaries load in the background.
     window = MainWindow(query_manager, history_store, prefs,
@@ -186,7 +188,77 @@ def run_gui(files: list[str] | None = None, popup: str | None = None, autostart:
     threading.Thread(target=refresh_shortcut_icons, args=(data_dir,), daemon=True).start()
     if popup is not None:
         window.popup_lookup(popup)
-    return app.exec()
+    if sys.platform != "win32":
+        _signals(window)
+    rc = app.exec()
+    index_store.close()
+    history_store.close()
+    guard.close()
+    _leave(rc)
+    return rc
+
+
+def _signals(window) -> None:
+    """Ctrl+C in the terminal and the end of the desktop session close dictz
+    like its own Quit: at once, with everything saved."""
+    import signal
+
+    from PySide6.QtCore import QSocketNotifier
+
+    # Python sees a signal only when it runs again; the pipe wakes Qt for that
+    r, w = os.pipe()
+    os.set_blocking(w, False)
+    signal.set_wakeup_fd(w)
+    window._signal_pipe = QSocketNotifier(r, QSocketNotifier.Type.Read, window)
+    window._signal_pipe.activated.connect(lambda *_: os.read(r, 64))
+
+    def end(*_args) -> None:
+        window.no_questions = True
+        window.quit_app()
+
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, end)
+
+
+def _guard(data_dir: Path):
+    """Errors and crashes are kept in ``crash/`` from here on, and what brought
+    dictz down last time is left out (0.4.4) — before Qt starts."""
+    from .core import crash
+
+    crash.current = guard = crash.Guard(data_dir).start()
+    guard.watch()
+    if guard.is_off("gpu"):
+        flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "")
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = f"{flags} --disable-gpu".strip()
+        os.environ.setdefault("QT_QUICK_BACKEND", "software")
+    if guard.is_off("web"):
+        os.environ["DICTZ_NO_WEBENGINE"] = os.environ["DICTZ_SAFE"] = "1"
+    return guard
+
+
+def _leave(rc: int) -> None:
+    """End the process now. Everything is saved; taking Qt, the web engine and
+    the voice engine apart while a thread still waits for the network is what
+    ended dictz with "stopped working" on closing (before 0.4.4)."""
+    import contextlib
+    import logging
+    import multiprocessing.util
+    import threading
+
+    for p in multiprocessing.active_children():
+        p.terminate()
+    # the workers' queues and semaphores; never waited for longer than a moment
+    tidy = threading.Thread(target=multiprocessing.util._exit_function, daemon=True)
+    tidy.start()
+    tidy.join(1.0)
+    if _instance_lock is not None:
+        _instance_lock.release()
+    logging.shutdown()
+    for f in (sys.stdout, sys.stderr):
+        if f is not None:
+            with contextlib.suppress(OSError, ValueError):
+                f.flush()
+    os._exit(rc)
 
 
 if __name__ == "__main__":

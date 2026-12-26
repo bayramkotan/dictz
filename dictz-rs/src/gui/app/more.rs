@@ -87,6 +87,8 @@ pub(super) struct MoreState {
     pub(super) folders: Vec<(String, i64)>,
     day: Kept<i64, Option<Day>>,
     hidden: Kept<String, Vec<Hidden>>,
+    /// The dictionaries in use, and the meanings of the words of sentences.
+    meanings: (Vec<String>, std::collections::HashMap<String, String>),
 }
 
 /// `word` = contains, `*` `?` = wildcard, `/x/` = regular expression.
@@ -138,6 +140,7 @@ impl DictzApp {
                         &current(),
                         &rows,
                         &problems,
+                        &crate::crash::summary(&self.data_dir.join(crate::crash::FOLDER)),
                     ),
                 };
             }
@@ -206,28 +209,34 @@ impl DictzApp {
         let key = (self.today, self.qm.active_names());
         if self.more.day.as_ref().is_none_or(|d| d.0 != key) {
             let day = self.qm.word_of_day(key.0).map(|e| {
-                let text: Vec<String> = crate::html::to_text(&e.definition)
-                    .lines()
-                    .map(super::learn::without_files)
-                    .collect();
-                let text = text.join(" ");
-                let mut text = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                if text.to_lowercase().starts_with(&e.headword.to_lowercase()) {
-                    let n = e.headword.chars().count();
-                    let rest: String = text.chars().skip(n).collect();
-                    text = rest
-                        .trim_start_matches([' ', '.', ',', ':', ';', '—', '-'])
-                        .to_string();
-                }
-                if text.chars().count() > 160 {
-                    let cut: String = text.chars().take(160).collect();
-                    text = format!("{}…", cut.rsplit_once(' ').map_or(cut.as_str(), |x| x.0));
-                }
+                let text = crate::html::gist(&e.definition, &e.headword, 160);
                 (e.headword, text, self.qm.title(&e.dictionary_id))
             });
             self.more.day = Some((key, day));
         }
         self.more.day.as_ref().and_then(|d| d.1.clone())
+    }
+
+    /// What each word of a searched sentence means, in one line (kept).
+    pub(super) fn meanings_of(&mut self, words: &[(String, f64)]) -> Vec<String> {
+        if words.first().is_none_or(|w| w.1 > 0.0) {
+            return Vec::new();
+        }
+        let names = self.qm.active_names();
+        if self.more.meanings.0 != names {
+            self.more.meanings = (names, Default::default());
+        }
+        words
+            .iter()
+            .map(|(w, _)| {
+                if let Some(m) = self.more.meanings.1.get(w) {
+                    return m.clone();
+                }
+                let m = self.qm.meaning(w, 90).0;
+                self.more.meanings.1.insert(w.clone(), m.clone());
+                m
+            })
+            .collect()
     }
 
     /// The dictionaries that have `word` but are not searched.
