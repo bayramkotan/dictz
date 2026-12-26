@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Köplenç wideokartanyň sürüjisini täzelemek ýeterlik. dictz-iň Python neşiri wideokartasyz hem işleýär.",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "Geçen gezek dictz öz-özünden ýapyldy. Goýmalaryňyz täzeden açylýar.",
  "dictz penceresini açamadı.": "dictz penjiresini açyp bilmedi.",
- "dictz yeniden başlatılınca geçerli olur": "dictz täzeden işledilende güýje girýär"
+ "dictz yeniden başlatılınca geçerli olur": "dictz täzeden işledilende güýje girýär",
+ "Arayüzün dili ve İngilizce için": "Interfeýs dili we iňlis dili üçin",
+ "Henüz çevrimiçi kaynak yok.": "Heniz onlaýn çeşme ýok.",
+ "Kaynakları dene": "Çeşmeleri barla",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "Gurmazdan öň sözlükden birnäçe makala görkezýär",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "Okalmaly tekst ýok: ilki saýlaň ýa-da göçüriň.",
+ "Seçili metni sesli oku": "Saýlanan teksti sesli oka",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "Saýlaw okalyp bilinmese, göçürilen tekst okalýar.",
+ "Wikipedia ve Vikisözlük'ü ekle": "Wikipediýany we Wikisözlügi goş",
+ "yanıt yok": "jogap ýok",
+ "Örnek maddeler": "Nusga makalalar"
 }

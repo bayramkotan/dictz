@@ -978,6 +978,16 @@ def write_tools_golden() -> None:
     shutil.copyfile(ROOT / "dictz" / "resources" / "serve.html", ROOT / "dictz-rs" / "src" / "serve.html")
 
 
+def write_terminal_golden() -> None:
+    import shutil
+
+    from terminal_samples import terminal_golden  # beside this file
+
+    (HERE / "term_golden.json").write_text(json.dumps(terminal_golden(), ensure_ascii=False, indent=1) + "\n",
+                                           encoding="utf-8")
+    shutil.copyfile(ROOT / "dictz" / "resources" / "cli_examples.json", ROOT / "dictz-rs" / "src" / "cli_examples.json")
+
+
 if __name__ == "__main__":
     write_languages()
     write_i18n()
@@ -995,4 +1005,5 @@ if __name__ == "__main__":
     write_sysvoice_golden()
     write_tools_golden()
     write_course()
+    write_terminal_golden()
     print("written:", sorted(p.name for p in HERE.iterdir()))

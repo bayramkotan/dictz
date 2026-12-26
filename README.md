@@ -263,11 +263,18 @@ dct suggest app               # headwords starting with "app" (+ ≈ fuzzy fill)
 dct fuzzy aple                # "did you mean" candidates with scores           alias: f
 dct random                    # a random article
 dct gloss "look up these books" # a sentence word by word, with meanings
+dct tui                       # full screen: type, choose, read; favourites, history, dictionaries (F1 = keys)
+dct lookup --file words.txt --format csv   # a whole list (brief / csv / tsv / md / html / json)
+dct lookup --online sun       # your dictionaries, then Wikipedia, Wiktionary …
+dct spell letter.txt          # words no dictionary knows, with suggestions (- = the input)
+dct rhyme night · dct anagram listen   # rhymes; the same letters (? = any letter, --short)
+dct cards                     # repeat your favourites with cards
+dct examples [lookup]         # ready-made commands by topic
 dct search "an apple" -m phrase        # inside the articles (all / any / phrase / near; wor*, -word)
 dct words '^un.*ly$' -r       # headwords by regular expression, wildcard or part (--count, --json)
 dct learn en fruit --lesson 1  # picture lessons in the terminal: 28 languages, 19 topics
 dct serve --open              # a search page and JSON API on this computer (--port, --host, -g)
-dct shell                     # interactive prompt (:fuzzy, :suggest, :dicts, :random, :q)
+dct shell                     # interactive prompt (:fuzzy, :suggest, :dicts, :random, any other :command, :q)
 
 # dictionaries
 dct add ~/sozlukler -r        # --disabled, --reindex, -j N (dictionaries read at once)
@@ -295,7 +302,9 @@ dct sources refresh [ID…]     # read the catalogs again
 dct sources export FILE [--mine] · dct sources import FILE [--replace] · dct sources reset
 dct catalog [TEXT] [--from en --to tr] [--license open|free|unknown|nonfree] [--format stardict] [--supported]
 dct catalog show ID           # languages, size, licence, files, checksums
+dct catalog preview ID [WORD] # a few articles before installing
 dct catalog languages | updates
+dct online for en tr          # online sources: list, test, ask, add, remove (Wikipedia, Wiktionary, DICT …)
 dct install ID|NAME|URL…      # download, check, unpack and add (--no-verify, --keep-archive, --no-add)
 dct uninstall ID|NAME…        # --keep-files
 dct downloads [clear]         # installed from the catalog + download history
@@ -424,6 +433,7 @@ Global hotkeys (you can change them in Tercihler → Genel kısayollar):
 | Ctrl+F11 | show / hide the window |
 | Ctrl+F12 | scanning on / off |
 | Ctrl+Shift+F11 | look up the clipboard |
+| Ctrl+Shift+F12 | read the selected text aloud |
 
 They work on Windows, macOS and Linux X11. On Wayland, use desktop shortcuts running `dct show`, `dct watch toggle` and `dct popup` instead.
 

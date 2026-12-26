@@ -74,6 +74,9 @@ pub struct PrefsWindow {
     pending: Vec<Event>,
     /// The shortcut whose keys are being recorded (0.3.6).
     capture: Option<String>,
+    /// The word the online sources are tried with, and their answers (0.4.5).
+    try_word: String,
+    tried: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 /// Settings without their own row: `dictionaries.flat_folders` is the
@@ -121,6 +124,8 @@ impl PrefsWindow {
             filter: String::new(),
             pending: Vec::new(),
             capture: None,
+            try_word: "water".into(),
+            tried: Default::default(),
         }
     }
 
@@ -305,6 +310,9 @@ impl PrefsWindow {
             .filter(|s| s.key.split('.').next() == Some(sec))
             .filter(|s| !HIDDEN_KEYS.contains(&s.key))
             .collect();
+        if sec == "sources" {
+            self.sources_tools(ui);
+        }
         self.grid(ui, sec, &items);
         if sec == "voice" {
             self.voice_table(ui, events);
@@ -495,6 +503,60 @@ impl PrefsWindow {
     /// Events asked by an embedded editor (e.g. "Şimdi tara").
     pub fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.pending)
+    }
+
+    /// Above the online sources (0.4.5): Wikipedia and Wiktionary with one
+    /// click, and "do they all answer?".
+    fn sources_tools(&mut self, ui: &mut egui::Ui) {
+        use crate::sources;
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .button(tr("Wikipedia ve Vikisözlük'ü ekle"))
+                .on_hover_text(tr("Arayüzün dili ve İngilizce için"))
+                .clicked()
+            {
+                let langs = [crate::i18n::current().to_string(), "en".to_string()];
+                let new = sources::with_wikis(&self.draft.list("sources.wikipedia"), &langs);
+                self.set("sources.wikipedia", Value::from(new));
+            }
+            ui.add(egui::TextEdit::singleline(&mut self.try_word).desired_width(120.0));
+            if ui.button(tr("Kaynakları dene")).clicked() {
+                let all = sources::configured(&sources::Settings::from_prefs(&self.draft));
+                let timeout = self.draft.int("sources.timeout").max(1) as u64;
+                let word = match self.try_word.trim() {
+                    "" => "water".to_string(),
+                    w => w.to_string(),
+                };
+                let lines = if all.is_empty() {
+                    vec![tr("Henüz çevrimiçi kaynak yok.")]
+                } else {
+                    all.iter().map(|s| format!("… {}", s.name)).collect()
+                };
+                // an answer to an older question changes nothing
+                self.tried = std::sync::Arc::new(std::sync::Mutex::new(lines));
+                for (i, s) in all.into_iter().enumerate() {
+                    let (to, word, ctx) = (self.tried.clone(), word.clone(), ui.ctx().clone());
+                    std::thread::spawn(move || {
+                        let ok = !sources::fetch(&s, &word, timeout).is_empty();
+                        let line = if ok {
+                            format!("✓ {}", s.name)
+                        } else {
+                            format!("✗ {} — {}", s.name, tr("yanıt yok"))
+                        };
+                        if let Ok(mut v) = to.lock() {
+                            v[i] = line;
+                        }
+                        ctx.request_repaint();
+                    });
+                }
+            }
+        });
+        if let Ok(v) = self.tried.lock() {
+            for line in v.iter() {
+                ui.label(line);
+            }
+        }
+        ui.add_space(8.0);
     }
 
     fn grid(&mut self, ui: &mut egui::Ui, id: &str, items: &[&Setting]) {

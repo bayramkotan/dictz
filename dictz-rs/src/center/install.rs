@@ -37,6 +37,15 @@ impl std::fmt::Display for InstallError {
     }
 }
 
+impl From<String> for InstallError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            cancelled: false,
+        }
+    }
+}
+
 fn err(m: impl Into<String>) -> InstallError {
     InstallError {
         message: m.into(),

@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Meestal is het bijwerken van het grafische stuurprogramma genoeg. De Python-editie van dictz werkt ook zonder grafische kaart.",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "dictz sloot de vorige keer vanzelf af. Je tabbladen worden weer geopend.",
  "dictz penceresini açamadı.": "dictz kon zijn venster niet openen.",
- "dictz yeniden başlatılınca geçerli olur": "geldt zodra dictz opnieuw is gestart"
+ "dictz yeniden başlatılınca geçerli olur": "geldt zodra dictz opnieuw is gestart",
+ "Arayüzün dili ve İngilizce için": "Voor de taal van de interface en Engels",
+ "Henüz çevrimiçi kaynak yok.": "Nog geen onlinebronnen.",
+ "Kaynakları dene": "Bronnen testen",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "Toont een paar artikelen van het woordenboek vóór het installeren",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "Geen tekst om voor te lezen: selecteer of kopieer die eerst.",
+ "Seçili metni sesli oku": "Geselecteerde tekst voorlezen",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "Kan de selectie niet worden gelezen, dan wordt de gekopieerde tekst gelezen.",
+ "Wikipedia ve Vikisözlük'ü ekle": "Wikipedia en WikiWoordenboek toevoegen",
+ "yanıt yok": "geen antwoord",
+ "Örnek maddeler": "Voorbeeldartikelen"
 }

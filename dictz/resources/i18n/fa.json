@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "بیشتر وقت‌ها به‌روزرسانی راه‌انداز کارت گرافیک کافی است. نسخهٔ پایتون dictz بدون کارت گرافیک هم کار می‌کند.",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "dictz دفعهٔ پیش خودبه‌خود بسته شد. زبانه‌هایتان دوباره باز می‌شوند.",
  "dictz penceresini açamadı.": "dictz نتوانست پنجره‌اش را باز کند.",
- "dictz yeniden başlatılınca geçerli olur": "با راه‌اندازی دوبارهٔ dictz اعمال می‌شود"
+ "dictz yeniden başlatılınca geçerli olur": "با راه‌اندازی دوبارهٔ dictz اعمال می‌شود",
+ "Arayüzün dili ve İngilizce için": "برای زبان رابط و انگلیسی",
+ "Henüz çevrimiçi kaynak yok.": "هنوز منبع آنلاینی نیست.",
+ "Kaynakları dene": "آزمودن منابع",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "پیش از نصب چند مدخل از واژه‌نامه را نشان می‌دهد",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "متنی برای خواندن نیست: نخست آن را انتخاب یا کپی کنید.",
+ "Seçili metni sesli oku": "خواندن متن انتخاب‌شده با صدا",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "اگر انتخاب خوانده نشود، متن کپی‌شده خوانده می‌شود.",
+ "Wikipedia ve Vikisözlük'ü ekle": "افزودن ویکی‌پدیا و ویکی‌واژه",
+ "yanıt yok": "بدون پاسخ",
+ "Örnek maddeler": "مدخل‌های نمونه"
 }

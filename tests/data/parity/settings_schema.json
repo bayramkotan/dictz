@@ -886,6 +886,13 @@
   "help": ""
  },
  {
+  "key": "hotkeys.read_selection",
+  "kind": "str",
+  "default": "Ctrl+Shift+F12",
+  "label": "Seçili metni sesli oku",
+  "help": "Seçim okunamıyorsa kopyalanan metin okunur."
+ },
+ {
   "key": "hotkeys.ctrl_c_c",
   "kind": "bool",
   "default": true,

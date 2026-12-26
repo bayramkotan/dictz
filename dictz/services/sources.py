@@ -107,6 +107,14 @@ def configured(prefs) -> list[Source]:
     return out
 
 
+def with_wikis(lines, langs: list[str]) -> list[str]:
+    """``sources.wikipedia`` with Wikipedia and Wiktionary of these languages (0.4.5)."""
+    out = [str(x) for x in lines]
+    for lang in map(str.lower, langs):
+        out += [x for x in (lang, f"Wiktionary ({lang}) | https://{lang}.wiktionary.org/w") if x not in out]
+    return out
+
+
 # ------------------------------------------------------------------ addresses
 
 def mediawiki_url(base: str, word: str) -> str:

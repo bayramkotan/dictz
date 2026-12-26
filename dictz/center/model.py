@@ -243,6 +243,22 @@ def sort_key(e: dict) -> tuple:
     return (e["name"].lower(), e["id"])
 
 
+def unique(entries: list[dict], keep=()) -> list[dict]:
+    """The same dictionary (name, languages, format) offered by several sources
+    once: the newest, then the biggest, then the first source's; ``keep`` =
+    ids that stay (installed ones). The order stays (0.4.5)."""
+    keep = set(keep)
+    best: dict[tuple, tuple] = {}
+    keys = []
+    for i, e in enumerate(entries):
+        name = "".join(c for c in e["name"].lower() if c.isalnum()) or e["id"]
+        key = (name, e["source_lang"], tuple(e["target_lang"]), e["format"])
+        keys.append(key)
+        rank = (e["id"] in keep, e["date"], e["headwords"], -i, e["source"])
+        best[key] = max(best.get(key, rank), rank)
+    return [e for e, k in zip(entries, keys, strict=True) if e["source"] == best[k][4] or e["id"] in keep]
+
+
 def human_size(n: int) -> str:
     """``1536`` → ``1.5 KB``; ``-`` for 0 (both editions print sizes the same way)."""
     if n <= 0:

@@ -22,6 +22,9 @@ from . import __version__
 from .cli_center import CENTER_COMMANDS
 from .cli_center import HANDLERS as CENTER_HANDLERS
 from .cli_center import add_parsers as add_center_parsers
+from .cli_terminal import COMMANDS as TERMINAL_COMMANDS
+from .cli_terminal import HANDLERS as TERMINAL_HANDLERS
+from .cli_terminal import add_parsers as add_terminal_parsers
 from .cli_tools import HANDLERS as TOOL_HANDLERS
 from .cli_tools import TOOL_COMMANDS
 from .cli_tools import add_parsers as add_tool_parsers
@@ -63,6 +66,7 @@ COMMANDS = [
     ("shortcut", "create desktop and menu shortcuts (--remove deletes them)"),
     *CENTER_COMMANDS,
     *TOOL_COMMANDS,
+    *TERMINAL_COMMANDS,
     ("help", "show help"),
 ]
 ALIASES = {"l": "lookup", "s": "suggest", "ls": "dicts", "rm": "remove", "fav": "favorites",
@@ -249,8 +253,23 @@ def print_articles(entries, out: Out) -> None:
         print()
 
 
+def _find(qm, p, word: str, names: list[str] | None, limit: int, prefix: bool) -> list:
+    """The articles of a word, or of its base forms: kalemler → kalem, books →
+    book, privet → привет (0.3.6)."""
+    entries = qm.search(word, exact=not prefix, dictionaries=names, max_articles=limit)
+    if not entries and not prefix:
+        for form in _forms(p, word):
+            entries += qm.search(form, exact=True, dictionaries=names, max_articles=limit - len(entries))
+            if len(entries) >= limit:
+                break
+    return entries
+
+
 def cmd_lookup(ctx: Ctx, args) -> int:
-    word = " ".join(args.word).strip()
+    fmt = args.format or ("json" if args.json else "brief" if args.brief else "text")
+    if not args.word and not args.file:
+        print("error: give a word, or --file FILE (- = the input)", file=sys.stderr)
+        return 2
     names = ctx.resolve_names(args.dict) if args.dict else None
     if args.group:
         from .cli_tools import group_names
@@ -260,14 +279,30 @@ def cmd_lookup(ctx: Ctx, args) -> int:
     qm = ctx.qm(names)
     p = ctx.prefs
     limit = args.limit or int(p["search.max_articles"])
+    if args.file or fmt not in ("text", "json"):  # a list of words, or another shape (0.4.5)
+        from .cli_terminal import lookup_words, write_entries
+
+        try:
+            words = lookup_words(args) if args.file else [" ".join(args.word).strip()]
+        except OSError as e:
+            print(f"error: {e.strerror}: {args.file}", file=sys.stderr)
+            return 2
+        found = [(w, _find(qm, p, w, names, limit, args.prefix)) for w in words]
+        if p["history.enabled"] and not args.no_history and not args.file and found[0][1]:
+            ctx.history.record(words[0])
+        missing = [w for w, e in found if not e]
+        if fmt == "text":
+            for _w, entries in found:
+                if entries:
+                    print_articles(entries, Out(_use_color(args)))
+        else:
+            write_entries(found, fmt)
+        if missing:
+            print("No results for: " + ", ".join(missing), file=sys.stderr)
+        return 1 if missing else 0
+    word = " ".join(args.word).strip()
     started = time.perf_counter()
-    entries = qm.search(word, exact=not args.prefix, dictionaries=names, max_articles=limit)
-    if not entries and not args.prefix:
-        # kalemler → kalem, books → book, privet → привет (0.3.6)
-        for form in _forms(p, word):
-            entries += qm.search(form, exact=True, dictionaries=names, max_articles=limit - len(entries))
-            if len(entries) >= limit:
-                break
+    entries = _find(qm, p, word, names, limit, args.prefix)
     if not entries and not args.prefix and p["search.prefix_fallback"]:
         from .core import fuzzy as _fz
 
@@ -284,11 +319,15 @@ def cmd_lookup(ctx: Ctx, args) -> int:
             entries = qm.search(cands[0][0], exact=True, dictionaries=names, max_articles=limit)
     else:
         cands = []
+    if args.online:
+        from .cli_terminal import online_entries
+
+        entries = [*entries, *online_entries(ctx, word)]
     elapsed = (time.perf_counter() - started) * 1000
     if p["history.enabled"] and entries and not args.no_history:
         ctx.history.record(word)
     out = Out(_use_color(args))
-    if args.json:
+    if fmt == "json":
         _print_json([{"dictionary": e.dictionary_id, "headword": e.headword, "definition": e.definition,
                       "text": _article_text(e.definition)} for e in entries])
         return 0 if entries else 1
@@ -299,10 +338,16 @@ def cmd_lookup(ctx: Ctx, args) -> int:
             print("Words in it: " + ", ".join(parts), file=sys.stderr)
         elif cands:
             print("Did you mean: " + ", ".join(f"{w} ({s:.0f}%)" for w, s in cands), file=sys.stderr)
+        if near := _near_command(args.word[0]) if getattr(args, "bare", False) else "":
+            print(f"A command? {program_name()} {near}", file=sys.stderr)
         return 1
     if args.html:
         for e in entries:
             print(f"<!-- {e.dictionary_id} -->\n<h3>{e.headword}</h3>\n{e.definition}\n")
+    elif sys.stdout.isatty() and not args.plain:
+        from .cli_terminal import show_articles
+
+        show_articles(entries, out, args.pager)
     else:
         print_articles(entries, out)
     if args.verbose:
@@ -783,9 +828,12 @@ def _voice_key(arg: str, lines: list[str]) -> tuple[str, str]:
     return lang, voices.chosen(lines, lang)
 
 
-def _play_wav(ctx: Ctx, wav: Path) -> bool:
-    """Play a WAV with an external player (the CLI has no player of its own)."""
+def _play_wav(ctx: Ctx, wav: Path, quiet: bool = False) -> bool:
+    """Play a WAV with an external player (the CLI has no player of its own).
+    ``quiet``: the player neither writes to the terminal nor reads its keys."""
     import subprocess
+
+    null = dict.fromkeys(("stdin", "stdout", "stderr"), subprocess.DEVNULL) if quiet else {}
 
     from .core import audio
 
@@ -794,17 +842,46 @@ def _play_wav(ctx: Ctx, wav: Path) -> bool:
         program = audio.find_program(name)
         if program:
             cmd = audio.player_command(name, program, str(wav), int(p["audio.volume"]), 1.0)
-            return subprocess.run(cmd, check=False).returncode == 0
+            return subprocess.run(cmd, check=False, **null).returncode == 0
     for name, extra in (("paplay", []), ("aplay", ["-q"]), ("afplay", [])):
         program = audio.find_program(name)
         if program:
-            return subprocess.run([program, *extra, str(wav)], check=False).returncode == 0
+            return subprocess.run([program, *extra, str(wav)], check=False, **null).returncode == 0
     if sys.platform == "win32":
         import winsound
 
         winsound.PlaySound(str(wav), winsound.SND_FILENAME)
         return True
     return False
+
+
+def say_quietly(ctx: Ctx, word: str, lang: str = "") -> str:
+    """Say ``word`` while the terminal stays usable; "" or why not."""
+    import threading
+
+    from .core import voices
+
+    p = ctx.prefs
+    text = voices.spoken_text(word)
+    lang = voices.lang_code(lang) or voices.guess_lang(text)
+    if not text or not lang:
+        return "No voice reads this language."
+    key = voices.chosen(list(p["voice.voices"]), lang)
+    if key == "off":
+        return f"{lang} is switched off: dictz voice set {lang} default"
+    if not voices.available():
+        return "The voice needs sherpa-onnx: pip install sherpa-onnx"
+    where = voices.folder(p)
+    if not voices.installed(key, where):
+        return f"No voice yet: dictz voice download {lang}"
+    speed, cache = float(p["voice.speed"]), ctx.data_dir / "media-cache"
+
+    def run() -> None:
+        with contextlib.suppress(Exception):
+            _play_wav(ctx, voices.speak_file(key, where, text, speed, cache), quiet=True)
+
+    threading.Thread(target=run, daemon=True).start()
+    return ""
 
 
 def cmd_voice(ctx: Ctx, args) -> int:
@@ -1171,7 +1248,8 @@ def cmd_version(ctx: Ctx, args) -> int:
 
 def completion_script(shell: str) -> str:
     cmds = " ".join(sorted({c for c, _ in COMMANDS} | set(ALIASES)))
-    dict_cmds = "lookup l remove rm enable disable move info reindex dump random"
+    names = " ".join(sorted(c for c, _ in COMMANDS))
+    dict_cmds = "remove rm enable disable move info reindex dump random"
     if shell == "bash":
         return f"""# dictz bash completion — add to ~/.bashrc:  eval "$(dictz completion bash)"
 _dictz() {{
@@ -1192,10 +1270,16 @@ _dictz() {{
         watch) COMPREPLY=( $(compgen -W "on off toggle status" -- "$cur") ) ;;
         shortcut) COMPREPLY=( $(compgen -W "--remove --desktop-only --menu-only" -- "$cur") ) ;;
         sources) COMPREPLY=( $(compgen -W "list add edit remove enable disable default up down refresh export import reset" -- "$cur") ) ;;
-        catalog) COMPREPLY=( $(compgen -W "search show languages updates build check" -- "$cur") ) ;;
+        catalog) COMPREPLY=( $(compgen -W "search show languages updates build check preview" -- "$cur") ) ;;
         downloads) COMPREPLY=( $(compgen -W "list clear" -- "$cur") ) ;;
+        online) COMPREPLY=( $(compgen -W "list test ask add remove for on off" -- "$cur") ) ;;
         setup) COMPREPLY=( $(compgen -W "export import show" -- "$cur") ) ;;
-        add|scan) COMPREPLY=( $(compgen -f -- "$cur") ) ;;
+        add|scan|spell) COMPREPLY=( $(compgen -f -- "$cur") ) ;;
+        examples|help) COMPREPLY=( $(compgen -W "{names}" -- "$cur") ) ;;
+        lookup|l|tui|rhyme|popup|fuzzy|f|stem)
+            [ "${{#cur}}" -ge 2 ] || return
+            local IFS=$'\\n'
+            COMPREPLY=( $(dictz suggest --no-fuzzy -n 30 -- "$cur" 2>/dev/null) ) ;;
     esac
 }}
 complete -o default -F _dictz dictz dct
@@ -1216,9 +1300,13 @@ _dictz() {{
         watch) compadd -- on off toggle status ;;
         shortcut) compadd -- --remove --desktop-only --menu-only ;;
         sources) compadd -- list add edit remove enable disable default up down refresh export import reset ;;
-        catalog) compadd -- search show languages updates build check ;;
+        catalog) compadd -- search show languages updates build check preview ;;
         downloads) compadd -- list clear ;;
+        online) compadd -- list test ask add remove for on off ;;
         setup) compadd -- export import show ;;
+        examples|help) compadd -- {names} ;;
+        lookup|l|tui|rhyme|popup|fuzzy|f|stem)
+            (( ${{#words[CURRENT]}} >= 2 )) && compadd -U -- ${{(f)"$(dictz suggest --no-fuzzy -n 30 -- "${{words[CURRENT]}}" 2>/dev/null)"}} ;;
         *) _files ;;
     esac
 }}
@@ -1240,11 +1328,15 @@ compdef _dictz dictz dct
         lines.append("complete -c dictz -n '__fish_seen_subcommand_from sources' "
                      "-a 'list add edit remove enable disable default up down refresh export import reset'")
         lines.append("complete -c dictz -n '__fish_seen_subcommand_from catalog' "
-                     "-a 'search show languages updates build check'")
+                     "-a 'search show languages updates build check preview'")
         lines.append("complete -c dictz -n '__fish_seen_subcommand_from downloads' -a 'list clear'")
+        lines.append("complete -c dictz -n '__fish_seen_subcommand_from online' -a 'list test ask add remove for on off'")
         lines.append("complete -c dictz -n '__fish_seen_subcommand_from setup' -a 'export import show'")
+        lines.append(f"complete -c dictz -n '__fish_seen_subcommand_from examples help' -a '{names}'")
+        lines.append("complete -c dictz -n '__fish_seen_subcommand_from lookup l tui rhyme popup fuzzy f stem' "
+                     "-a '(dictz suggest --no-fuzzy -n 30 -- (commandline -ct) 2>/dev/null)'")
         lines.append("complete -c dct -w dictz")
-        lines.append("complete -c dictz -n '__fish_seen_subcommand_from add scan' -F")
+        lines.append("complete -c dictz -n '__fish_seen_subcommand_from add scan spell' -F")
         return "\n".join(lines) + "\n"
     if shell == "powershell":
         quoted = ", ".join(f"'{c}'" for c in sorted({c for c, _ in COMMANDS} | set(ALIASES)))
@@ -1262,13 +1354,21 @@ Register-ArgumentCompleter -Native -CommandName dictz, dct -ScriptBlock {{
             dictz dicts --names | Where-Object {{ $_ -like "$wordToComplete*" }} |
                 ForEach-Object {{ [System.Management.Automation.CompletionResult]::new("'$_'", $_, 'ParameterValue', $_) }}
         }}
+        {{ $_ -in 'lookup','l','tui','rhyme','popup','fuzzy','f','stem' }} {{
+            if ($wordToComplete.Length -ge 2) {{
+                dictz suggest --no-fuzzy -n 30 -- $wordToComplete |
+                    ForEach-Object {{ [System.Management.Automation.CompletionResult]::new("'$($_ -replace "'", "''")'", $_, 'ParameterValue', $_) }}
+            }}
+        }}
+        {{ $_ -in 'examples','help' }} {{ @({quoted}) | Where-Object {{ $_ -like "$wordToComplete*" }} }}
         'config' {{ @('list','get','set','reset','path','export','import') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
         'completion' {{ @('bash','zsh','fish','powershell') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
         'watch' {{ @('on','off','toggle','status') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
         'shortcut' {{ @('--remove','--desktop-only','--menu-only') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
         'sources' {{ @('list','add','edit','remove','enable','disable','default','up','down','refresh','export','import','reset') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
-        'catalog' {{ @('search','show','languages','updates','build','check') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
+        'catalog' {{ @('search','show','languages','updates','build','check','preview') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
         'downloads' {{ @('list','clear') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
+        'online' {{ @('list','test','ask','add','remove','for','on','off') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
         'setup' {{ @('export','import','show') | Where-Object {{ $_ -like "$wordToComplete*" }} }}
     }}
 }}
@@ -1281,10 +1381,32 @@ def cmd_completion(ctx: Ctx, args) -> int:
     return 0
 
 
+def _run_line(line: str) -> None:
+    """A command typed in the shell; its end is not the shell's end."""
+    from .cli_terminal import split_line
+
+    try:
+        main(split_line(line))
+    except SystemExit as e:
+        if isinstance(e.code, str):
+            print(e.code)
+
+
 def cmd_shell(ctx: Ctx, args) -> int:
-    with contextlib.suppress(ImportError):
-        import readline  # noqa: F401 — line editing + history
     qm = ctx.qm()
+    with contextlib.suppress(ImportError):  # line editing, history; Tab completes words and commands
+        import readline
+
+        def complete(text: str, state: int) -> str | None:
+            if state == 0:
+                found[:] = ([f":{c}" for c in sorted(COMMAND_NAMES) if c.startswith(text[1:])] if text.startswith(":")
+                            else [s.word for s in qm.suggest(text, 30) if not s.fuzzy] if len(text) > 1 else [])
+            return found[state] if state < len(found) else None
+
+        found: list[str] = []
+        readline.set_completer_delims("")
+        readline.set_completer(complete)
+        readline.parse_and_bind("tab: complete")
     out = Out(_use_color(args))
     n = len(qm.loaded_names())
     print(f"dictz {__version__} — {n} dictionaries. Type a word; :help for commands, :q to quit.")
@@ -1300,7 +1422,8 @@ def cmd_shell(ctx: Ctx, args) -> int:
             return 0
         if line in (":h", ":help", "?"):
             print(":fuzzy WORD   did-you-mean candidates\n:suggest P    prefix suggestions\n"
-                  ":dicts        list dictionaries\n:random       random article\n:q            quit")
+                  ":dicts        list dictionaries\n:random       random article\n"
+                  ":COMMAND …    any dictz command (:stats, :favorites add WORD, :gloss …)\n:q            quit")
             continue
         if line.startswith(":fuzzy "):
             for w, s in qm.fuzzy(line[7:].strip()):
@@ -1319,9 +1442,23 @@ def cmd_shell(ctx: Ctx, args) -> int:
             if e:
                 print_articles([e], out)
             continue
+        if line.startswith(":") and len(line) > 1:
+            if line[1:].split()[0] not in COMMAND_NAMES:
+                near = _near_command(line[1:].split()[0])
+                print(f"No such command: {line.split()[0]}" + (f" (:{near}?)" if near else ""))
+                continue
+            ctx.close()  # the command may change the list of dictionaries
+            _run_line(line[1:])
+            qm = ctx.qm()
+            continue
         entries = qm.search(line, exact=True) or qm.search(line, exact=False)
         if entries:
-            print_articles(entries, out)
+            if sys.stdout.isatty():
+                from .cli_terminal import show_articles
+
+                show_articles(entries, out, None)
+            else:
+                print_articles(entries, out)
             if ctx.prefs["history.enabled"]:
                 ctx.history.record(line)
         else:
@@ -1452,7 +1589,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--popup", metavar="WORD", help="open the scan popup with WORD (empty = clipboard)")
 
     lk = add("lookup", ["l"])
-    lk.add_argument("word", nargs="+")
+    lk.add_argument("word", nargs="*")
     lk.add_argument("-d", "--dict", action="append", metavar="NAME", help="only this dictionary (repeatable)")
     lk.add_argument("-g", "--group", metavar="GROUP", help="only the dictionaries of this group")
     lk.add_argument("-p", "--prefix", action="store_true", help="all headwords starting with WORD")
@@ -1461,6 +1598,14 @@ def build_parser() -> argparse.ArgumentParser:
     lk.add_argument("--no-fuzzy", dest="fuzzy", action="store_false", help="no did-you-mean list")
     lk.add_argument("-n", "--limit", type=int, default=None, metavar="N", help="at most N articles")
     lk.add_argument("--json", action="store_true", help="JSON output")
+    lk.add_argument("--format", choices=["text", "brief", "json", "tsv", "csv", "md", "html"],
+                    help="shape of the output")
+    lk.add_argument("-b", "--brief", action="store_true", help="one line per word: --format brief")
+    lk.add_argument("--file", metavar="FILE", help="look up every line of FILE (- = the input)")
+    lk.add_argument("-o", "--online", action="store_true", help="ask the online sources too (see `dictz online`)")
+    lk.add_argument("--plain", action="store_true", help="on a terminal too: no wrapping, no pager")
+    lk.add_argument("--pager", action=argparse.BooleanOptionalAction, default=None,
+                    help="long articles page by page (default: when they do not fit)")
     lk.add_argument("--html", action="store_true", help="print the raw HTML definitions")
     lk.add_argument("--no-history", action="store_true", help="do not record in the history")
     lk.add_argument("--verbose", action="store_true", help="counts and timing on stderr")
@@ -1628,6 +1773,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_center_parsers(add)
     add_tool_parsers(add)
 
+    add_terminal_parsers(add)
+
     hp = add("help")
     hp.add_argument("topic", nargs="?", metavar="COMMAND")
     return p
@@ -1644,6 +1791,7 @@ HANDLERS = {
     "watch": cmd_watch, "shortcut": lambda c, a: cmd_shortcut(c, a),
     **CENTER_HANDLERS,
     **TOOL_HANDLERS,
+    **TERMINAL_HANDLERS,
 }
 
 
@@ -1653,6 +1801,14 @@ def is_cli_invocation(argv: list[str]) -> bool:
         return False
     first = argv[0]
     return first.startswith("-") or first in COMMAND_NAMES or first in VERSION_FLAGS or is_bare_word(first)
+
+
+def _near_command(word: str) -> str:
+    """The command a mistyped one was probably meant to be, or ""."""
+    from .core import fuzzy
+
+    hit = fuzzy.extract(word.lower(), [c for c, _ in COMMANDS], 1, 75.0)
+    return hit[0][0] if hit else ""
 
 
 def is_bare_word(first: str) -> bool:
@@ -1668,10 +1824,12 @@ def is_bare_word(first: str) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     argv = normalize_args(sys.argv[1:] if argv is None else argv)
-    if argv and is_bare_word(argv[0]):
+    bare = bool(argv) and is_bare_word(argv[0])
+    if bare:
         argv = ["lookup", *argv]
     parser = build_parser()
     args = parser.parse_args(argv)
+    args.bare = bare
     if args.data_dir:
         os.environ["DICTZ_DATA_DIR"] = str(Path(args.data_dir).expanduser())
     if args.version:

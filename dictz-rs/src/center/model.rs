@@ -564,6 +564,46 @@ pub fn sort_key(e: &Entry) -> (String, String) {
     (e.name.to_lowercase(), e.id.clone())
 }
 
+/// The same dictionary (name, languages, format) offered by several sources
+/// once: the newest, then the biggest, then the first source's; entries `keep`
+/// says yes to (installed ones) stay. Which of `entries` to show, in order (0.4.5).
+pub fn unique(entries: &[&Entry], keep: impl Fn(&Entry) -> bool) -> Vec<bool> {
+    type Key = (String, String, Vec<String>, String);
+    let key = |e: &Entry| -> Key {
+        let mut name: String = e
+            .name
+            .to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect();
+        if name.is_empty() {
+            name = e.id.clone();
+        }
+        (
+            name,
+            e.source_lang.clone(),
+            e.target_lang.clone(),
+            e.format.clone(),
+        )
+    };
+    let mut best: std::collections::HashMap<Key, usize> = Default::default();
+    for (i, e) in entries.iter().enumerate() {
+        best.entry(key(e))
+            .and_modify(|b| {
+                let old = entries[*b];
+                let rank = |x: &Entry| (keep(x), x.date.clone(), x.headwords);
+                if rank(e) > rank(old) {
+                    *b = i;
+                }
+            })
+            .or_insert(i);
+    }
+    entries
+        .iter()
+        .map(|e| entries[best[&key(e)]].source == e.source || keep(e))
+        .collect()
+}
+
 /// `1536` → `1.5 KB`; `-` for 0 (both editions print sizes the same way).
 pub fn human_size(n: u64) -> String {
     if n == 0 {

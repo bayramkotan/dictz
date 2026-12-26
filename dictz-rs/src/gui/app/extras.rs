@@ -113,16 +113,7 @@ impl DictzApp {
     }
 
     fn source_settings(&self) -> sources::Settings {
-        let p = &self.prefs;
-        sources::Settings {
-            wikipedia: p.list("sources.wikipedia"),
-            dict_servers: p.list("sources.dict_servers"),
-            lingualibre: p.list("sources.lingualibre"),
-            forvo_key: p.str("sources.forvo_key"),
-            forvo_langs: p.list("sources.forvo_langs"),
-            programs: p.list("sources.programs"),
-            websites: p.list("sources.websites"),
-        }
+        sources::Settings::from_prefs(&self.prefs)
     }
 
     /// Ask the online sources when it is time; add their answers to the pages.

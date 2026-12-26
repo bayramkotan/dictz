@@ -1,0 +1,314 @@
+[
+ {
+  "topic": "first steps",
+  "examples": [
+   [
+    "dct apple",
+    "look a word up: no command needed"
+   ],
+   [
+    "dct tui",
+    "the whole dictionary in the terminal, full screen"
+   ],
+   [
+    "dct install --starter en tr",
+    "get free dictionaries for English and Turkish"
+   ],
+   [
+    "dct add ~/Dictionaries",
+    "add the dictionary files of a folder"
+   ],
+   [
+    "dct doctor",
+    "is everything in order?"
+   ]
+  ]
+ },
+ {
+  "topic": "lookup",
+  "examples": [
+   [
+    "dct lookup -d WordNet run",
+    "in one dictionary only"
+   ],
+   [
+    "dct lookup -g english run",
+    "in the dictionaries of a group"
+   ],
+   [
+    "dct lookup --brief run",
+    "the meaning in one line"
+   ],
+   [
+    "dct lookup --file words.txt --format csv",
+    "look up a list, for a spreadsheet"
+   ],
+   [
+    "dct lookup --file words.txt --format md",
+    "the same as a text with headings"
+   ],
+   [
+    "dct lookup --prefix --limit 5 inter",
+    "words that start like this"
+   ],
+   [
+    "dct lookup --json run",
+    "for other programs"
+   ],
+   [
+    "dct lookup --no-history run",
+    "leave no trace in the history"
+   ]
+  ]
+ },
+ {
+  "topic": "words",
+  "examples": [
+   [
+    "dct suggest inter",
+    "complete a word"
+   ],
+   [
+    "dct fuzzy recieve",
+    "how is it spelled?"
+   ],
+   [
+    "dct words 'un*able'",
+    "words by a pattern"
+   ],
+   [
+    "dct rhyme night",
+    "words that rhyme"
+   ],
+   [
+    "dct anagram listen",
+    "the same letters, another word"
+   ],
+   [
+    "dct anagram --short 'tarec?'",
+    "words for a word game, ? = any letter"
+   ],
+   [
+    "dct stem kalemler",
+    "the base form of a word"
+   ],
+   [
+    "dct random --day",
+    "the word of the day"
+   ]
+  ]
+ },
+ {
+  "topic": "texts",
+  "examples": [
+   [
+    "dct gloss 'the early bird catches the worm'",
+    "a sentence word by word"
+   ],
+   [
+    "dct spell letter.txt",
+    "which words does no dictionary know?"
+   ],
+   [
+    "dct spell --words - < letter.txt",
+    "only the unknown words, from the input"
+   ],
+   [
+    "dct search 'round fruit'",
+    "find words inside the articles"
+   ]
+  ]
+ },
+ {
+  "topic": "learn",
+  "examples": [
+   [
+    "dct learn",
+    "learn words by topic"
+   ],
+   [
+    "dct favorites add serendipity",
+    "keep a word"
+   ],
+   [
+    "dct cards",
+    "repeat the kept words with cards"
+   ],
+   [
+    "dct cards --due",
+    "which words are due today?"
+   ],
+   [
+    "dct stats",
+    "your numbers"
+   ]
+  ]
+ },
+ {
+  "topic": "voice",
+  "examples": [
+   [
+    "dct voice list",
+    "which languages can dictz read aloud?"
+   ],
+   [
+    "dct voice download en",
+    "get the English voice"
+   ],
+   [
+    "dct voice say hello",
+    "hear it"
+   ],
+   [
+    "dct voice say merhaba -l tr -o merhaba.wav",
+    "save it as a sound file"
+   ]
+  ]
+ },
+ {
+  "topic": "dictionaries",
+  "examples": [
+   [
+    "dct dicts",
+    "what is installed, in which order"
+   ],
+   [
+    "dct move WordNet top",
+    "ask this one first"
+   ],
+   [
+    "dct disable WordNet",
+    "switch one off, keep it"
+   ],
+   [
+    "dct langs WordNet en en",
+    "set its languages by hand"
+   ],
+   [
+    "dct pairs --matrix",
+    "from which language to which?"
+   ],
+   [
+    "dct groups add english WordNet",
+    "a named set of dictionaries"
+   ],
+   [
+    "dct view WordNet --scale 120",
+    "how the articles of one dictionary look"
+   ]
+  ]
+ },
+ {
+  "topic": "catalog",
+  "examples": [
+   [
+    "dct catalog search turkish",
+    "dictionaries to download"
+   ],
+   [
+    "dct catalog languages",
+    "for which languages?"
+   ],
+   [
+    "dct catalog preview wordnet",
+    "a few articles before installing"
+   ],
+   [
+    "dct install wordnet",
+    "download and install one"
+   ],
+   [
+    "dct catalog updates",
+    "is there a newer edition?"
+   ],
+   [
+    "dct downloads",
+    "what was downloaded"
+   ]
+  ]
+ },
+ {
+  "topic": "online",
+  "examples": [
+   [
+    "dct online for en tr",
+    "Wikipedia and Wiktionary of these languages"
+   ],
+   [
+    "dct online test",
+    "do they all answer?"
+   ],
+   [
+    "dct lookup --online sun",
+    "your dictionaries, then the online sources"
+   ],
+   [
+    "dct online add dict dict://dict.org",
+    "a dictionary server"
+   ]
+  ]
+ },
+ {
+  "topic": "convert",
+  "examples": [
+   [
+    "dct convert mydict.dsl -o mydict.ifo",
+    "from one format to another"
+   ],
+   [
+    "dct convert words.tsv -o mydict.ifo",
+    "a dictionary of your own from a list"
+   ],
+   [
+    "dct dump WordNet --format json -o wordnet.json",
+    "everything as JSON"
+   ]
+  ]
+ },
+ {
+  "topic": "move house",
+  "examples": [
+   [
+    "dct setup export dictz.zip",
+    "settings, lists and history in one file"
+   ],
+   [
+    "dct setup import dictz.zip",
+    "bring them to another computer"
+   ],
+   [
+    "dct favorites export words.csv",
+    "the kept words, for Anki or a spreadsheet"
+   ],
+   [
+    "dct paths",
+    "where are the files?"
+   ]
+  ]
+ },
+ {
+  "topic": "automate",
+  "examples": [
+   [
+    "dct serve",
+    "the dictionaries as a web page on this computer"
+   ],
+   [
+    "dct popup hello",
+    "show a word in the small window of the running dictz"
+   ],
+   [
+    "dct watch on",
+    "look up what is copied"
+   ],
+   [
+    "dct completion bash",
+    "Tab completes commands and words"
+   ],
+   [
+    "dct report",
+    "a report for an error message, without private data"
+   ]
+  ]
+ }
+]

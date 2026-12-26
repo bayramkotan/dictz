@@ -431,3 +431,20 @@ fn speed_limit_and_voice_of_a_dictionary() {
         "system-he"
     );
 }
+
+#[test]
+fn the_language_of_a_text() {
+    use dictz::voices::text_lang;
+    let known = |w: &str| -> Vec<String> {
+        match w.to_lowercase().as_str() {
+            "the" => vec!["en".into()],
+            "light" => vec!["en".into(), "fr".into()],
+            "le" => vec!["fr".into()],
+            _ => vec![],
+        }
+    };
+    assert_eq!(text_lang("The light, le", known, ""), "en");
+    assert_eq!(text_lang("привет", |_| vec![], ""), "ru");
+    assert_eq!(text_lang("xyz", |_| vec![], "de"), "de");
+    assert_eq!(text_lang("xyz", |_| vec![], ""), "");
+}

@@ -37,10 +37,11 @@ class Reader(QObject):
     def voice_of(self, lang: str) -> str:
         return voices.chosen(self.prefs["voice.voices"], lang)
 
-    def say(self, lang: str, text: str, parent: QWidget | None = None, key: str = "") -> bool:
+    def say(self, lang: str, text: str, parent: QWidget | None = None, key: str = "",
+            limit: int = 300) -> bool:
         """Read ``text`` in ``lang`` (with ``key`` instead of the chosen voice);
         False when it will not be read (switched off, no engine, declined)."""
-        text = voices.spoken_text(text)
+        text = voices.spoken_text(text, limit)
         if not text:
             return False
         if not voices.available():

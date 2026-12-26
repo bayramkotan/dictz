@@ -27,7 +27,7 @@ CENTER_COMMANDS = [
 ]
 SOURCE_ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "default", "up", "down", "refresh",
                   "export", "import", "reset")
-CATALOG_ACTIONS = ("search", "show", "languages", "updates", "build", "check")
+CATALOG_ACTIONS = ("search", "show", "languages", "updates", "build", "check", "preview")
 
 
 def _print_json(obj) -> None:
@@ -64,7 +64,7 @@ def add_parsers(add) -> None:
 
     ca = add("catalog")
     ca.add_argument("action", nargs="?", default="search", metavar="ACTION",
-                    help="search (default) | show | languages | updates | build | check")
+                    help="search (default) | show | preview ID [WORD] | languages | updates | build | check")
     ca.add_argument("args", nargs="*", metavar="TEXT|ID|FOLDER|FILE")
     ca.add_argument("--from", dest="src", metavar="LANG", help="source language (en, eng, English …)")
     ca.add_argument("--to", dest="dst", metavar="LANG", help="target language")
@@ -74,6 +74,8 @@ def add_parsers(add) -> None:
     ca.add_argument("--format", dest="fmt", metavar="FORMAT", help="stardict, dsl, babylon, mdict, dictd …")
     ca.add_argument("--kind", default="", choices=["bilingual", "monolingual", "multilingual"], help="only this kind")
     ca.add_argument("--supported", action="store_true", help="only what dictz opens today")
+    ca.add_argument("--every", action="store_true", help="the same dictionary from every source, not once")
+    ca.add_argument("-y", "--yes", action="store_true", help="(preview) also when the download is big")
     ca.add_argument("--refresh", action="store_true", help="read the sources first")
     ca.add_argument("-n", "--limit", type=int, default=0, metavar="N")
     ca.add_argument("--base-url", metavar="URL", help="(build) where the files will be served")
@@ -316,6 +318,8 @@ def cmd_catalog(ctx, args) -> int:
         for f in e["files"]:
             print(f"{'file:':13}{f['url']} ({human_size(f['size'])})")
         return 0
+    if action == "preview":
+        return _catalog_preview(ctx, args, cat, rest)
     if action == "languages":
         s, t = cat.languages()
         if args.json:
@@ -336,7 +340,8 @@ def cmd_catalog(ctx, args) -> int:
                "dst": langs.norm(args.dst) if args.dst else "", "source": args.source or "",
                "license": args.license, "fmt": (args.fmt or "").lower(), "supported_only": args.supported,
                "kind": args.kind}
-    hits = cat.search(**filters)
+    inst = _installer(ctx).installed()
+    hits = cat.search(keep=inst, every=args.every, **filters)
     if args.limit:
         hits = hits[: args.limit]
     if args.json:
@@ -347,11 +352,47 @@ def cmd_catalog(ctx, args) -> int:
         return 0
     from .cli import _table
 
-    inst = _installer(ctx).installed()
     table = [[e["id"], e["name"][:48], _pair(e), e["format"], human_size(e["size"]),
               licenses.get(e["license"]).id, "yes" if e["id"] in inst else ""] for e in hits]
     print(_table(table, ["id", "name", "languages", "format", "size", "license", "installed"]))
     print(f"\n{len(hits)} dictionaries · dct install ID · dct catalog show ID")
+    return 0
+
+
+def _catalog_preview(ctx, args, cat, rest) -> int:
+    """A few articles before installing (0.4.5)."""
+    from .center import preview as pv
+    from .center.install import InstallError
+    from .center.net import NetError
+    from .cli import Out, _use_color
+    from .core.htmltext import to_text
+    from .core.term import short_sounds
+
+    hits = cat.find(rest[0]) if rest else []
+    if not hits:
+        raise SystemExit("error: dct catalog preview ID [WORD]" if not rest else f"error: no catalog entry {rest[0]!r}")
+    e = hits[0]
+    if e["size"] > pv.MOST and not args.yes:
+        raise SystemExit(f"error: {e['name']} is {human_size(e['size'])}; to download it for a look: --yes")
+    print(f"reading {e['name']} ({human_size(e['size'])}) …", file=sys.stderr)
+    try:
+        got = pv.preview(_installer(ctx), e, " ".join(rest[1:]), 3)
+    except (InstallError, NetError, OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        _print_json({**got, "articles": [[h, to_text(a)] for h, a in got["articles"]]})
+        return 0
+    out = Out(_use_color(args))
+    print(out.head(f"== {got['name']} ==") + f"  {got['words']:,} words")
+    for head, text in got["articles"]:
+        print(out.bold(head))
+        for ln in short_sounds(to_text(text)).split("\n"):
+            print(f"  {ln}" if ln else "")
+        print()
+    if not got["articles"]:
+        print("(no article)")
+    print(f"dct install {e['id']}")
     return 0
 
 

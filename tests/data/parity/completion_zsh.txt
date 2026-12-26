@@ -2,7 +2,7 @@
 # dictz zsh completion — add to ~/.zshrc:  eval "$(dictz completion zsh)"
 _dictz() {
     if (( CURRENT == 2 )); then
-        compadd -- add catalog completion config convert dicts disable doctor downloads dump enable f fav favorites fuzzy gloss groups gui help history info install l langs learn licenses lookup ls move pairs paths popup random reindex remove report rm s scan search selftest serve setup shell shortcut show sources stats stem suggest uninstall update upgrade version view voice watch words
+        compadd -- add anagram cards catalog completion config convert dicts disable doctor downloads dump enable examples f fav favorites fuzzy gloss groups gui help history info install l langs learn licenses lookup ls move online pairs paths popup random reindex remove report rhyme rm s scan search selftest serve setup shell shortcut show sources spell stats stem suggest tui uninstall update upgrade version view voice watch words
         return
     fi
     case "${words[2]}" in
@@ -13,9 +13,13 @@ _dictz() {
         watch) compadd -- on off toggle status ;;
         shortcut) compadd -- --remove --desktop-only --menu-only ;;
         sources) compadd -- list add edit remove enable disable default up down refresh export import reset ;;
-        catalog) compadd -- search show languages updates build check ;;
+        catalog) compadd -- search show languages updates build check preview ;;
         downloads) compadd -- list clear ;;
+        online) compadd -- list test ask add remove for on off ;;
         setup) compadd -- export import show ;;
+        examples|help) compadd -- add anagram cards catalog completion config convert dicts disable doctor downloads dump enable examples favorites fuzzy gloss groups gui help history info install langs learn licenses lookup move online pairs paths popup random reindex remove report rhyme scan search selftest serve setup shell shortcut show sources spell stats stem suggest tui uninstall update version view voice watch words ;;
+        lookup|l|tui|rhyme|popup|fuzzy|f|stem)
+            (( ${#words[CURRENT]} >= 2 )) && compadd -U -- ${(f)"$(dictz suggest --no-fuzzy -n 30 -- "${words[CURRENT]}" 2>/dev/null)"} ;;
         *) _files ;;
     esac
 }

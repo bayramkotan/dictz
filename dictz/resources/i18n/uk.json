@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Зазвичай досить оновити драйвер відеокарти. Видання dictz на Python працює і без відеокарти.",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "Минулого разу dictz закрився сам. Ваші вкладки відкриваються знову.",
  "dictz penceresini açamadı.": "dictz не зміг відкрити вікно.",
- "dictz yeniden başlatılınca geçerli olur": "подіє після перезапуску dictz"
+ "dictz yeniden başlatılınca geçerli olur": "подіє після перезапуску dictz",
+ "Arayüzün dili ve İngilizce için": "Для мови інтерфейсу та англійської",
+ "Henüz çevrimiçi kaynak yok.": "Онлайн-джерел ще немає.",
+ "Kaynakları dene": "Перевірити джерела",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "Показує кілька статей словника до встановлення",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "Немає тексту для читання: спершу виділіть або скопіюйте його.",
+ "Seçili metni sesli oku": "Прочитати вголос виділений текст",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "Якщо виділення не вдається прочитати, читається скопійований текст.",
+ "Wikipedia ve Vikisözlük'ü ekle": "Додати Вікіпедію та Вікісловник",
+ "yanıt yok": "немає відповіді",
+ "Örnek maddeler": "Приклади статей"
 }

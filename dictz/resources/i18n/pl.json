@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Zwykle wystarczy zaktualizować sterownik karty graficznej. Wydanie dictz w Pythonie działa też bez karty graficznej.",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "Ostatnim razem dictz sam się zamknął. Twoje karty są otwierane ponownie.",
  "dictz penceresini açamadı.": "dictz nie mógł otworzyć okna.",
- "dictz yeniden başlatılınca geçerli olur": "zadziała po ponownym uruchomieniu dictz"
+ "dictz yeniden başlatılınca geçerli olur": "zadziała po ponownym uruchomieniu dictz",
+ "Arayüzün dili ve İngilizce için": "Dla języka interfejsu i angielskiego",
+ "Henüz çevrimiçi kaynak yok.": "Nie ma jeszcze źródeł internetowych.",
+ "Kaynakları dene": "Sprawdź źródła",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "Pokazuje kilka haseł słownika przed instalacją",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "Brak tekstu do odczytania: najpierw go zaznacz lub skopiuj.",
+ "Seçili metni sesli oku": "Czytaj na głos zaznaczony tekst",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "Jeśli zaznaczenia nie da się odczytać, czytany jest skopiowany tekst.",
+ "Wikipedia ve Vikisözlük'ü ekle": "Dodaj Wikipedię i Wikisłownik",
+ "yanıt yok": "brak odpowiedzi",
+ "Örnek maddeler": "Przykładowe hasła"
 }

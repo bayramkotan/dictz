@@ -18,6 +18,8 @@ pub mod langs;
 pub mod licenses;
 pub mod model;
 pub mod net;
+/// A look into a dictionary before it is installed.
+pub mod preview;
 pub mod sources;
 pub mod store;
 pub mod transfer;

@@ -200,6 +200,34 @@
   "what a problem report says about this computer (nothing is sent)"
  ],
  [
+  "tui",
+  "the whole dictionary in the terminal: type, choose, read"
+ ],
+ [
+  "cards",
+  "learn your favourites with cards, in the terminal"
+ ],
+ [
+  "spell",
+  "find the words of a text that no dictionary knows"
+ ],
+ [
+  "rhyme",
+  "words that end like this one"
+ ],
+ [
+  "anagram",
+  "words made of these letters (? = any letter)"
+ ],
+ [
+  "online",
+  "online sources: list, test, ask, add, remove, for LANG (Wikipedia, Wiktionary …)"
+ ],
+ [
+  "examples",
+  "ready-made commands to copy, by topic or command"
+ ],
+ [
   "help",
   "show help"
  ]

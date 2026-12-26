@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "आम तौर पर ग्राफ़िक्स ड्राइवर अपडेट करना काफ़ी होता है। dictz का Python संस्करण बिना ग्राफ़िक्स कार्ड के भी चलता है।",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "पिछली बार dictz अपने आप बंद हो गया था। आपके टैब फिर से खुल रहे हैं।",
  "dictz penceresini açamadı.": "dictz अपनी विंडो नहीं खोल सका।",
- "dictz yeniden başlatılınca geçerli olur": "dictz दोबारा शुरू होने पर लागू होगा"
+ "dictz yeniden başlatılınca geçerli olur": "dictz दोबारा शुरू होने पर लागू होगा",
+ "Arayüzün dili ve İngilizce için": "इंटरफ़ेस की भाषा और अंग्रेज़ी के लिए",
+ "Henüz çevrimiçi kaynak yok.": "अभी कोई ऑनलाइन स्रोत नहीं है।",
+ "Kaynakları dene": "स्रोत जाँचें",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "इंस्टॉल करने से पहले शब्दकोश के कुछ लेख दिखाता है",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "पढ़ने के लिए पाठ नहीं है: पहले उसे चुनें या कॉपी करें।",
+ "Seçili metni sesli oku": "चुना हुआ पाठ ज़ोर से पढ़ें",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "चयन न पढ़ा जा सके तो कॉपी किया हुआ पाठ पढ़ा जाता है।",
+ "Wikipedia ve Vikisözlük'ü ekle": "विकिपीडिया और विक्षनरी जोड़ें",
+ "yanıt yok": "कोई उत्तर नहीं",
+ "Örnek maddeler": "नमूना लेख"
 }

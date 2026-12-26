@@ -229,7 +229,12 @@ enum Msg {
     Queue(QueueEvent),
     Work(Result<Work, String>),
     Tested(Result<usize, String>),
+    /// A look inside: entry id, articles as text or what went wrong (0.4.5).
+    Looked(String, Look),
 }
+
+/// What "Örnek maddeler" shows: the line above, then headword and text.
+type Look = Result<(String, Vec<(String, String)>), String>;
 
 /// What a "Yes" / "No" leads to.
 #[derive(Clone)]
@@ -403,6 +408,8 @@ pub struct CenterWindow {
     // small windows
     link: Option<String>,
     show_licenses: bool,
+    /// Entry id → its sample articles (`None` = being read).
+    looks: HashMap<String, Option<Look>>,
 }
 
 impl CenterWindow {
@@ -493,6 +500,7 @@ impl CenterWindow {
             cb_license: String::new(),
             link: None,
             show_licenses: false,
+            looks: HashMap::new(),
         };
         w.reload_all();
         w
@@ -636,9 +644,19 @@ impl CenterWindow {
         self.rows = (0..self.entries.len())
             .filter(|&i| {
                 let e = &self.entries[i];
-                matches(e, &f) && !(self.hide_installed && self.installed.contains_key(&e.id))
+                matches(e, &f)
             })
             .collect();
+        // the same dictionary once (0.4.5)
+        let hits: Vec<&Entry> = self.rows.iter().map(|&i| &self.entries[i]).collect();
+        let show =
+            super::super::center::model::unique(&hits, |e| self.installed.contains_key(&e.id));
+        let mut show = show.into_iter();
+        self.rows.retain(|_| show.next().unwrap_or(true));
+        if self.hide_installed {
+            self.rows
+                .retain(|&i| !self.installed.contains_key(&self.entries[i].id));
+        }
         if let Some((col, asc)) = self.sort {
             let es = &self.entries;
             let inst = &self.installed;
@@ -921,6 +939,9 @@ impl CenterWindow {
                     self.events.push(Event::Imported(res.settings));
                     self.sources = Sources::new(&self.data_dir);
                     self.reload_all();
+                }
+                Msg::Looked(id, l) => {
+                    self.looks.insert(id, Some(l));
                 }
                 Msg::Tested(r) => {
                     if let Some(ed) = &mut self.editor {
@@ -1680,6 +1701,9 @@ impl CenterWindow {
                     let total: u64 = sel.iter().map(|e| e.size).sum();
                     ui.label(format!("{}: {}", tr("Toplam boyut"), human_size(total)));
                 } else {
+                    if let Some(l) = self.looks.get(&sel[0].id) {
+                        look_view(ui, l);
+                    }
                     entry_view(ui, &sel[0], self.installed.get(&sel[0].id));
                 }
             });
@@ -1694,6 +1718,15 @@ impl CenterWindow {
                     .map(|e| e.id.clone())
                     .collect();
                 self.uninstall(ids);
+            }
+            if sel.len() == 1
+                && sel[0].supported != Some(false)
+                && (!sel[0].files.is_empty() || !sel[0].resolve.is_empty())
+                && button(ui, "search", &tr("Örnek maddeler"))
+                    .on_hover_text(tr("Kurmadan önce sözlükten birkaç madde gösterir"))
+                    .clicked()
+            {
+                self.look_inside(ui.ctx(), &sel[0]);
             }
             if button(ui, "open", &tr("Sayfası")).clicked() {
                 for e in sel.iter().take(5) {
@@ -3009,6 +3042,72 @@ fn ui_modifiers(r: &egui::Response) -> egui::Modifiers {
 }
 
 /// The detail pane of one catalog entry.
+/// The sample articles under an entry (0.4.5).
+fn look_view(ui: &mut egui::Ui, l: &Option<Look>) {
+    match l {
+        None => {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(tr("Okunuyor…"));
+            });
+        }
+        Some(Err(e)) => {
+            ui.add(egui::Label::new(format!("{} {e}", tr("Olmadı:"))).wrap());
+        }
+        Some(Ok((head, articles))) => {
+            ui.strong(head);
+            for (w, text) in articles {
+                ui.add_space(4.0);
+                ui.strong(w);
+                ui.add(egui::Label::new(text).wrap());
+            }
+        }
+    }
+    ui.separator();
+}
+
+impl CenterWindow {
+    /// A few articles before installing (0.4.5): downloaded, read, deleted.
+    fn look_inside(&mut self, ctx: &egui::Context, e: &Entry) {
+        use crate::center::preview;
+        if matches!(self.looks.get(&e.id), Some(None)) {
+            return;
+        }
+        if e.size > preview::MOST {
+            let why = format!("{} > {}", human_size(e.size), human_size(preview::MOST));
+            self.looks.insert(e.id.clone(), Some(Err(why)));
+            return;
+        }
+        self.looks.insert(e.id.clone(), None);
+        let (timeout, proxy) = (
+            self.prefs.float("center.timeout"),
+            self.prefs.str("center.proxy"),
+        );
+        let (tx, repaint, e) = (self.tx.clone(), ctx.clone(), e.clone());
+        let dir = self.installer.data_dir().to_path_buf();
+        std::thread::spawn(move || {
+            let http = Http::new(timeout, &proxy);
+            let got = preview::preview(&dir, http, &e, "", 4, &mut |_, _, _| {}, &|| false);
+            let got = got.map_err(|x| x.message).map(|p| {
+                let n = group(p.words as u64);
+                let head = format!(
+                    "{} · {}",
+                    tr("Örnek maddeler"),
+                    tr_args("{n} kelime", &[("n", &n)])
+                );
+                let text = |d: &str| -> String {
+                    let t = crate::term::short_sounds(&crate::html::to_text(d));
+                    t.chars().take(900).collect()
+                };
+                let rows = p.articles.iter().map(|(w, d)| (w.clone(), text(d)));
+                (head, rows.collect())
+            });
+            let _ = tx.send(Msg::Looked(e.id, got));
+            repaint.request_repaint();
+        });
+    }
+}
+
 fn entry_view(ui: &mut egui::Ui, e: &Entry, installed: Option<&Value>) {
     let lic = licenses::get(&e.license);
     let color = status_color(&lic.status);

@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Biasanya cukup memperbarui driver grafis. Edisi Python dictz juga berjalan tanpa kartu grafis.",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "Terakhir kali dictz tertutup sendiri. Tab Anda sedang dibuka kembali.",
  "dictz penceresini açamadı.": "dictz tidak dapat membuka jendelanya.",
- "dictz yeniden başlatılınca geçerli olur": "berlaku setelah dictz dimulai ulang"
+ "dictz yeniden başlatılınca geçerli olur": "berlaku setelah dictz dimulai ulang",
+ "Arayüzün dili ve İngilizce için": "Untuk bahasa antarmuka dan bahasa Inggris",
+ "Henüz çevrimiçi kaynak yok.": "Belum ada sumber daring.",
+ "Kaynakları dene": "Uji sumber",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "Menampilkan beberapa artikel kamus sebelum dipasang",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "Tidak ada teks untuk dibaca: pilih atau salin dahulu.",
+ "Seçili metni sesli oku": "Bacakan teks yang dipilih",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "Jika pilihan tidak dapat dibaca, teks yang disalin dibacakan.",
+ "Wikipedia ve Vikisözlük'ü ekle": "Tambahkan Wikipedia dan Wiktionary",
+ "yanıt yok": "tidak ada jawaban",
+ "Örnek maddeler": "Contoh artikel"
 }

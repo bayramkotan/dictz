@@ -1,0 +1,1615 @@
+{
+ "width": [
+  [
+   "plain",
+   5,
+   "pl…",
+   "plain "
+  ],
+  [
+   "走る",
+   4,
+   "走…",
+   "走る  "
+  ],
+  [
+   "é",
+   1,
+   "é",
+   "é     "
+  ],
+  [
+   "कि",
+   2,
+   "कि",
+   "कि    "
+  ],
+  [
+   "👍🏽",
+   2,
+   "👍🏽",
+   "👍🏽    "
+  ],
+  [
+   "a\tb\nc",
+   3,
+   "a …",
+   "a b c "
+  ],
+  [
+   "سَلام",
+   4,
+   "سَل…",
+   "سَلام  "
+  ],
+  [
+   "ｗｉｄｅ",
+   8,
+   "ｗ…",
+   "ｗｉ… "
+  ],
+  [
+   "",
+   0,
+   "",
+   "      "
+  ]
+ ],
+ "article": [
+  [
+   [
+    [
+     "run",
+     "word"
+    ],
+    [
+     "  ",
+     ""
+    ],
+    [
+     "/rʌn/",
+     "ipa"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "v.",
+     "pos"
+    ],
+    [
+     " (ran, run)",
+     ""
+    ]
+   ],
+   [
+    [
+     "    ",
+     ""
+    ],
+    [
+     "1. ",
+     "num"
+    ],
+    [
+     "to move quickly",
+     ""
+    ]
+   ],
+   [
+    [
+     "       on foot, faster",
+     ""
+    ]
+   ],
+   [
+    [
+     "       than walking",
+     ""
+    ]
+   ],
+   [
+    [
+     "  ",
+     ""
+    ],
+    [
+     "      He runs every",
+     "ex"
+    ]
+   ],
+   [
+    [
+     "        ",
+     ""
+    ],
+    [
+     "day before",
+     "ex"
+    ]
+   ],
+   [
+    [
+     "        ",
+     ""
+    ],
+    [
+     "breakfast, even",
+     "ex"
+    ]
+   ],
+   [
+    [
+     "        ",
+     ""
+    ],
+    [
+     "when it rains.",
+     "ex"
+    ]
+   ],
+   [
+    [
+     "    ",
+     ""
+    ],
+    [
+     "2. ",
+     "num"
+    ],
+    [
+     "(of a machine) to",
+     ""
+    ]
+   ],
+   [
+    [
+     "       work",
+     ""
+    ]
+   ],
+   [
+    [
+     "  ",
+     ""
+    ],
+    [
+     "IV. ",
+     "num"
+    ],
+    [
+     "noun",
+     "pos"
+    ],
+    [
+     " a period of",
+     ""
+    ]
+   ],
+   [
+    [
+     "      running",
+     ""
+    ]
+   ],
+   [],
+   [
+    [
+     "  ",
+     ""
+    ],
+    [
+     "a) ",
+     "num"
+    ],
+    [
+     "ＡＢＣ",
+     ""
+    ]
+   ],
+   [
+    [
+     "     走る走る走る走る走",
+     ""
+    ]
+   ],
+   [
+    [
+     "     る走る走る走る走る",
+     ""
+    ]
+   ],
+   [
+    [
+     "     走る éclair 😀!",
+     ""
+    ]
+   ]
+  ],
+  [
+   [
+    [
+     "run",
+     "word"
+    ],
+    [
+     "  ",
+     ""
+    ],
+    [
+     "/rʌn/",
+     "ipa"
+    ],
+    [
+     " ",
+     ""
+    ],
+    [
+     "v.",
+     "pos"
+    ],
+    [
+     " (ran, run)",
+     ""
+    ]
+   ],
+   [
+    [
+     "    ",
+     ""
+    ],
+    [
+     "1. ",
+     "num"
+    ],
+    [
+     "to move quickly on foot, faster than walking",
+     ""
+    ]
+   ],
+   [
+    [
+     "  ",
+     ""
+    ],
+    [
+     "      He runs every day before breakfast, even when it",
+     "ex"
+    ]
+   ],
+   [
+    [
+     "        ",
+     ""
+    ],
+    [
+     "rains.",
+     "ex"
+    ]
+   ],
+   [
+    [
+     "    ",
+     ""
+    ],
+    [
+     "2. ",
+     "num"
+    ],
+    [
+     "(of a machine) to work",
+     ""
+    ]
+   ],
+   [
+    [
+     "  ",
+     ""
+    ],
+    [
+     "IV. ",
+     "num"
+    ],
+    [
+     "noun",
+     "pos"
+    ],
+    [
+     " a period of running",
+     ""
+    ]
+   ],
+   [],
+   [
+    [
+     "  ",
+     ""
+    ],
+    [
+     "a) ",
+     "num"
+    ],
+    [
+     "ＡＢＣ 走る走る走る走る走る走る走る走る走る走る éclair",
+     ""
+    ]
+   ],
+   [
+    [
+     "     😀!",
+     ""
+    ]
+   ]
+  ]
+ ],
+ "paint": "\u001b[1;38;5;215mrun\u001b[0m  \u001b[38;5;80m/rʌn/\u001b[0m \u001b[38;5;114mv.\u001b[0m (ran, run)",
+ "tokens": [
+  "Don't",
+  "pay",
+  "euros",
+  "for",
+  "किताब",
+  "l’été",
+  "x",
+  "quoted"
+ ],
+ "split": [
+  [
+   "add C:\\Dicts\\a.dsl 'my file.ifo'",
+   [
+    "add",
+    "C:\\Dicts\\a.dsl",
+    "my file.ifo"
+   ]
+  ],
+  [
+   "gloss \"it's  me\" now",
+   [
+    "gloss",
+    "it's  me",
+    "now"
+   ]
+  ],
+  [
+   "  ",
+   []
+  ],
+  [
+   "don't '' x",
+   [
+    "don't",
+    "",
+    "x"
+   ]
+  ]
+ ],
+ "rhymes": {
+  "night": [
+   "Knight",
+   "tonight",
+   "light",
+   "right",
+   "fright",
+   "delight"
+  ],
+  "elma": [
+   "alma",
+   "dolma",
+   "sarma"
+  ],
+  "xyz": [],
+  "kalem": []
+ },
+ "anagrams": [
+  [
+   "listen",
+   false,
+   [
+    "enlist",
+    "Inlets",
+    "silent",
+    "tinsel"
+   ]
+  ],
+  [
+   "l?sten",
+   false,
+   [
+    "enlist",
+    "Inlets",
+    "listen",
+    "silent",
+    "tinsel"
+   ]
+  ],
+  [
+   "nets",
+   true,
+   [
+    "nest",
+    "net"
+   ]
+  ],
+  [
+   "?????",
+   false,
+   [
+    "dolma",
+    "kalem",
+    "light",
+    "night",
+    "right",
+    "sarma",
+    "çınar"
+   ]
+  ],
+  [
+   "ranıç",
+   false,
+   [
+    "çınar"
+   ]
+  ]
+ ],
+ "frames": [
+  {
+   "keys": [],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                                                                  ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                     ",
+    ":                          |bar: │ |b:Type a word.|:                                       ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |dim:1,523 words in 2 dictionaries|:                      ",
+    ":                          |bar: │ |key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:              ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:        "
+   ]
+  },
+  {
+   "keys": [
+    "a",
+    "p"
+   ],
+   "at": 10,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ap|:                                                                      ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                     ",
+    ":                          |bar: │ |b:Type a word.|:                                       ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |dim:1,523 words in 2 dictionaries|:                      ",
+    ":                          |bar: │ |key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:              ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:        "
+   ]
+  },
+  {
+   "keys": [
+    "SEARCH"
+   ],
+   "at": 10,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ap|:                                                                      ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                     ",
+    "sel:   apple                  |bar: │ |head:Büyük Sözlük|:                                |dim:EN → TR",
+    ":   apply                  |bar: │ |bar:───────────────────────────────────────────────────",
+    ":                          |bar: │ |word:apple|:  |ipa:/ˈæp.əl/|: |pos:n.|:                                 ",
+    ":                          |bar: │ |:    elma|:                                           ",
+    ":                          |bar: │ |:  |ex:    an apple a day — günde bir elma|:              ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:        "
+   ]
+  },
+  {
+   "keys": [
+    "down"
+   ],
+   "at": 10,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ap|:                                                                      ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                     ",
+    ":   apple                  |bar: │ |head:Büyük Sözlük|:                                |dim:EN → TR",
+    "sel:   apply                  |bar: │ |bar:───────────────────────────────────────────────────",
+    ":                          |bar: │ |word:apply|:  |pos:v.|:                                          ",
+    ":                          |bar: │ |:    |num:1. |:başvurmak|:                                   ",
+    ":                          |bar: │ |:    |num:2. |:uygulamak|:                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:        "
+   ]
+  },
+  {
+   "keys": [
+    "enter"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ap|:                                                                      ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                     ",
+    ":   apple                  |head: ┃ |head:Büyük Sözlük|:                                |dim:EN → TR",
+    "sel:   apply                  |head: ┃ |bar:───────────────────────────────────────────────────",
+    ":                          |head: ┃ |word:apply|:  |pos:v.|:                                          ",
+    ":                          |head: ┃ |:    |num:1. |:başvurmak|:                                   ",
+    ":                          |head: ┃ |:    |num:2. |:uygulamak|:                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:          "
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-d"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ap|:                                                                      ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                   |star:★ ",
+    ":   apple                  |head: ┃ |head:Büyük Sözlük|:                                |dim:EN → TR",
+    "sel:   apply                  |head: ┃ |bar:───────────────────────────────────────────────────",
+    ":                          |head: ┃ |word:apply|:  |pos:v.|:                                          ",
+    ":                          |head: ┃ |:    |num:1. |:başvurmak|:                                   ",
+    ":                          |head: ┃ |:    |num:2. |:uygulamak|:                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ": |ok:apply: kept|:                                                                    ",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:          "
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-p"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ap|:                                                                      ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                   |star:★ ",
+    ":   apple                  |head: ┃ |head:Büyük Sözlük|:                                |dim:EN → TR",
+    "sel:   apply                  |head: ┃ |bar:───────────────────────────────────────────────────",
+    ":                          |head: ┃ |word:apply|:  |pos:v.|:                                          ",
+    ":                          |head: ┃ |:    |num:1. |:başvurmak|:                                   ",
+    ":                          |head: ┃ |:    |num:2. |:uygulamak|:                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:                                                   ",
+    ": |ok:No voice reads this language.|:                                                  ",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:          "
+   ]
+  },
+  {
+   "keys": [
+    "esc"
+   ],
+   "at": 10,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ap|:                                                                      ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                   |star:★ ",
+    ":   apple                  |bar: │ |head:Büyük Sözlük|:                                |dim:EN → TR",
+    "sel:   apply                  |bar: │ |bar:───────────────────────────────────────────────────",
+    ":                          |bar: │ |word:apply|:  |pos:v.|:                                          ",
+    ":                          |bar: │ |:    |num:1. |:başvurmak|:                                   ",
+    ":                          |bar: │ |:    |num:2. |:uygulamak|:                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:        "
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-u"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                                                                  ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                     ",
+    ":                          |bar: │ |b:Type a word.|:                                       ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |dim:1,523 words in 2 dictionaries|:                      ",
+    ":                          |bar: │ |key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:              ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:        "
+   ]
+  },
+  {
+   "keys": [
+    "r",
+    "u",
+    "n"
+   ],
+   "at": 11,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                                                                     ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                     ",
+    ":                          |bar: │ |b:Type a word.|:                                       ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |dim:1,523 words in 2 dictionaries|:                      ",
+    ":                          |bar: │ |key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:              ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    ":                          |bar: │ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:        "
+   ]
+  },
+  {
+   "keys": [
+    "enter"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                                                                     ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                   |star:★ ",
+    "sel:   run                    |head: ┃ |head:Büyük Sözlük|:                                |dim:EN → TR",
+    ":                          |head: ┃ |bar:───────────────────────────────────────────────────",
+    ":                          |head: ┃ |word:run|:  |pos:v.|:                                            ",
+    ":                          |head: ┃ |:    koşmak|:                                         ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |head:English Explained|:                           |dim:EN → EN",
+    ":                          |head: ┃ |bar:───────────────────────────────────────────────────",
+    ":                          |head: ┃ |word:run|:  |ipa:/rʌn/|: |pos:v.|: (ran, run)|:                           ",
+    ":                          |head: ┃ |:    |num:1. |:to move quickly on foot, faster than walking",
+    ":                          |head: ┃ |:  |ex:      He runs every day before breakfast, even|:   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: …|dim:10 of 20 lines "
+   ]
+  },
+  {
+   "keys": [
+    "down",
+    "down"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                                                                     ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                   |star:★ ",
+    "sel:   run                    |head: ┃ |word:run|:  |pos:v.|:                                            ",
+    ":                          |head: ┃ |:    koşmak|:                                         ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |head:English Explained|:                           |dim:EN → EN",
+    ":                          |head: ┃ |bar:───────────────────────────────────────────────────",
+    ":                          |head: ┃ |word:run|:  |ipa:/rʌn/|: |pos:v.|: (ran, run)|:                           ",
+    ":                          |head: ┃ |:    |num:1. |:to move quickly on foot, faster than walking",
+    ":                          |head: ┃ |:  |ex:      He runs every day before breakfast, even|:   ",
+    ":                          |head: ┃ |:        |ex:when it rains.|:                             ",
+    ":                          |head: ┃ |:    |num:2. |:(of a machine) to work|:                      ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: …|dim:12 of 20 lines "
+   ]
+  },
+  {
+   "keys": [
+    "pgdn"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                                                                     ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                   |star:★ ",
+    "sel:   run                    |head: ┃ |:    |num:2. |:(of a machine) to work|:                      ",
+    ":                          |head: ┃ |:  |num:IV. |pos:noun|: a period of running|:                     ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:  |num:a) |:ＡＢＣ|:                                        ",
+    ":                          |head: ┃ |:     走る走る走る走る走る走る走る走る走る走る|:      ",
+    ":                          |head: ┃ |:     éclair 😀!|:                                    ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |word:run-up|:                                             ",
+    ":                          |head: ┃ |:  the time before an event ♪|:                       ",
+    ":                          |head: ┃ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:          "
+   ]
+  },
+  {
+   "keys": [
+    "end"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                                                                     ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                   |star:★ ",
+    "sel:   run                    |head: ┃ |:    |num:2. |:(of a machine) to work|:                      ",
+    ":                          |head: ┃ |:  |num:IV. |pos:noun|: a period of running|:                     ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |:  |num:a) |:ＡＢＣ|:                                        ",
+    ":                          |head: ┃ |:     走る走る走る走る走る走る走る走る走る走る|:      ",
+    ":                          |head: ┃ |:     éclair 😀!|:                                    ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |word:run-up|:                                             ",
+    ":                          |head: ┃ |:  the time before an event ♪|:                       ",
+    ":                          |head: ┃ |:                                                   ",
+    "bar:────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:          "
+   ]
+  },
+  {
+   "keys": [
+    "home",
+    "ctrl-p"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                                                                     ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                   |star:★ ",
+    "sel:   run                    |head: ┃ |head:Büyük Sözlük|:                                |dim:EN → TR",
+    ":                          |head: ┃ |bar:───────────────────────────────────────────────────",
+    ":                          |head: ┃ |word:run|:  |pos:v.|:                                            ",
+    ":                          |head: ┃ |:    koşmak|:                                         ",
+    ":                          |head: ┃ |:                                                   ",
+    ":                          |head: ┃ |head:English Explained|:                           |dim:EN → EN",
+    ":                          |head: ┃ |bar:───────────────────────────────────────────────────",
+    ":                          |head: ┃ |word:run|:  |ipa:/rʌn/|: |pos:v.|: (ran, run)|:                           ",
+    ":                          |head: ┃ |:    |num:1. |:to move quickly on foot, faster than walking",
+    ":                          |head: ┃ |:  |ex:      He runs every day before breakfast, even|:   ",
+    ": |ok:listen: run|:                                                                    ",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: …|dim:10 of 20 lines "
+   ]
+  },
+  {
+   "keys": [
+    40,
+    12
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                             ",
+    ": |key: words |dim: favourites |dim: history |dim: diction…|star:★ ",
+    "head:Büyük Sözlük|:                     |dim:EN → TR",
+    "bar:────────────────────────────────────────",
+    "word:run|:  |pos:v.|:                                 ",
+    ":    koşmak|:                              ",
+    ":                                        ",
+    "head:English Explained|:                |dim:EN → EN",
+    "bar:────────────────────────────────────────",
+    "word:run|:  |ipa:/rʌn/|: |pos:v.|: (ran, run)|:                ",
+    ": |ok:listen: run|:                            ",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim:…|dim:8 of 21 lines "
+   ]
+  },
+  {
+   "keys": [
+    "enter"
+   ],
+   "at": 11,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                             ",
+    ": |key: words |dim: favourites |dim: history |dim: diction…|star:★ ",
+    "sel:   run                                  ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "enter"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                             ",
+    ": |key: words |dim: favourites |dim: history |dim: diction…|star:★ ",
+    "head:Büyük Sözlük|:                     |dim:EN → TR",
+    "bar:────────────────────────────────────────",
+    "word:run|:  |pos:v.|:                                 ",
+    ":    koşmak|:                              ",
+    ":                                        ",
+    "head:English Explained|:                |dim:EN → EN",
+    "bar:────────────────────────────────────────",
+    "word:run|:  |ipa:/rʌn/|: |pos:v.|: (ran, run)|:                ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim:…|dim:8 of 21 lines "
+   ]
+  },
+  {
+   "keys": [
+    "up"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                             ",
+    ": |key: words |dim: favourites |dim: history |dim: diction…|star:★ ",
+    "head:Büyük Sözlük|:                     |dim:EN → TR",
+    "bar:────────────────────────────────────────",
+    "word:run|:  |pos:v.|:                                 ",
+    ":    koşmak|:                              ",
+    ":                                        ",
+    "head:English Explained|:                |dim:EN → EN",
+    "bar:────────────────────────────────────────",
+    "word:run|:  |ipa:/rʌn/|: |pos:v.|: (ran, run)|:                ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim:…|dim:8 of 21 lines "
+   ]
+  },
+  {
+   "keys": [
+    "f1"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                             ",
+    ": |key: words |dim: favourites |dim: history |dim: diction…|star:★ ",
+    ":  |key:type           |:search as you type; * …",
+    ":  |key:Up Down        |:choose a word|:          ",
+    ":  |key:Enter          |:read it; again: back t…",
+    ":  |key:PgUp PgDn      |:turn the pages of the …",
+    ":  |key:Tab            |:words, favourites, his…",
+    ":  |key:Ctrl+D         |:keep the word (favouri…",
+    ":  |key:Ctrl+P         |:hear it|:                ",
+    ":  |key:Ctrl+R         |:a word by chance|:       ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim:…|dim:8 of 21 lines "
+   ]
+  },
+  {
+   "keys": [
+    "x"
+   ],
+   "at": 12,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:runx|:                            ",
+    ": |key: words |dim: favourites |dim: history |dim: diction…|star:★ ",
+    "sel:   run                                  ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-w"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionar…",
+    "b:Type a word.|:                            ",
+    ":                                        ",
+    "dim:1,523 words in 2 dictionaries|:           ",
+    "key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:   ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "tab"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |key: favourites |dim: history |dim: diction…|star:★ ",
+    "sel:   apply                                ",
+    ":   run                                  ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-d"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |key: favourites |dim: history |dim: diction…|star:★ ",
+    "sel:   run                                  ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ": |ok:apply: let go|:                          ",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "enter"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |key: favourites |dim: history |dim: diction…|star:★ ",
+    "head:Büyük Sözlük|:                     |dim:EN → TR",
+    "bar:────────────────────────────────────────",
+    "word:run|:  |pos:v.|:                                 ",
+    ":    koşmak|:                              ",
+    ":                                        ",
+    "head:English Explained|:                |dim:EN → EN",
+    "bar:────────────────────────────────────────",
+    "word:run|:  |ipa:/rʌn/|: |pos:v.|: (ran, run)|:                ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim:…|dim:8 of 21 lines "
+   ]
+  },
+  {
+   "keys": [
+    "tab"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |dim: favourites |key: history |dim: diction…|star:★ ",
+    "sel:   run                                  ",
+    ":   apply                                ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "down",
+    "enter"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |dim: favourites |key: history |dim: dictionar…",
+    "head:Büyük Sözlük|:                     |dim:EN → TR",
+    "bar:────────────────────────────────────────",
+    "word:apply|:  |pos:v.|:                               ",
+    ":    |num:1. |:başvurmak|:                        ",
+    ":    |num:2. |:uygulamak|:                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: kee…"
+   ]
+  },
+  {
+   "keys": [
+    "tab"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |dim: favourites |dim: history |key: dictionar…",
+    "sel: ● Büyük Sözlük                         ",
+    ": ● English Explained                    ",
+    "dim: ○ हिन्दी                                ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "down",
+    " "
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |dim: favourites |dim: history |key: dictionar…",
+    ": ● Büyük Sözlük                         ",
+    "sel: ○ English Explained                    ",
+    "dim: ○ हिन्दी                                ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "down",
+    "enter"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |dim: favourites |dim: history |key: dictionar…",
+    ": ● Büyük Sözlük                         ",
+    "dim: ○ English Explained                    ",
+    "sel: ● हिन्दी                                ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "a"
+   ],
+   "at": 9,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:a|:                               ",
+    ": |dim: words |dim: favourites |dim: history |key: dictionar…",
+    ": ● Büyük Sözlük                         ",
+    "dim: ○ English Explained                    ",
+    "sel: ● हिन्दी                                ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-u"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |dim: favourites |dim: history |key: dictionar…",
+    "sel: ● Büyük Sözlük                         ",
+    "dim: ○ English Explained                    ",
+    ": ● हिन्दी                                ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    "backtab"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                          ",
+    ": |dim: words |dim: favourites |key: history |dim: dictionar…",
+    "sel:   apply                                ",
+    ":   run                                  ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    ":                                        ",
+    "bar:────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: k…"
+   ]
+  },
+  {
+   "keys": [
+    90,
+    9
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                                                                            ",
+    ": |dim: words |dim: favourites |key: history |dim: dictionaries |:                                               ",
+    "sel:   apply                      |bar: │ |head:Büyük Sözlük|:                                      |dim:EN → TR",
+    ":   run                        |bar: │ |bar:─────────────────────────────────────────────────────────",
+    ":                              |bar: │ |word:apply|:  |pos:v.|:                                                ",
+    ":                              |bar: │ |:    |num:1. |:başvurmak|:                                         ",
+    ":                              |bar: │ |:    |num:2. |:uygulamak|:                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                  "
+   ]
+  },
+  {
+   "keys": [
+    "esc"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                                                                            ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    ":                              |bar: │ |b:Type a word.|:                                             ",
+    ":                              |bar: │ |:                                                         ",
+    ":                              |bar: │ |dim:1,501 words in 2 dictionaries|:                            ",
+    ":                              |bar: │ |key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:                    ",
+    ":                              |bar: │ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                  "
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-r"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:किताब|:                                                                             ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    "sel:   किताब                      |head: ┃ |head:हिन्दी|:                                             |dim:HI → EN",
+    ":                              |head: ┃ |bar:─────────────────────────────────────────────────────────",
+    ":                              |head: ┃ |word:किताब|:  |pos:n.|:                                                ",
+    ":                              |head: ┃ |:    book|:                                                 ",
+    ":                              |head: ┃ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                    "
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-b"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:apply|:                                                                             ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    "sel:   apply                      |head: ┃ |head:Büyük Sözlük|:                                      |dim:EN → TR",
+    ":                              |head: ┃ |bar:─────────────────────────────────────────────────────────",
+    ":                              |head: ┃ |word:apply|:  |pos:v.|:                                                ",
+    ":                              |head: ┃ |:    |num:1. |:başvurmak|:                                         ",
+    ":                              |head: ┃ |:    |num:2. |:uygulamak|:                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                    "
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-b"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:run|:                                                                               ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                             |star:★ ",
+    "sel:   run                        |head: ┃ |head:Büyük Sözlük|:                                      |dim:EN → TR",
+    ":                              |head: ┃ |bar:─────────────────────────────────────────────────────────",
+    ":                              |head: ┃ |word:run|:  |pos:v.|:                                                  ",
+    ":                              |head: ┃ |:    koşmak|:                                               ",
+    ":                              |head: ┃ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:      |dim:5 of 19 lines "
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-n"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:apply|:                                                                             ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    "sel:   apply                      |head: ┃ |head:Büyük Sözlük|:                                      |dim:EN → TR",
+    ":                              |head: ┃ |bar:─────────────────────────────────────────────────────────",
+    ":                              |head: ┃ |word:apply|:  |pos:v.|:                                                ",
+    ":                              |head: ┃ |:    |num:1. |:başvurmak|:                                         ",
+    ":                              |head: ┃ |:    |num:2. |:uygulamak|:                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                    "
+   ]
+  },
+  {
+   "keys": [
+    "enter",
+    "home",
+    "delete",
+    "delete"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ply|:                                                                               ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    "sel:   apply                      |bar: │ |head:Büyük Sözlük|:                                      |dim:EN → TR",
+    ":                              |bar: │ |bar:─────────────────────────────────────────────────────────",
+    ":                              |bar: │ |word:apply|:  |pos:v.|:                                                ",
+    ":                              |bar: │ |:    |num:1. |:başvurmak|:                                         ",
+    ":                              |bar: │ |:    |num:2. |:uygulamak|:                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                  "
+   ]
+  },
+  {
+   "keys": [
+    "left",
+    "right",
+    "z",
+    "end",
+    "backspace"
+   ],
+   "at": 11,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:pzl|:                                                                               ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    ":                              |bar: │ |:Nothing found for |b:ply|:                                    ",
+    ":                              |bar: │ |:                                                         ",
+    ":                              |bar: │ |:                                                         ",
+    ":                              |bar: │ |:                                                         ",
+    ":                              |bar: │ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                  "
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-u",
+    "a",
+    "p",
+    "p",
+    "o"
+   ],
+   "at": 12,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:appo|:                                                                              ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    ":                              |bar: │ |b:Type a word.|:                                             ",
+    ":                              |bar: │ |:                                                         ",
+    ":                              |bar: │ |dim:1,501 words in 2 dictionaries|:                            ",
+    ":                              |bar: │ |key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:                    ",
+    ":                              |bar: │ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                  "
+   ]
+  },
+  {
+   "keys": [
+    "ctrl-u",
+    "r",
+    "u",
+    "n",
+    " ",
+    "a",
+    "p",
+    "p",
+    "l",
+    "e",
+    " ",
+    "w",
+    "i",
+    "t",
+    "h",
+    " ",
+    "e",
+    "v",
+    "e",
+    "r",
+    "y",
+    "t",
+    "h",
+    "i",
+    "n",
+    "g",
+    " ",
+    "t",
+    "h",
+    "a",
+    "t",
+    " ",
+    "i",
+    "s",
+    " ",
+    "l",
+    "o",
+    "n",
+    "g",
+    "e",
+    "r",
+    " ",
+    "t",
+    "h",
+    "a",
+    "n",
+    " ",
+    "t",
+    "h",
+    "e",
+    " ",
+    "l",
+    "i",
+    "n",
+    "e",
+    " ",
+    "o",
+    "f",
+    " ",
+    "t",
+    "h",
+    "i",
+    "s",
+    " ",
+    "s",
+    "m",
+    "a",
+    "l",
+    "l",
+    " ",
+    "t",
+    "e",
+    "r",
+    "m",
+    "i",
+    "n",
+    "a",
+    "l",
+    " ",
+    "c",
+    "a",
+    "n",
+    " ",
+    "e",
+    "v",
+    "e",
+    "r",
+    " ",
+    "s",
+    "h",
+    "o",
+    "w",
+    " ",
+    "a",
+    "t",
+    " ",
+    "o",
+    "n",
+    "c",
+    "e"
+   ],
+   "at": 88,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ything that is longer than the line of this small terminal can ever show at once|:  ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    ":                              |bar: │ |b:Type a word.|:                                             ",
+    ":                              |bar: │ |:                                                         ",
+    ":                              |bar: │ |dim:1,501 words in 2 dictionaries|:                            ",
+    ":                              |bar: │ |key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:                    ",
+    ":                              |bar: │ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                  "
+   ]
+  },
+  {
+   "keys": [
+    "enter"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ything that is longer than the line of this small terminal can ever show at once|:  ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    ":                              |head: ┃ |:Nothing found for |b:run apple with everything that is lo…|:  ",
+    ":                              |head: ┃ |:                                                         ",
+    ":                              |head: ┃ |word:run  |:  |:koşmak|:                                            ",
+    ":                              |head: ┃ |word:apple|:  |:elma|:                                              ",
+    ":                              |head: ┃ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                    "
+   ]
+  },
+  {
+   "keys": [
+    "home"
+   ],
+   "at": -1,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ything that is longer than the line of this small terminal can ever show at once|:  ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    ":                              |head: ┃ |:Nothing found for |b:run apple with everything that is lo…|:  ",
+    ":                              |head: ┃ |:                                                         ",
+    ":                              |head: ┃ |word:run  |:  |:koşmak|:                                            ",
+    ":                              |head: ┃ |word:apple|:  |:elma|:                                              ",
+    ":                              |head: ┃ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: turn  |key:Enter|dim: list  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                    "
+   ]
+  },
+  {
+   "keys": [
+    "esc"
+   ],
+   "at": 88,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |b:ything that is longer than the line of this small terminal can ever show at once|:  ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    ":                              |bar: │ |:Nothing found for |b:run apple with everything that is lo…|:  ",
+    ":                              |bar: │ |:                                                         ",
+    ":                              |bar: │ |word:run  |:  |:koşmak|:                                            ",
+    ":                              |bar: │ |word:apple|:  |:elma|:                                              ",
+    ":                              |bar: │ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                  "
+   ]
+  },
+  {
+   "keys": [
+    "esc"
+   ],
+   "at": 8,
+   "done": false,
+   "lines": [
+    "sel: dictz |: |dim:search|:                                                                            ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    ":                              |bar: │ |b:Type a word.|:                                             ",
+    ":                              |bar: │ |:                                                         ",
+    ":                              |bar: │ |dim:1,501 words in 2 dictionaries|:                            ",
+    ":                              |bar: │ |key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:                    ",
+    ":                              |bar: │ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                  "
+   ]
+  },
+  {
+   "keys": [
+    "esc"
+   ],
+   "at": 8,
+   "done": true,
+   "lines": [
+    "sel: dictz |: |dim:search|:                                                                            ",
+    ": |key: words |dim: favourites |dim: history |dim: dictionaries |:                                               ",
+    ":                              |bar: │ |b:Type a word.|:                                             ",
+    ":                              |bar: │ |:                                                         ",
+    ":                              |bar: │ |dim:1,501 words in 2 dictionaries|:                            ",
+    ":                              |bar: │ |key:Ctrl+R|dim: a word by chance   |key:F1|dim: all keys|:                    ",
+    ":                              |bar: │ |:                                                         ",
+    "bar:──────────────────────────────────────────────────────────────────────────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: read  |key:Tab|dim: lists  |key:^D|dim: keep  |key:^P|dim: hear  |key:F1|dim: help  |key:Esc|dim: back  |:                  "
+   ]
+  },
+  {
+   "keys": [
+    18,
+    5
+   ],
+   "at": 8,
+   "done": true,
+   "lines": [
+    "sel: dictz |: |dim:search|:      ",
+    ": |key: words |dim: favourites ",
+    "b:Type a word.|:        ",
+    ":                    ",
+    "bar:────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: r…"
+   ]
+  },
+  {
+   "keys": [
+    "q"
+   ],
+   "at": 9,
+   "done": true,
+   "lines": [
+    "sel: dictz |: |b:q|:           ",
+    ": |key: words |dim: favourites ",
+    "b:Type a word.|:        ",
+    ":                    ",
+    "bar:────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: r…"
+   ]
+  },
+  {
+   "keys": [
+    "esc",
+    "esc"
+   ],
+   "at": 8,
+   "done": true,
+   "lines": [
+    "sel: dictz |: |dim:search|:      ",
+    ": |key: words |dim: favourites ",
+    "b:Type a word.|:        ",
+    ":                    ",
+    "bar:────────────────────",
+    ": |key:↑↓|dim: choose  |key:Enter|dim: r…"
+   ]
+  }
+ ]
+}

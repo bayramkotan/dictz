@@ -201,6 +201,8 @@ SCHEMA: list[Setting] = [
             "Örnek: Ctrl+F11, Ctrl+Alt+D. Boş = kapalı."),
     Setting("hotkeys.toggle_scan", "str", "Ctrl+F12", "Taramayı aç/kapat"),
     Setting("hotkeys.lookup_clipboard", "str", "Ctrl+Shift+F11", "Panodaki kelimeyi tarama penceresinde ara"),
+    Setting("hotkeys.read_selection", "str", "Ctrl+Shift+F12", "Seçili metni sesli oku",
+            "Seçim okunamıyorsa kopyalanan metin okunur."),
     Setting("hotkeys.ctrl_c_c", "bool", True, "Ctrl+C+C ile her programda ara",
             "Başka bir programda kelimeyi seçip Ctrl+C'ye kısa aralıkla iki kez basın (GoldenDict gibi). "
             "Tarama kapalıyken de çalışır."),

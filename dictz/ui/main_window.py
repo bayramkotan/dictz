@@ -2335,7 +2335,7 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
             app.setQuitOnLastWindowClosed(not (self.tray is not None and self.tray.isVisible()))
         # hotkeys
         conf = (bool(p["hotkeys.enabled"]), p["hotkeys.show_main"], p["hotkeys.toggle_scan"],
-                p["hotkeys.lookup_clipboard"])
+                p["hotkeys.lookup_clipboard"], p["hotkeys.read_selection"])
         if conf != self._hotkey_conf:
             self._hotkey_conf = conf
             if self._hotkeys is not None:
@@ -2343,7 +2343,8 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
                 self._hotkeys = None
             if conf[0]:
                 self._hotkeys = HotkeyListener(
-                    {"show_main": conf[1], "toggle_scan": conf[2], "lookup_clipboard": conf[3]},
+                    {"show_main": conf[1], "toggle_scan": conf[2], "lookup_clipboard": conf[3],
+                     "read_selection": conf[4]},
                     self.hotkey_pressed.emit)
                 self._hotkeys.start()
                 if self._hotkeys.errors:
@@ -2507,6 +2508,29 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
             self.set_scan(not self._scan_on)
         elif name == "lookup_clipboard":
             self.popup_lookup("")
+        elif name == "read_selection":
+            self.read_selection()
+
+    def read_selection(self) -> None:
+        """Read the text selected in any program aloud (0.4.5); where the
+        selection cannot be seen (Windows, macOS): the copied text."""
+        from PySide6.QtGui import QClipboard, QGuiApplication
+
+        from ..core import voices
+        from ..core.i18n import current
+
+        cb = QGuiApplication.clipboard()
+        text = (cb.text(QClipboard.Mode.Selection) if cb.supportsSelection() else "") or cb.text()
+        if not text.strip():
+            self.statusBar().showMessage(t("Okunacak metin yok: önce seçin ya da kopyalayın."), 4000)
+            return
+        qm = self.query_manager
+
+        def langs_of(word: str) -> list[str]:
+            return [pair[0] for d in qm.found_in(word) if (pair := qm.langs(d))]
+
+        lang = voices.text_lang(text, langs_of, current())
+        self._reader().say(lang or "en", text, self, limit=3000)
 
     # ---------------------------------------------------- `dictz show / popup / watch`
     def _remote_handler(self, req: dict) -> dict:

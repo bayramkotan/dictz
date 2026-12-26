@@ -14,6 +14,7 @@ categories = ["text-processing", "gui", "command-line-utilities"]
 include = [
     "src/**/*.rs",
     "src/completion/*.txt",
+    "src/cli_examples.json",
     "src/i18n/catalog.json",
     "src/course/course.json",
     "src/course/pics.zip",
@@ -62,7 +63,7 @@ required-features = ["cli"]
 # SHERPA_ONNX_LIB_DIR / SHERPA_ONNX_ARCHIVE_DIR).
 # Library-only users: `dictz = { version = "...", default-features = false }`.
 default = ["cli", "gui", "audio", "update", "scan", "center", "voice"]
-cli = ["dep:clap", "center"]
+cli = ["dep:clap", "dep:crossterm", "center"]
 gui = ["dep:eframe", "dep:egui_extras", "dep:rfd", "dep:image", "dep:raw-window-handle", "dep:ar-reshaper",
        "dep:unicode-bidi", "center"]
 audio = ["dep:rodio", "dep:symphonia"]
@@ -80,6 +81,8 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+# `dct tui`: keys and screen of every terminal, Windows too
+crossterm = { version = "0.29", optional = true, default-features = false, features = ["events", "windows"] }
 clap = { version = "4.5", optional = true, features = ["derive", "wrap_help"] }
 ureq = { version = "2.12", optional = true, default-features = false, features = ["tls", "gzip", "proxy-from-env"] }
 # HTTPS trusts the system's certificates too (0.3.1: company proxies that re-sign HTTPS)

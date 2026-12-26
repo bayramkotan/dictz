@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Mettre à jour le pilote graphique suffit le plus souvent. L'édition Python de dictz fonctionne aussi sans carte graphique.",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "dictz s'est fermé tout seul la dernière fois. Vos onglets sont rouverts.",
  "dictz penceresini açamadı.": "dictz n'a pas pu ouvrir sa fenêtre.",
- "dictz yeniden başlatılınca geçerli olur": "prend effet au redémarrage de dictz"
+ "dictz yeniden başlatılınca geçerli olur": "prend effet au redémarrage de dictz",
+ "Arayüzün dili ve İngilizce için": "Pour la langue de l'interface et l'anglais",
+ "Henüz çevrimiçi kaynak yok.": "Pas encore de source en ligne.",
+ "Kaynakları dene": "Tester les sources",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "Montre quelques articles du dictionnaire avant l'installation",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "Aucun texte à lire : sélectionnez-le ou copiez-le d'abord.",
+ "Seçili metni sesli oku": "Lire à voix haute le texte sélectionné",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "Si la sélection ne peut pas être lue, le texte copié est lu.",
+ "Wikipedia ve Vikisözlük'ü ekle": "Ajouter Wikipédia et le Wiktionnaire",
+ "yanıt yok": "pas de réponse",
+ "Örnek maddeler": "Articles d'exemple"
 }

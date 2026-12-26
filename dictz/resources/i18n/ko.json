@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "대개 그래픽 드라이버를 업데이트하면 됩니다. dictz의 Python 판은 그래픽 카드 없이도 작동합니다.",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "지난번에 dictz가 저절로 종료되었습니다. 탭을 다시 여는 중입니다.",
  "dictz penceresini açamadı.": "dictz가 창을 열지 못했습니다.",
- "dictz yeniden başlatılınca geçerli olur": "dictz를 다시 시작하면 적용됩니다"
+ "dictz yeniden başlatılınca geçerli olur": "dictz를 다시 시작하면 적용됩니다",
+ "Arayüzün dili ve İngilizce için": "인터페이스 언어와 영어용",
+ "Henüz çevrimiçi kaynak yok.": "아직 온라인 출처가 없습니다.",
+ "Kaynakları dene": "출처 시험",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "설치하기 전에 사전의 항목 몇 개를 보여 줍니다",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "읽을 텍스트가 없습니다. 먼저 선택하거나 복사하세요.",
+ "Seçili metni sesli oku": "선택한 텍스트 소리 내어 읽기",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "선택한 부분을 읽을 수 없으면 복사한 텍스트를 읽습니다.",
+ "Wikipedia ve Vikisözlük'ü ekle": "위키백과와 위키낱말사전 추가",
+ "yanıt yok": "응답 없음",
+ "Örnek maddeler": "예시 항목"
 }

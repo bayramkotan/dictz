@@ -107,10 +107,14 @@ pub mod stardict;
 pub mod stats;
 pub mod suggest;
 pub mod sysvoice;
+#[cfg(any(feature = "cli", feature = "gui"))]
+pub mod term;
 pub mod text;
 #[cfg(any(feature = "center", feature = "update"))]
 pub mod tls;
 pub mod translit;
+#[cfg(feature = "cli")]
+pub mod tui;
 #[cfg(feature = "update")]
 pub mod updater;
 pub mod voices;

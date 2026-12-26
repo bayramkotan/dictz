@@ -924,6 +924,16 @@ pub static SCHEMA: &[Setting] = &[
         choices: &[],
     },
     Setting {
+        key: "hotkeys.read_selection",
+        kind: Kind::Str,
+        default: Def::Str("Ctrl+Shift+F12"),
+        label: "Seçili metni sesli oku",
+        help: "Seçim okunamıyorsa kopyalanan metin okunur.",
+        min: None,
+        max: None,
+        choices: &[],
+    },
+    Setting {
         key: "hotkeys.ctrl_c_c",
         kind: Kind::Bool,
         default: Def::Bool(true),

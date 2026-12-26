@@ -27,7 +27,15 @@ const SOURCE_ACTIONS: &[&str] = &[
     "list", "add", "edit", "remove", "enable", "disable", "default", "up", "down", "refresh",
     "export", "import", "reset",
 ];
-const CATALOG_ACTIONS: &[&str] = &["search", "show", "languages", "updates", "build", "check"];
+const CATALOG_ACTIONS: &[&str] = &[
+    "search",
+    "show",
+    "languages",
+    "updates",
+    "build",
+    "check",
+    "preview",
+];
 const OFFLINE: &str = "offline: center.online is off (dct config set center.online true)";
 
 #[derive(Args)]
@@ -178,7 +186,7 @@ pub enum CenterCmd {
 
 #[derive(Args)]
 pub struct CatalogArgs {
-    /// search (default) | show | languages | updates | build | check
+    /// search (default) | show | preview ID [WORD] | languages | updates | build | check
     #[arg(default_value = "search", value_name = "ACTION")]
     action: String,
     #[arg(value_name = "TEXT|ID|FOLDER|FILE")]
@@ -204,6 +212,12 @@ pub struct CatalogArgs {
     /// only what dictz opens today
     #[arg(long)]
     supported: bool,
+    /// the same dictionary from every source, not once
+    #[arg(long)]
+    every: bool,
+    /// (preview) also when the download is big
+    #[arg(short = 'y', long)]
+    yes: bool,
     /// read the sources first
     #[arg(long)]
     refresh: bool,
@@ -627,6 +641,73 @@ fn cmd_sources(
 
 // ------------------------------------------------------------------ catalog
 
+/// A few articles before installing (0.4.5).
+fn catalog_preview(ctx: &mut Ctx, a: &CatalogArgs, cat: &Catalog, rest: &[String]) -> i32 {
+    use crate::center::preview;
+    let Some(key) = rest.first() else {
+        die("error: dct catalog preview ID [WORD]")
+    };
+    let hits = cat.find(key);
+    let Some(e) = hits.first() else {
+        die(format!("error: no catalog entry {}", repr(key)))
+    };
+    if e.size > preview::MOST && !a.yes {
+        die(format!(
+            "error: {} is {}; to download it for a look: --yes",
+            e.name,
+            human_size(e.size)
+        ));
+    }
+    eprintln!("reading {} ({}) …", e.name, human_size(e.size));
+    let (h, dir) = (http(ctx), ctx.data_dir.clone());
+    let word = rest[1..].join(" ");
+    let got = preview::preview(&dir, h, e, &word, 3, &mut |_, _, _| {}, &|| false);
+    let got = match got {
+        Ok(g) => g,
+        Err(x) => {
+            eprintln!("error: {x}");
+            return 1;
+        }
+    };
+    let text = |s: &str| crate::html::to_text(s);
+    if a.json {
+        let rows: Vec<Value> = got
+            .articles
+            .iter()
+            .map(|(w, d)| json!([w, text(d)]))
+            .collect();
+        print_json(&json!({"articles": rows, "name": got.name, "words": got.words}));
+        return 0;
+    }
+    let out = super::Out {
+        color: super::use_color(false),
+    };
+    println!(
+        "{}  {} words",
+        out.head(&format!("== {} ==", got.name)),
+        group(got.words as i64)
+    );
+    for (head, body) in &got.articles {
+        println!("{}", out.bold(head));
+        for ln in crate::term::short_sounds(&text(body)).split('\n') {
+            println!(
+                "{}",
+                if ln.is_empty() {
+                    String::new()
+                } else {
+                    format!("  {ln}")
+                }
+            );
+        }
+        println!();
+    }
+    if got.articles.is_empty() {
+        println!("(no article)");
+    }
+    println!("dct install {}", e.id);
+    0
+}
+
 fn cmd_catalog(ctx: &mut Ctx, a: CatalogArgs) -> i32 {
     let (action, rest): (String, Vec<String>) = if CATALOG_ACTIONS.contains(&a.action.as_str()) {
         (a.action.clone(), a.args.clone())
@@ -715,6 +796,7 @@ fn cmd_catalog(ctx: &mut Ctx, a: CatalogArgs) -> i32 {
             }
             0
         }
+        "preview" => catalog_preview(ctx, &a, &cat, &rest),
         "languages" => {
             let (s, t) = cat.languages();
             if a.json {
@@ -763,7 +845,12 @@ fn cmd_catalog(ctx: &mut Ctx, a: CatalogArgs) -> i32 {
                 supported_only: a.supported,
                 kind: a.kind.clone().unwrap_or_default(),
             };
-            let mut hits = cat.search(&f);
+            let inst = installer(ctx, true, false).installed();
+            let mut hits = if a.every {
+                cat.search_every(&f)
+            } else {
+                cat.search(&f, |e| inst.contains_key(&e.id))
+            };
             if a.limit > 0 {
                 hits.truncate(a.limit);
             }
@@ -775,7 +862,6 @@ fn cmd_catalog(ctx: &mut Ctx, a: CatalogArgs) -> i32 {
                 println!("nothing found (dct sources refresh to read the sources again)");
                 return 0;
             }
-            let inst = installer(ctx, true, false).installed();
             let t: Vec<Vec<String>> = hits
                 .iter()
                 .map(|e| {

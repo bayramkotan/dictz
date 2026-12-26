@@ -41,7 +41,7 @@ pub enum Event {
     Clipboard(String, std::time::Instant),
     /// The X11 / Wayland primary selection changed (raw text).
     Selection(String),
-    /// A global hotkey: "show_main", "toggle_scan" or "lookup_clipboard".
+    /// A global hotkey: "show_main", "toggle_scan", "lookup_clipboard" or "read_selection".
     Hotkey(&'static str),
     /// Tray icon / menu.
     Tray(TrayAction),
@@ -180,6 +180,7 @@ impl Services {
                     ("show_main", prefs.str("hotkeys.show_main")),
                     ("toggle_scan", prefs.str("hotkeys.toggle_scan")),
                     ("lookup_clipboard", prefs.str("hotkeys.lookup_clipboard")),
+                    ("read_selection", prefs.str("hotkeys.read_selection")),
                 ]
             } else {
                 Vec::new()
@@ -270,6 +271,22 @@ impl Services {
         {
             false
         }
+    }
+
+    /// The text selected in any program (Linux), else the copied text (0.4.5).
+    pub fn selected_text() -> Option<String> {
+        #[cfg(all(feature = "scan", target_os = "linux"))]
+        {
+            use arboard::{GetExtLinux, LinuxClipboardKind};
+            let got = arboard::Clipboard::new()
+                .ok()
+                .and_then(|mut c| c.get().clipboard(LinuxClipboardKind::Primary).text().ok())
+                .filter(|t| !t.trim().is_empty());
+            if got.is_some() {
+                return got;
+            }
+        }
+        Self::clipboard_text().filter(|t| !t.trim().is_empty())
     }
 
     /// Read the clipboard text now.

@@ -51,6 +51,21 @@ pub struct Settings {
     pub websites: Vec<String>,
 }
 
+impl Settings {
+    /// Read from the preferences.
+    pub fn from_prefs(p: &crate::settings::Preferences) -> Self {
+        Self {
+            wikipedia: p.list("sources.wikipedia"),
+            dict_servers: p.list("sources.dict_servers"),
+            lingualibre: p.list("sources.lingualibre"),
+            forvo_key: p.str("sources.forvo_key"),
+            forvo_langs: p.list("sources.forvo_langs"),
+            programs: p.list("sources.programs"),
+            websites: p.list("sources.websites"),
+        }
+    }
+}
+
 fn rx(cell: &'static OnceLock<Regex>, pat: &str) -> &'static Regex {
     cell.get_or_init(|| Regex::new(pat).expect("regex"))
 }
@@ -764,6 +779,20 @@ fn run_program(cmd: &str, word: &str, timeout: u64) -> String {
     }
     let _ = child.wait();
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// `sources.wikipedia` with Wikipedia and Wiktionary of these languages (0.4.5).
+pub fn with_wikis(lines: &[String], langs: &[String]) -> Vec<String> {
+    let mut out = lines.to_vec();
+    for lang in langs.iter().map(|l| l.to_lowercase()) {
+        let wiktionary = format!("Wiktionary ({lang}) | https://{lang}.wiktionary.org/w");
+        for x in [lang, wiktionary] {
+            if !out.contains(&x) {
+                out.push(x);
+            }
+        }
+    }
+    out
 }
 
 /// `[(dictionary, headword, article)]` from one source (empty = nothing).

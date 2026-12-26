@@ -124,11 +124,29 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "report",
         "what a problem report says about this computer (nothing is sent)",
     ),
+    (
+        "tui",
+        "the whole dictionary in the terminal: type, choose, read",
+    ),
+    ("cards", "learn your favourites with cards, in the terminal"),
+    ("spell", "find the words of a text that no dictionary knows"),
+    ("rhyme", "words that end like this one"),
+    ("anagram", "words made of these letters (? = any letter)"),
+    (
+        "online",
+        "online sources: list, test, ask, add, remove, for LANG (Wikipedia, Wiktionary …)",
+    ),
+    (
+        "examples",
+        "ready-made commands to copy, by topic or command",
+    ),
     ("help", "show help"),
 ];
 
 #[path = "cli_center.rs"]
 mod center_cli;
+#[path = "cli_terminal.rs"]
+mod term_cli;
 #[path = "cli_tools.rs"]
 mod tools_cli;
 
@@ -584,12 +602,16 @@ enum Cmd {
     Center(center_cli::CenterCmd),
     #[command(flatten)]
     Tools(tools_cli::ToolCmd),
+    #[command(flatten)]
+    Term(term_cli::TermCmd),
 }
 
 #[derive(Args)]
 struct LookupArgs {
-    #[arg(required = true)]
     word: Vec<String>,
+    /// `dct apple`: no command was typed
+    #[arg(skip)]
+    bare: bool,
     /// only this dictionary (repeatable)
     #[arg(short = 'd', long = "dict", value_name = "NAME")]
     dict: Vec<String>,
@@ -611,6 +633,26 @@ struct LookupArgs {
     /// JSON output
     #[arg(long)]
     json: bool,
+    /// shape of the output
+    #[arg(long, value_parser = ["text", "brief", "json", "tsv", "csv", "md", "html"])]
+    format: Option<String>,
+    /// one line per word: --format brief
+    #[arg(short = 'b', long)]
+    brief: bool,
+    /// look up every line of FILE (- = the input)
+    #[arg(long, value_name = "FILE")]
+    file: Option<String>,
+    /// ask the online sources too (see `dictz online`)
+    #[arg(short = 'o', long)]
+    online: bool,
+    /// on a terminal too: no wrapping, no pager
+    #[arg(long)]
+    plain: bool,
+    /// long articles page by page (default: when they do not fit)
+    #[arg(long, overrides_with = "no_pager")]
+    pager: bool,
+    #[arg(long, hide = true)]
+    no_pager: bool,
     /// print the raw HTML definitions
     #[arg(long)]
     html: bool,
@@ -1101,8 +1143,19 @@ fn voice_key(arg: &str, lines: &[String]) -> (String, String) {
 }
 
 /// Play a WAV with an external player (the CLI has no player of its own).
-fn play_wav(p: &crate::settings::Preferences, wav: &Path) -> bool {
+/// `quiet`: the player neither writes to the terminal nor reads its keys.
+fn play_wav(p: &crate::settings::Preferences, wav: &Path, quiet: bool) -> bool {
     use crate::audioplay;
+    let program = |name: &std::ffi::OsStr| {
+        let mut c = std::process::Command::new(name);
+        if quiet {
+            use std::process::Stdio;
+            c.stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+        }
+        c
+    };
     let file = wav.to_string_lossy().into_owned();
     let chosen = p.str("audio.player");
     let mut names: Vec<&str> = Vec::new();
@@ -1111,17 +1164,17 @@ fn play_wav(p: &crate::settings::Preferences, wav: &Path) -> bool {
     }
     names.extend(audioplay::EXTERNAL);
     for name in names {
-        if let Some(program) = audioplay::find_program(name) {
+        if let Some(found) = audioplay::find_program(name) {
             let cmd = audioplay::player_command(
                 name,
-                &program.to_string_lossy(),
+                &found.to_string_lossy(),
                 &file,
                 p.int("audio.volume"),
                 1.0,
                 "",
             );
             if let Some((prog, rest)) = cmd.split_first() {
-                return std::process::Command::new(prog)
+                return program(prog.as_ref())
                     .args(rest)
                     .status()
                     .map(|s| s.success())
@@ -1134,8 +1187,8 @@ fn play_wav(p: &crate::settings::Preferences, wav: &Path) -> bool {
         ("aplay", vec!["-q"]),
         ("afplay", vec![]),
     ] {
-        if let Some(program) = audioplay::find_program(name) {
-            return std::process::Command::new(program)
+        if let Some(found) = audioplay::find_program(name) {
+            return program(found.as_os_str())
                 .args(extra)
                 .arg(&file)
                 .status()
@@ -1149,7 +1202,7 @@ fn play_wav(p: &crate::settings::Preferences, wav: &Path) -> bool {
             "(New-Object Media.SoundPlayer '{}').PlaySync()",
             file.replace('\'', "''")
         );
-        return std::process::Command::new("powershell")
+        return program("powershell".as_ref())
             .args(["-NoProfile", "-Command", &ps])
             .status()
             .map(|s| s.success())
@@ -1368,7 +1421,7 @@ fn cmd_voice(
                 eprintln!("wrote {} ({l}, {key})", out.display());
                 return 0;
             }
-            if !play_wav(&p, &wav) {
+            if !play_wav(&p, &wav, false) {
                 eprintln!("no player found; the sound is {}", wav.display());
             }
             0
@@ -1494,35 +1547,117 @@ fn export_import(
     0
 }
 
-fn cmd_lookup(ctx: &mut Ctx, a: LookupArgs, out: &Out) -> i32 {
-    let word = a.word.join(" ").trim().to_string();
-    let names = tools_cli::chosen(ctx, &a.dict, a.group.as_deref());
-    let (prefix_fallback, use_fuzzy, fz_limit, fz_cutoff, max_articles, record) = {
-        let p = ctx.prefs();
-        (
-            p.bool("search.prefix_fallback"),
-            p.bool("search.fuzzy"),
-            p.int("search.fuzzy_limit") as usize,
-            p.float("search.fuzzy_cutoff"),
-            p.int("search.max_articles") as usize,
-            p.bool("history.enabled"),
-        )
-    };
-    let limit = a.limit.unwrap_or(max_articles);
-    let forms = cli_forms(ctx.prefs(), &word);
-    let mut qm = ctx.qm(names.clone(), true);
-    let started = Instant::now();
-    let mut entries = qm.search_in(&word, !a.prefix, names.as_deref(), Some(limit));
-    if entries.is_empty() && !a.prefix {
-        // kalemler → kalem, books → book, privet → привет (0.3.6)
-        for form in forms {
+/// The articles of a word, or of its base forms: kalemler → kalem, books →
+/// book, privet → привет (0.3.6).
+fn find(
+    qm: &QueryManager,
+    p: &Preferences,
+    word: &str,
+    names: Option<&[String]>,
+    limit: usize,
+    prefix: bool,
+) -> Vec<DictionaryEntry> {
+    let mut entries = qm.search_in(word, !prefix, names, Some(limit));
+    if entries.is_empty() && !prefix {
+        for form in cli_forms(p, word) {
             let left = limit.saturating_sub(entries.len());
-            entries.extend(qm.search_in(&form, true, names.as_deref(), Some(left)));
+            entries.extend(qm.search_in(&form, true, names, Some(left)));
             if entries.len() >= limit {
                 break;
             }
         }
     }
+    entries
+}
+
+/// The command a mistyped one was probably meant to be, or "".
+fn near_command(word: &str) -> String {
+    let names = COMMANDS.iter().map(|c| c.0);
+    let hit = fuzzy::extract(&word.to_lowercase(), names, 1, 75.0);
+    hit.into_iter().next().map(|h| h.0).unwrap_or_default()
+}
+
+/// A list of words, or another shape (0.4.5).
+fn lookup_many(
+    ctx: &mut Ctx,
+    a: &LookupArgs,
+    fmt: &str,
+    names: Option<Vec<String>>,
+    out: &Out,
+) -> i32 {
+    let words = match &a.file {
+        None => vec![a.word.join(" ").trim().to_string()],
+        Some(f) => match term_cli::lookup_words(f) {
+            Ok(w) => w,
+            Err(e) => {
+                eprintln!("error: {}: {f}", term_cli::plain_error(&e));
+                return 2;
+            }
+        },
+    };
+    let p = ctx.prefs().clone();
+    let limit = a
+        .limit
+        .unwrap_or_else(|| p.int("search.max_articles") as usize);
+    let qm = ctx.qm(names.clone(), true);
+    let found: Vec<(String, Vec<DictionaryEntry>)> = words
+        .into_iter()
+        .map(|w| {
+            let e = find(&qm, &p, &w, names.as_deref(), limit, a.prefix);
+            (w, e)
+        })
+        .collect();
+    if p.bool("history.enabled") && !a.no_history && a.file.is_none() && !found[0].1.is_empty() {
+        let _ = ctx.history().record(&found[0].0, "");
+    }
+    if fmt == "text" {
+        for (_, e) in found.iter().filter(|f| !f.1.is_empty()) {
+            print_articles(e, out);
+        }
+    } else {
+        term_cli::write_entries(&found, fmt);
+    }
+    let missing: Vec<&str> = found
+        .iter()
+        .filter(|f| f.1.is_empty())
+        .map(|f| f.0.as_str())
+        .collect();
+    if !missing.is_empty() {
+        eprintln!("No results for: {}", missing.join(", "));
+    }
+    i32::from(!missing.is_empty())
+}
+
+fn cmd_lookup(ctx: &mut Ctx, a: LookupArgs, out: &Out) -> i32 {
+    let fmt = match &a.format {
+        Some(f) => f.as_str(),
+        None if a.json => "json",
+        None if a.brief => "brief",
+        None => "text",
+    }
+    .to_string();
+    if a.word.is_empty() && a.file.is_none() {
+        eprintln!("error: give a word, or --file FILE (- = the input)");
+        return 2;
+    }
+    let word = a.word.join(" ").trim().to_string();
+    let names = tools_cli::chosen(ctx, &a.dict, a.group.as_deref());
+    if a.file.is_some() || (fmt != "text" && fmt != "json") {
+        return lookup_many(ctx, &a, &fmt, names, out);
+    }
+    let as_json = fmt == "json";
+    let p = ctx.prefs().clone();
+    let prefix_fallback = p.bool("search.prefix_fallback");
+    let use_fuzzy = p.bool("search.fuzzy");
+    let fz_limit = p.int("search.fuzzy_limit") as usize;
+    let fz_cutoff = p.float("search.fuzzy_cutoff");
+    let record = p.bool("history.enabled");
+    let limit = a
+        .limit
+        .unwrap_or_else(|| p.int("search.max_articles") as usize);
+    let mut qm = ctx.qm(names.clone(), true);
+    let started = Instant::now();
+    let mut entries = find(&qm, &p, &word, names.as_deref(), limit, a.prefix);
     if entries.is_empty() && !a.prefix && prefix_fallback {
         entries = qm.search_in(&word, false, names.as_deref(), Some(limit));
         fuzzy::closest_first(&word, &mut entries, |e| e.headword.as_str());
@@ -1545,17 +1680,19 @@ fn cmd_lookup(ctx: &mut Ctx, a: LookupArgs, out: &Out) -> i32 {
             entries = qm.search_in(&cands[0].0, true, names.as_deref(), Some(limit));
         }
     }
+    if a.online {
+        entries.extend(term_cli::online_entries(&p, &word));
+    }
     let elapsed = started.elapsed().as_secs_f64() * 1000.0;
     let mut parts = Vec::new(); // a phrase: its words (0.4.3)
-    if entries.is_empty() && !a.json {
-        let p = ctx.prefs().clone();
+    if entries.is_empty() && !as_json {
         parts = qm.phrase_parts(&word, Some(&|w: &str| cli_forms(&p, w)));
     }
     ctx.index = qm.index.take();
     if record && !entries.is_empty() && !a.no_history {
         let _ = ctx.history().record(&word, "");
     }
-    if a.json {
+    if as_json {
         print_json(&Value::Array(entries.iter().map(entry_json).collect()));
         return if entries.is_empty() { 1 } else { 0 };
     }
@@ -1573,6 +1710,14 @@ fn cmd_lookup(ctx: &mut Ctx, a: LookupArgs, out: &Out) -> i32 {
                     .join(", ")
             );
         }
+        let near = if a.bare {
+            near_command(&a.word[0])
+        } else {
+            String::new()
+        };
+        if !near.is_empty() {
+            eprintln!("A command? {} {near}", program_name());
+        }
         return 1;
     }
     if a.html {
@@ -1582,6 +1727,9 @@ fn cmd_lookup(ctx: &mut Ctx, a: LookupArgs, out: &Out) -> i32 {
                 e.dictionary_id, e.headword, e.definition
             );
         }
+    } else if std::io::stdout().is_terminal() && !a.plain {
+        let pager = (a.pager || a.no_pager).then_some(a.pager);
+        term_cli::show_articles(&entries, out, pager);
     } else {
         print_articles(&entries, out);
     }
@@ -2656,23 +2804,37 @@ fn cmd_shell(ctx: &mut Ctx, out: &Out) -> i32 {
         VERSION,
         qm.loaded_names().len()
     );
-    let stdin = std::io::stdin();
+    let mut past: Vec<String> = Vec::new();
     loop {
-        print!("dictz> ");
-        let _ = std::io::stdout().flush();
-        let mut line = String::new();
-        if stdin.read_line(&mut line).unwrap_or(0) == 0 {
+        let typed = term_cli::read_line("dictz> ", &past, |text| {
+            if let Some(start) = text.strip_prefix(':') {
+                let mut all: Vec<&str> = COMMANDS.iter().map(|c| c.0).collect();
+                all.extend(ALIASES.iter().map(|a| a.0));
+                all.sort();
+                all.retain(|c| c.starts_with(start));
+                return all.iter().map(|c| format!(":{c}")).collect();
+            }
+            if text.chars().count() < 2 {
+                return Vec::new();
+            }
+            let hits = qm.suggest(text, 30).into_iter().filter(|s| !s.fuzzy);
+            hits.map(|s| s.word).collect()
+        });
+        let Some(line) = typed else {
             println!();
             break;
-        }
+        };
         let line = line.trim();
         if line.is_empty() {
             continue;
         }
+        if past.last().map(String::as_str) != Some(line) {
+            past.push(line.to_string());
+        }
         match line {
             ":q" | ":quit" | ":exit" => break,
             ":h" | ":help" | "?" => {
-                println!(":fuzzy WORD   did-you-mean candidates\n:suggest P    prefix suggestions\n:dicts        list dictionaries\n:random       random article\n:q            quit");
+                println!(":fuzzy WORD   did-you-mean candidates\n:suggest P    prefix suggestions\n:dicts        list dictionaries\n:random       random article\n:COMMAND …    any dictz command (:stats, :favorites add WORD, :gloss …)\n:q            quit");
                 continue;
             }
             ":dicts" => {
@@ -2701,12 +2863,38 @@ fn cmd_shell(ctx: &mut Ctx, out: &Out) -> i32 {
             }
             continue;
         }
+        if let Some(typed) = line.strip_prefix(':').filter(|t| !t.is_empty()) {
+            let args = term_cli::split_line(typed);
+            let name = args.first().cloned().unwrap_or_default();
+            if !COMMANDS.iter().chain(ALIASES).any(|c| c.0 == name) {
+                let near = match near_command(&name) {
+                    n if n.is_empty() => n,
+                    n => format!(" (:{n}?)"),
+                };
+                println!("No such command: :{name}{near}");
+                continue;
+            }
+            // the command may change the list of dictionaries, and its end is not the shell's
+            qm.close_all();
+            drop(qm);
+            ctx.index = None;
+            ctx.history = None;
+            if let Ok(me) = std::env::current_exe() {
+                let _ = std::process::Command::new(me).args(&args).status();
+            }
+            qm = ctx.qm(None, true);
+            continue;
+        }
         let mut entries = qm.search(line, true);
         if entries.is_empty() {
             entries = qm.search(line, false);
         }
         if !entries.is_empty() {
-            print_articles(&entries, out);
+            if std::io::stdout().is_terminal() {
+                term_cli::show_articles(&entries, out, None);
+            } else {
+                print_articles(&entries, out);
+            }
             if record {
                 if let Some(h) = &ctx.history {
                     let _ = h.record(line, "");
@@ -2745,7 +2933,8 @@ pub fn run(args: Vec<String>) -> Outcome {
     let prog = program_name();
     let mut full = vec![prog.to_string()];
     let args = normalize_args(args);
-    if args.first().is_some_and(|a| is_bare_word(a)) {
+    let bare = args.first().is_some_and(|a| is_bare_word(a));
+    if bare {
         full.push("lookup".into());
     }
     full.extend(args);
@@ -2797,7 +2986,10 @@ pub fn run(args: Vec<String>) -> Outcome {
             desktop_only,
             menu_only,
         }) => cmd_shortcut(&ctx, remove, !menu_only, !desktop_only),
-        Some(Cmd::Lookup(a)) => cmd_lookup(&mut ctx, a, &out),
+        Some(Cmd::Lookup(mut a)) => {
+            a.bare = bare;
+            cmd_lookup(&mut ctx, a, &out)
+        }
         Some(Cmd::Suggest {
             prefix,
             limit,
@@ -2846,6 +3038,7 @@ pub fn run(args: Vec<String>) -> Outcome {
             json,
         }) => cmd_langs(&mut ctx, &name, lang_from, lang_to, kind, clear, json),
         Some(Cmd::Center(c)) => center_cli::run(&mut ctx, c),
+        Some(Cmd::Term(c)) => term_cli::run(&mut ctx, c, &out),
         Some(Cmd::Tools(c)) => tools_cli::run(&mut ctx, c, &out),
         Some(Cmd::Add {
             paths,

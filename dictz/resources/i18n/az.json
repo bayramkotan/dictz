@@ -1088,5 +1088,15 @@
  "Ekran kartı sürücüsünü güncellemek çoğu zaman yeter. dictz'in Python sürümü ekran kartı olmadan da çalışır.": "Çox vaxt qrafik kartın sürücüsünü yeniləmək kifayətdir. dictz-in Python versiyası qrafik kartsız da işləyir.",
  "dictz geçen sefer kendiliğinden kapandı. Sekmelerin geri açılıyor.": "dictz keçən dəfə öz-özünə bağlandı. Vərəqlərin yenidən açılır.",
  "dictz penceresini açamadı.": "dictz pəncərəsini aça bilmədi.",
- "dictz yeniden başlatılınca geçerli olur": "dictz yenidən başladılanda qüvvəyə minir"
+ "dictz yeniden başlatılınca geçerli olur": "dictz yenidən başladılanda qüvvəyə minir",
+ "Arayüzün dili ve İngilizce için": "İnterfeys dili və ingilis dili üçün",
+ "Henüz çevrimiçi kaynak yok.": "Hələ onlayn mənbə yoxdur.",
+ "Kaynakları dene": "Mənbələri yoxla",
+ "Kurmadan önce sözlükten birkaç madde gösterir": "Quraşdırmazdan əvvəl lüğətdən bir neçə məqalə göstərir",
+ "Okunacak metin yok: önce seçin ya da kopyalayın.": "Oxunacaq mətn yoxdur: əvvəlcə seçin və ya kopyalayın.",
+ "Seçili metni sesli oku": "Seçilmiş mətni səsli oxu",
+ "Seçim okunamıyorsa kopyalanan metin okunur.": "Seçim oxuna bilmirsə, kopyalanan mətn oxunur.",
+ "Wikipedia ve Vikisözlük'ü ekle": "Vikipediya və Vikilüğəti əlavə et",
+ "yanıt yok": "cavab yoxdur",
+ "Örnek maddeler": "Nümunə məqalələr"
 }

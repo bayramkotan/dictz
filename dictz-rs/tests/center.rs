@@ -465,3 +465,53 @@ fn starters_match_the_python_edition() {
         assert_eq!(serde_json::json!(got), *want, "{k}");
     }
 }
+
+fn small(id: &str, source: &str, extra: Value) -> Entry {
+    let mut v = json!({"id": id, "name": "Tiny", "format": "stardict", "source_lang": "en",
+                       "target_lang": ["tr"]});
+    for (k, x) in extra.as_object().unwrap() {
+        v[k] = x.clone();
+    }
+    normalize(&v, source, "")
+}
+
+#[test]
+fn the_same_dictionary_once() {
+    use dictz::center::model::unique;
+    let a = small("1", "a", json!({"date": "2024-01-01"}));
+    let b = small("2", "b", json!({"name": "TINY!", "date": "2025-01-01"}));
+    let c = small("3", "c", json!({"date": "2025-01-01", "headwords": 5}));
+    let d = small("4", "c", json!({"target_lang": ["de"]}));
+    let all = [&a, &b, &c, &d];
+    assert_eq!(unique(&all, |_| false), [false, false, true, true]);
+    assert_eq!(unique(&all, |e| e.id == "a:1"), [true, false, false, true]);
+    let two = [small("1", "a", json!({})), small("2", "a", json!({}))];
+    assert_eq!(unique(&[&two[0], &two[1]], |_| false), [true, true]);
+}
+
+#[test]
+fn preview_leaves_nothing_behind() {
+    use dictz::center::{net::Http, preview};
+    let t = Tmp::new("preview");
+    let src = t.0.join("tiny.dsl");
+    let mut text = String::from("#NAME \"Tiny\"\n\n");
+    for c in "abcdefgh".chars() {
+        text += &format!("word{c}\n\tmeaning {c}\n");
+    }
+    std::fs::write(&src, text).unwrap();
+    let url = format!("file://{}", src.display());
+    let e = small("1", "a", json!({"format": "dsl", "files": [{"url": url}]}));
+    let data = t.0.join("data");
+    let look = |word: &str| {
+        let h = Http::new(5.0, "");
+        preview::preview(&data, h, &e, word, 3, &mut |_, _, _| {}, &|| false).unwrap()
+    };
+    let got = look("");
+    assert_eq!(got.words, 8);
+    let words: Vec<&str> = got.articles.iter().map(|a| a.0.as_str()).collect();
+    assert_eq!(words, ["wordc", "worde", "wordg"]);
+    assert!(look("wordb").articles[0].1.contains("meaning b"));
+    assert!(!dictz::center::sources::center_dir(&data)
+        .join("preview")
+        .exists());
+}

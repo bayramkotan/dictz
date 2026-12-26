@@ -168,6 +168,20 @@ def guess_lang(word: str) -> str:
     return next((lang for lang, first, last in _SCRIPTS if any(first <= c <= last for c in word)), "")
 
 
+def text_lang(text: str, langs_of, fallback: str = "") -> str:
+    """The language a longer text is read in: by its letters, else the source
+    language of the dictionaries that know its first words (``langs_of(word)``
+    → their codes), else ``fallback`` (0.4.5)."""
+    if lang := guess_lang(text):
+        return lang
+    votes: dict[str, int] = {}
+    words = [w.strip(".,;:!?\"'()[]«»“”‘’…") for w in text.split()]
+    for w in [w for w in words if len(w) > 1][:12]:
+        for lang in dict.fromkeys(filter(None, map(lang_code, langs_of(w)))):
+            votes[lang] = votes.get(lang, 0) + 1
+    return max(votes, key=votes.__getitem__) if votes else lang_code(fallback)
+
+
 def voice_lang(pair: tuple[str, str] | None, word: str) -> str:
     """The language a dictionary's word is read in: the pair's source language
     when a voice reads it, else the word's script; "" = not read."""

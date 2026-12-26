@@ -61,7 +61,7 @@ from PySide6.QtWidgets import (
 from ..center import adapters, langs, licenses
 from ..center.catalog import Catalog
 from ..center.install import DownloadQueue, Installer
-from ..center.model import human_size, matches, pair_text
+from ..center.model import human_size, matches, pair_text, unique
 from ..center.net import Http
 from ..center.sources import AUTH, TYPES, Sources, guess_type
 from ..core import dictident
@@ -478,7 +478,7 @@ class DictionaryCenter(QDialog):
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         hh.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        for i, wd in ((0, 22), (2, 76), (3, 66), (4, 70), (5, 62), (6, 64), (7, 112), (8, 100), (9, 78)):
+        for i, wd in ((0, 22), (2, 76), (3, 66), (4, 70), (5, 62), (6, 64), (7, 112), (8, 100), (9, 92)):
             self.table.setColumnWidth(i, wd)
         self.table.selectionModel().selectionChanged.connect(lambda *_: self._show_detail())
         self.table.doubleClicked.connect(lambda _i: self.install_selected())
@@ -494,6 +494,9 @@ class DictionaryCenter(QDialog):
         self.install_btn.clicked.connect(self.install_selected)
         self.remove_btn = QPushButton(icon("remove"), t("Kaldır"))
         self.remove_btn.clicked.connect(self._uninstall_selected_catalog)
+        self.look_btn = QPushButton(icon("search"), t("Örnek maddeler"))
+        self.look_btn.setToolTip(t("Kurmadan önce sözlükten birkaç madde gösterir"))
+        self.look_btn.clicked.connect(self._look_inside)
         page_btn = QPushButton(icon("open"), t("Sayfası"))
         page_btn.clicked.connect(self._open_page)
         copy_btn = QPushButton(icon("copy"), t("Bağlantıyı kopyala"))
@@ -501,12 +504,14 @@ class DictionaryCenter(QDialog):
         for b in (self.install_btn, self.remove_btn, page_btn, copy_btn):
             btns.addWidget(b)
         rl.addLayout(btns)
+        rl.addWidget(self.look_btn)
         split.addWidget(right)
         split.setSizes([860, 330])
         lay.addWidget(split, 1)
         self.count_label = QLabel("")
         self.count_label.setObjectName("muted")
         lay.addWidget(self.count_label)
+        self._looks: dict[str, str] = {}  # entry id → what "Örnek maddeler" showed
         self._filter_timer = QTimer(self)
         self._filter_timer.setSingleShot(True)
         self._filter_timer.timeout.connect(self._apply_filter)
@@ -567,7 +572,8 @@ class DictionaryCenter(QDialog):
              "dst": self.to_combo.currentData() or "", "source": self.source_combo.currentData() or "",
              "license": self.license_combo.currentData() or "all", "fmt": self.format_combo.currentData() or "",
              "supported_only": self.supported_only.isChecked(), "kind": self.kind_combo.currentData() or ""}
-        rows = [e for e in entries if matches(e, **f) and not (self.hide_installed.isChecked() and e["id"] in inst)]
+        rows = [e for e in unique([e for e in entries if matches(e, **f)], inst)  # the same dictionary once (0.4.5)
+                if not (self.hide_installed.isChecked() and e["id"] in inst)]
         self.model.installed = set(inst)
         self.model.updates = {e["id"] for _r, e in self.installer.updates(entries)}
         self.model.set_rows(rows)
@@ -591,7 +597,41 @@ class DictionaryCenter(QDialog):
             self.detail.setHtml(f"<h3>{html.escape(t('{n} sözlük seçili', n=len(sel)))}</h3>"
                                 f"<p>{html.escape(t('Toplam boyut'))}: {human_size(total)}</p>")
             return
-        self.detail.setHtml(entry_html(sel[0], self.installer.installed().get(sel[0]["id"])))
+        self.look_btn.setEnabled(bool(sel[0]["files"] or sel[0]["resolve"]) and sel[0]["supported"] is not False)
+        page = entry_html(sel[0], self.installer.installed().get(sel[0]["id"]))
+        self.detail.setHtml(self._looks.get(sel[0]["id"], "") + page)
+
+    def _look_inside(self) -> None:
+        """A few articles before installing (0.4.5): downloaded, read, deleted."""
+        from ..center.preview import MOST, preview
+
+        sel = self._selected()
+        if len(sel) != 1:
+            return
+        e = sel[0]
+        if e["size"] > MOST and QMessageBox.question(
+                self, t("Örnek maddeler"), f"{e['name']}\n{t('Boyut')}: {human_size(e['size'])}"
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self._looks[e["id"]] = f"<p>{html.escape(t('Okunuyor…'))}</p><hr>"
+        self._show_detail()
+
+        def look() -> tuple[str, str]:
+            try:
+                got = preview(self.installer, e, "", 4)
+            except Exception as exc:  # noqa: BLE001 — shown in the window
+                return e["id"], f"<p>{html.escape(t('Olmadı:'))} {html.escape(str(exc))}</p><hr>"
+            from ..core.htmltext import to_text
+            from ..core.term import short_sounds
+
+            parts = [f"<h4>{html.escape(t('Örnek maddeler'))} · "
+                     f"{html.escape(t('{n} kelime', n=format(got['words'], ',')))}</h4>"]
+            for head, text in got["articles"]:
+                body = html.escape(short_sounds(to_text(text))[:900]).replace("\n", "<br>")
+                parts.append(f"<p><b>{html.escape(head)}</b><br>{body}</p>")
+            return e["id"], "".join([*parts, "<hr>"])
+
+        self._run("look", look)
 
     def _open_page(self) -> None:
         for e in self._selected()[:5]:
@@ -1388,6 +1428,11 @@ class DictionaryCenter(QDialog):
         if isinstance(res, Exception):
             self.status.setText("")
             QMessageBox.warning(self, t("Olmadı"), str(res))
+            return
+        if what == "look":
+            self.status.setText("")
+            self._looks[res[0]] = res[1]
+            self._show_detail()
             return
         if what == "export":
             self.status.setText(t("{n} sözlük dışa aktarıldı", n=len(res["dictionaries"])))

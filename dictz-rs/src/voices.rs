@@ -316,6 +316,39 @@ pub fn guess_lang(word: &str) -> String {
     .unwrap_or_default()
 }
 
+/// The language a longer text is read in: by its letters, else the source
+/// language of the dictionaries that know its first words (`langs_of(word)` →
+/// their codes), else `fallback` (0.4.5).
+pub fn text_lang(text: &str, langs_of: impl Fn(&str) -> Vec<String>, fallback: &str) -> String {
+    let lang = guess_lang(text);
+    if !lang.is_empty() {
+        return lang;
+    }
+    let mut votes: Vec<(String, usize)> = Vec::new();
+    let words = text
+        .split_whitespace()
+        .map(|w| w.trim_matches(|c| ".,;:!?\"'()[]«»“”‘’…".contains(c)))
+        .filter(|w| w.chars().count() > 1);
+    for w in words.take(12) {
+        let mut seen: Vec<String> = Vec::new();
+        for l in langs_of(w).iter().map(|l| lang_code(l)) {
+            if l.is_empty() || seen.contains(&l) {
+                continue;
+            }
+            match votes.iter_mut().find(|v| v.0 == l) {
+                Some(v) => v.1 += 1,
+                None => votes.push((l.clone(), 1)),
+            }
+            seen.push(l);
+        }
+    }
+    let most = votes.iter().map(|v| v.1).max().unwrap_or(0);
+    match votes.into_iter().find(|v| v.1 == most) {
+        Some(v) => v.0,
+        None => lang_code(fallback),
+    }
+}
+
 /// The language a dictionary's word is read in: the pair's source language
 /// when a voice reads it, else the word's script; "" = not read.
 pub fn voice_lang(pair: Option<(&str, &str)>, word: &str) -> String {

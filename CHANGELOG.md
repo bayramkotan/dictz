@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+His words (2026-12-26): "yapabildiklerinin hepsini yap. CLI'yi çok geliştir."
+
+### The terminal (both editions, the same screen and output)
+- **`dct tui`** — the whole dictionary in the terminal, full screen: search as you type, words on the left, the article on the right; favourites, history and dictionaries (switch them on and off) with Tab; keep (Ctrl+D), hear (Ctrl+P), a word by chance (Ctrl+R), back and forward; F1 shows the keys. One pane on narrow terminals. Linux, macOS and Windows.
+- **Articles in colour**, wrapped to the terminal's width, page by page when they do not fit (`--plain`, `--no-pager`). What goes into a file or another program stays as it was.
+- **`dct lookup` for lists:** `--file words.txt` (or `-` = the input), `--brief` (one line per word), `--format csv | tsv | md | html | json`.
+- **New commands:** `spell` (which words of a text does no dictionary know?), `cards` (repeat the favourites; the same boxes as in the window), `rhyme`, `anagram` (`?` = any letter, `--short`), `examples` (60 ready-made commands by topic), `online`.
+- **`dct online`** — Wikipedia, Wiktionary, DICT servers, Lingua Libre, Forvo, programs, websites: `for en tr` adds Wikipedia and Wiktionary, `test` asks them all, `ask WORD`; `dct lookup --online`.
+- **`dct catalog preview ID [WORD]`** — a few articles before installing.
+- **`dct shell`** takes every command (`:stats`, `:gloss …`); Tab completes words and commands; the Rust edition has line editing and the earlier lines.
+- **Completion** of the shells completes the words of your dictionaries too. A mistyped command gets "A command? dct lookup".
+
+### The window (both editions)
+- **Örnek maddeler** in *Sözlükler → Katalog*: a few articles of a dictionary before it is installed.
+- **The same dictionary of several sources is listed once** (the newest); `dct catalog --every` lists all.
+- **Tercihler → Ek kaynaklar:** *Wikipedia ve Vikisözlük'ü ekle* with one click, *Kaynakları dene* says which one answers.
+- **Read the selected text aloud** from any program: Ctrl+Shift+F12 (Windows and macOS: copy it first). The language is found by the letters and by your dictionaries.
+
 ## [0.4.4] — 2026-12-26
 
 His words (2026-12-26): "dictz'i çok çok daha geliştir lütfen ve yeni versiyonu çıkaralım ama lütfen sürekli göçmesin."

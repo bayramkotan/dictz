@@ -439,11 +439,68 @@ class PreferencesDialog(_SettingsEditing, QDialog):
     def _add_page(self, title: str, settings: list[Setting]) -> None:
         page, lay = self._page_container(title)
         form, keys = self._build_form(settings)
+        if settings and settings[0].key.startswith("sources."):
+            lay.addWidget(self._sources_tools())
         lay.addLayout(form)
         lay.addStretch(1)
         self.page_keys.append(keys)
         self.stack.addWidget(page)
         QListWidgetItem(t(title), self.nav)
+
+    def _sources_tools(self) -> QWidget:
+        """Above the online sources (0.4.5): Wikipedia and Wiktionary with one
+        click, and "do they all answer?"."""
+        from ..core.i18n import current
+        from ..services import sources as src
+        from .threads import SafeThread
+
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 0, 0, 8)
+        row = QHBoxLayout()
+        add = QPushButton(t("Wikipedia ve Vikisözlük'ü ekle"))
+        add.setToolTip(t("Arayüzün dili ve İngilizce için"))
+        word = QLineEdit("water")
+        word.setMaximumWidth(140)
+        test = QPushButton(t("Kaynakları dene"))
+        for x in (add, word, test):
+            row.addWidget(x)
+        row.addStretch(1)
+        lay.addLayout(row)
+        said = QLabel("")
+        said.setWordWrap(True)
+        said.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(said)
+
+        def add_wikis() -> None:
+            self._set("sources.wikipedia", src.with_wikis(self.draft["sources.wikipedia"], [current(), "en"]))
+            self._load_editor("sources.wikipedia")
+
+        def ask() -> None:
+            all_, q, timeout = src.configured(self.draft), word.text().strip() or "water", float(self.draft["sources.timeout"])
+            if not all_:
+                said.setText(t("Henüz çevrimiçi kaynak yok."))
+                return
+
+            class Ask(SafeThread):
+                answered = Signal(str)
+
+                def run(self) -> None:
+                    from concurrent.futures import ThreadPoolExecutor
+
+                    with ThreadPoolExecutor(8) as pool:
+                        got = list(pool.map(lambda s: bool(src.fetch(s, q, timeout)), all_))
+                    self.answered.emit("\n".join(
+                        f"✓ {s.name}" if ok else f"✗ {s.name} — {t('yanıt yok')}" for s, ok in zip(all_, got, strict=True)))
+
+            said.setText(t("Okunuyor…"))
+            self._asking = Ask()
+            self._asking.answered.connect(said.setText)
+            self._asking.start()
+
+        add.clicked.connect(add_wikis)
+        test.clicked.connect(ask)
+        return w
 
     def _reset_page(self) -> None:
         i = self.stack.currentIndex()

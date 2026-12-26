@@ -852,10 +852,37 @@ impl DictzApp {
         self.say_text(&lang, &w, None)
     }
 
+    /// Read the text selected in any program aloud (0.4.5); where the
+    /// selection cannot be seen (Windows, macOS): the copied text.
+    fn read_selection(&mut self) {
+        let Some(text) = Services::selected_text() else {
+            self.set_status(tr("Okunacak metin yok: önce seçin ya da kopyalayın."), 4);
+            return;
+        };
+        let qm = &self.qm;
+        let langs_of = |w: &str| -> Vec<String> {
+            let found = qm.found_in(w);
+            found
+                .iter()
+                .filter_map(|d| qm.langs(d))
+                .map(|p| p.0)
+                .collect()
+        };
+        let mut lang = crate::voices::text_lang(&text, langs_of, &crate::i18n::current());
+        if lang.is_empty() {
+            lang = "en".into();
+        }
+        self.say_long(&lang, &text, None, 3000);
+    }
+
     /// Read `text` in `lang` (with `key` instead of the chosen voice).
     fn say_text(&mut self, lang: &str, text: &str, key: Option<String>) -> bool {
+        self.say_long(lang, text, key, 300)
+    }
+
+    fn say_long(&mut self, lang: &str, text: &str, key: Option<String>, limit: usize) -> bool {
         use crate::voices;
-        let text = voices::spoken_text(text, 300);
+        let text = voices::spoken_text(text, limit);
         if text.is_empty() {
             return false;
         }
@@ -1055,6 +1082,7 @@ impl DictzApp {
                         let on = !self.prefs.bool("scan.enabled");
                         self.set_scan(ctx, on);
                     }
+                    "read_selection" => self.read_selection(),
                     _ => self.popup_lookup(ctx, ""),
                 },
                 SvcEvent::Tray(a) => match a {

@@ -191,8 +191,18 @@ impl Catalog {
             .collect()
     }
 
-    /// Filtered, sorted.
-    pub fn search(&self, f: &Filter) -> Vec<Entry> {
+    /// Filtered, sorted; the same dictionary once, installed ones (`keep`)
+    /// always.
+    pub fn search(&self, f: &Filter, keep: impl Fn(&Entry) -> bool) -> Vec<Entry> {
+        let mut v = self.search_every(f);
+        let show = super::model::unique(&v.iter().collect::<Vec<_>>(), keep);
+        let mut show = show.into_iter();
+        v.retain(|_| show.next().unwrap_or(true));
+        v
+    }
+
+    /// Filtered, sorted; the same dictionary from every source.
+    pub fn search_every(&self, f: &Filter) -> Vec<Entry> {
         let mut v: Vec<Entry> = self
             .entries(false)
             .into_iter()

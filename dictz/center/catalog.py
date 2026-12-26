@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import adapters
-from .model import matches, sort_key
+from .model import matches, sort_key, unique
 from .net import Http
 from .sources import Sources, center_dir
 from .store import JsonFile
@@ -112,8 +112,10 @@ class Catalog:
         exact = [e for e in es if e["name"].lower() == low]
         return exact or [e for e in es if low in e["name"].lower()]
 
-    def search(self, **filters) -> list[dict]:
-        return sorted((e for e in self.entries() if matches(e, **filters)), key=sort_key)
+    def search(self, keep=(), every: bool = False, **filters) -> list[dict]:
+        """Filtered, sorted; the same dictionary once (``every``: from each source)."""
+        hits = [e for e in self.entries() if matches(e, **filters)]
+        return sorted(hits if every else unique(hits, keep), key=sort_key)
 
     def languages(self) -> tuple[list[str], list[str]]:
         """Source and target language codes in the catalog (for the filters)."""
