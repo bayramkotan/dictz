@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from dictz.center.net import is_host
 from dictz.cli import build_parser, is_bare_word, main
 from dictz.termio import keys
 
@@ -189,7 +190,8 @@ def test_online_sources(cli) -> None:
     assert "lightlight" not in cli("lookup", "--online", "light")[1]
     assert cli("online", "remove", "program", "Twice")[0] == 0
     cli("online", "for", "tr")
-    assert "https://tr.wiktionary.org" in cli("online")[1]
+    rows = cli("online")[1].split()
+    assert any(is_host(w, "tr.wiktionary.org") for w in rows)
 
 
 def test_the_language_of_a_text() -> None:

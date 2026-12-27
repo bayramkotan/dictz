@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+use crate::center::net::is_host;
 use crate::exchange::escape;
 use crate::media::{media_kind, MediaKind};
 
@@ -246,7 +247,7 @@ pub fn configured(s: &Settings) -> Vec<Source> {
 /// The MediaWiki API address for `word`.
 pub fn mediawiki_url(base: &str, word: &str) -> String {
     let q = quote(word, "");
-    if base.contains("wikipedia.org") {
+    if is_host(base, "wikipedia.org") {
         format!("{base}/api.php?action=query&prop=extracts&exintro=1&redirects=1&format=json&formatversion=2&titles={q}")
     } else {
         format!("{base}/api.php?action=parse&page={q}&prop=text&redirects=1&format=json&formatversion=2&disableeditsection=1&disablelimitreport=1")
@@ -324,7 +325,7 @@ pub fn parse_mediawiki(text: &str, base: &str) -> String {
     }
     let drop = rx(
         &DROP,
-        r#"(?is)<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->|<span class="mw-editsection".*?</span>"#,
+        r#"(?is)<script\b.*?</script\b[^>]*>|<style\b.*?</style\b[^>]*>|<!--.*?--!?>|<span class="mw-editsection".*?</span>"#,
     );
     let body = drop.replace_all(&body, "").trim().to_string();
     if body.is_empty() {
@@ -677,7 +678,7 @@ fn add_zip(path: &std::path::Path, files: &mut HashMap<String, Vec<SoundFile>>) 
     let Ok(z) = zip::ZipArchive::new(std::io::BufReader::new(f)) else {
         return;
     };
-    let mut names: Vec<String> = z.file_names().map(String::from).collect();
+    let mut names: Vec<String> = z.file_names().flatten().map(String::from).collect();
     names.sort();
     for n in names {
         let p = std::path::Path::new(&n);

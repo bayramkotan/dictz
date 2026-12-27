@@ -761,7 +761,7 @@ mod tray {
                 data: argb,
             }]
         }
-        fn activate(&mut self, _x: i32, _y: i32) {
+        fn activate(&mut self, _x: i32, _y: i32, _token: Option<String>) {
             (self.send)(Event::Tray(TrayAction::Toggle));
         }
         fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
@@ -769,14 +769,14 @@ mod tray {
             vec![
                 StandardItem {
                     label: crate::i18n::tr("Göster / gizle"),
-                    activate: Box::new(|t: &mut Self| (t.send)(Event::Tray(TrayAction::Toggle))),
+                    activate: Box::new(|t: &mut Self, _| (t.send)(Event::Tray(TrayAction::Toggle))),
                     ..Default::default()
                 }
                 .into(),
                 CheckmarkItem {
                     label: crate::i18n::tr("Tarama"),
                     checked: self.scan,
-                    activate: Box::new(|t: &mut Self| {
+                    activate: Box::new(|t: &mut Self, _| {
                         t.scan = !t.scan;
                         (t.send)(Event::Tray(TrayAction::Scan(t.scan)))
                     }),
@@ -785,7 +785,7 @@ mod tray {
                 .into(),
                 StandardItem {
                     label: crate::i18n::tr("Panodaki kelimeyi ara"),
-                    activate: Box::new(|t: &mut Self| {
+                    activate: Box::new(|t: &mut Self, _| {
                         (t.send)(Event::Tray(TrayAction::LookupClipboard))
                     }),
                     ..Default::default()
@@ -795,7 +795,7 @@ mod tray {
                 CheckmarkItem {
                     label: crate::i18n::tr("Sistem açılınca başlat"),
                     checked: self.autostart,
-                    activate: Box::new(|t: &mut Self| {
+                    activate: Box::new(|t: &mut Self, _| {
                         t.autostart = !t.autostart;
                         (t.send)(Event::Tray(TrayAction::Autostart(t.autostart)))
                     }),
@@ -804,7 +804,7 @@ mod tray {
                 .into(),
                 StandardItem {
                     label: crate::i18n::tr("Tercihler…"),
-                    activate: Box::new(|t: &mut Self| {
+                    activate: Box::new(|t: &mut Self, _| {
                         (t.send)(Event::Tray(TrayAction::Preferences))
                     }),
                     ..Default::default()
@@ -812,7 +812,7 @@ mod tray {
                 .into(),
                 StandardItem {
                     label: crate::i18n::tr("Çıkış"),
-                    activate: Box::new(|t: &mut Self| (t.send)(Event::Tray(TrayAction::Quit))),
+                    activate: Box::new(|t: &mut Self, _| (t.send)(Event::Tray(TrayAction::Quit))),
                     ..Default::default()
                 }
                 .into(),

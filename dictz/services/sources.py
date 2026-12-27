@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from urllib.parse import quote, unquote
 
+from ..center.net import is_host
 from ..core.media import media_kind
 
 WORD = "%GDWORD%"
@@ -119,7 +120,7 @@ def with_wikis(lines, langs: list[str]) -> list[str]:
 
 def mediawiki_url(base: str, word: str) -> str:
     q = quote(word, safe="")
-    if "wikipedia.org" in base:
+    if is_host(base, "wikipedia.org"):
         return (f"{base}/api.php?action=query&prop=extracts&exintro=1&redirects=1&format=json"
                 f"&formatversion=2&titles={q}")
     return (f"{base}/api.php?action=parse&page={q}&prop=text&redirects=1&format=json&formatversion=2"
@@ -144,7 +145,7 @@ def forvo_url(key: str, lang: str, word: str) -> str:
 
 # ------------------------------------------------------------------ answers
 
-_DROP = re.compile(r"<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->|<span class=\"mw-editsection\".*?</span>",
+_DROP = re.compile(r"<script\b.*?</script\b[^>]*>|<style\b.*?</style\b[^>]*>|<!--.*?--!?>|<span class=\"mw-editsection\".*?</span>",
                    re.S | re.I)
 
 

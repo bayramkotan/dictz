@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::sources::Source;
-use super::util::base64;
+use super::util::{base64, urljoin};
 
 /// A request failed; `status` is the HTTP status (0 = no answer).
 #[derive(Debug, Clone)]
@@ -114,6 +114,40 @@ pub fn local_path(url: &str) -> Option<std::path::PathBuf> {
     local_path_text(url, cfg!(windows)).map(std::path::PathBuf::from)
 }
 
+/// The host of an address, lower case; "" when there is none. A name that
+/// merely stands somewhere in an address is not its host.
+pub fn host_of(url: &str) -> String {
+    let Some((_, rest)) = url.trim().split_once("://") else {
+        return String::new();
+    };
+    let at = rest.split(['/', '?', '#', '\\']).next().unwrap_or("");
+    let at = at.rsplit('@').next().unwrap_or("");
+    let host = match at.strip_prefix('[') {
+        Some(v6) => v6.split(']').next().unwrap_or(""),
+        None => at.split(':').next().unwrap_or(""),
+    };
+    host.trim_end_matches('.').to_lowercase()
+}
+
+/// Is `url` an address of `name` or of a name under it (`en.wikipedia.org`
+/// of `wikipedia.org`)?
+pub fn is_host(url: &str, name: &str) -> bool {
+    let h = host_of(url);
+    h == name || h.strip_suffix(name).is_some_and(|p| p.ends_with('.'))
+}
+
+/// `https://host:port` of an address, to see whether a redirect leaves it.
+fn origin(url: &str) -> String {
+    let (scheme, rest) = url.split_once("://").unwrap_or(("", url));
+    let at = rest.split(['/', '?', '#', '\\']).next().unwrap_or("");
+    let at = at.rsplit('@').next().unwrap_or("");
+    format!("{scheme}://{at}").to_lowercase()
+}
+
+/// Headers that may follow a redirect to another server; everything else may
+/// be a source's sign-in.
+const KEEP: [&str; 3] = ["user-agent", "range", "accept"];
+
 /// Anything adapters can read through (tests answer from files).
 pub trait Fetch: Sync {
     /// `method url` with headers; the body.
@@ -155,6 +189,7 @@ impl Http {
         let mut b = crate::tls::agent_builder()
             .timeout_connect(Duration::from_secs_f64(timeout.max(1.0)))
             .timeout_read(Duration::from_secs_f64(timeout.max(1.0)))
+            .redirects(0) // followed by `send`
             .user_agent(&user_agent());
         let p = proxy.trim();
         if p == "none" {
@@ -179,16 +214,75 @@ impl Http {
         self
     }
 
-    fn req(&self, method: &str, url: &str, headers: &[(String, String)]) -> ureq::Request {
+    /// One request with its redirects. ureq follows them itself too, but it
+    /// carries every header except `Authorization` to the next server; a
+    /// source may sign in with a header of another name.
+    fn send(
+        &self,
+        method: &str,
+        url: &str,
+        body: Option<&[u8]>,
+        headers: &[(String, String)],
+    ) -> Result<ureq::Response, Box<ureq::Error>> {
+        let mut method = method.to_string();
+        let mut url = url.to_string();
+        let mut body = body;
+        let mut own = true;
+        for _ in 0..8 {
+            let r = self.req(&method, &url, headers, own);
+            let resp = match body {
+                Some(b) => r.send_bytes(b),
+                None => r.call(),
+            }?;
+            let status = resp.status();
+            let Some(next) = resp.header("location").map(|l| urljoin(&url, l)) else {
+                return Ok(resp);
+            };
+            let simple = matches!(method.as_str(), "GET" | "HEAD");
+            match status {
+                301..=303 => {
+                    if !simple {
+                        method = "GET".into();
+                    }
+                    body = None;
+                }
+                307 | 308 if simple => {}
+                _ => return Ok(resp),
+            }
+            own = own && origin(&next) == origin(&url);
+            url = next;
+        }
+        // the ninth address: an answer, or the server sends us in circles
+        let resp = self.req(&method, &url, headers, own).call()?;
+        match resp.status() {
+            code @ 300..=399 => Err(Box::new(ureq::Error::Status(code, resp))),
+            _ => Ok(resp),
+        }
+    }
+
+    fn req(
+        &self,
+        method: &str,
+        url: &str,
+        headers: &[(String, String)],
+        own: bool,
+    ) -> ureq::Request {
         let mut r = self.agent.request(method, url);
         let mut has_auth = false;
         for (k, v) in self.headers.iter().chain(headers.iter()) {
+            if !own && !KEEP.contains(&k.to_lowercase().as_str()) {
+                continue; // another server: no sign-in
+            }
             if k.eq_ignore_ascii_case("authorization") {
                 has_auth = true;
             }
             r = r.set(k, v);
         }
-        if url.contains("api.github.com") && !has_auth {
+        // only GitHub itself gets it, and only over https
+        if url.to_lowercase().starts_with("https://")
+            && host_of(url) == "api.github.com"
+            && !has_auth
+        {
             if let Ok(t) = std::env::var("GITHUB_TOKEN") {
                 if !t.is_empty() {
                     r = r.set("Authorization", &format!("Bearer {}", t)); // more requests per hour
@@ -221,7 +315,7 @@ impl Http {
         if have > 0 {
             h.push(("Range".into(), format!("bytes={}-", have)));
         }
-        let resp = match self.req("GET", url, &h).call() {
+        let resp = match self.send("GET", url, None, &h).map_err(|e| *e) {
             Ok(r) => r,
             Err(ureq::Error::Status(416, _)) if have > 0 => return Ok(have),
             Err(ureq::Error::Status(code, r)) => {
@@ -295,12 +389,7 @@ impl Fetch for Http {
                 status: 0,
             });
         }
-        let r = self.req(method, url, headers);
-        let res = match body {
-            Some(b) => r.send_bytes(b),
-            None => r.call(),
-        };
-        match res {
+        match self.send(method, url, body, headers).map_err(|e| *e) {
             Ok(resp) => {
                 let mut out = Vec::new();
                 resp.into_reader()

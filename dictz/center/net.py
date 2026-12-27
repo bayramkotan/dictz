@@ -95,12 +95,50 @@ def pause(got: int, seconds: float, limit: int) -> float:
     return max(0.0, got / (limit * 1024) - seconds) if limit > 0 else 0.0
 
 
+def host_of(url: str) -> str:
+    """The host of an address, lower case; '' when there is none. A name that
+    merely stands somewhere in an address is not its host."""
+    from urllib.parse import urlsplit
+
+    try:
+        return (urlsplit(url.strip()).hostname or "").rstrip(".").lower()
+    except ValueError:
+        return ""
+
+
+def is_host(url: str, name: str) -> bool:
+    """Is ``url`` an address of ``name`` or of a name under it
+    (``en.wikipedia.org`` of ``wikipedia.org``)?"""
+    h = host_of(url)
+    return h == name or h.endswith("." + name)
+
+
+class _Redirects(urllib.request.HTTPRedirectHandler):
+    """A source's sign-in is not carried to another server: every header but
+    the harmless ones is dropped when a redirect changes the host, the port
+    or goes from https to http."""
+
+    KEEP = ("user-agent", "range", "accept")
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        from urllib.parse import urlsplit
+
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            a, b = urlsplit(req.full_url), urlsplit(new.full_url)
+            if (a.scheme, a.netloc.lower()) != (b.scheme, b.netloc.lower()):
+                for k in list(new.headers):
+                    if k.lower() not in self.KEEP:
+                        del new.headers[k]
+        return new
+
+
 class Http:
     def __init__(self, timeout: float = 30.0, proxy: str = "", headers: dict | None = None, limit: int = 0):
         self.timeout = timeout
         self.limit = limit  # KB per second and download, 0 = none (0.4.4)
         self.headers = headers or {}
-        handlers: list = []
+        handlers: list = [_Redirects()]
         if proxy == "none":
             handlers.append(urllib.request.ProxyHandler({}))
         elif proxy:
@@ -109,7 +147,8 @@ class Http:
 
     def _req(self, method: str, url: str, body: bytes | None, headers: dict | None) -> urllib.request.Request:
         h = {"User-Agent": USER_AGENT, **self.headers, **(headers or {})}
-        if "api.github.com" in url and os.environ.get("GITHUB_TOKEN") and "Authorization" not in h:
+        # only GitHub itself gets it, and only over https
+        if url.lower().startswith("https://") and host_of(url) == "api.github.com" and os.environ.get("GITHUB_TOKEN") and "Authorization" not in h:
             h["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]  # more requests per hour
         return urllib.request.Request(url, data=body, headers=h, method=method)
 

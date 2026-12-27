@@ -266,7 +266,7 @@ impl MediaResolver {
             let archive = zip::ZipArchive::new(file).ok()?;
             let mut lower = HashMap::new();
             let mut base = HashMap::new();
-            for n in archive.file_names() {
+            for n in archive.file_names().flatten() {
                 let l = n.to_lowercase();
                 let b = l.rsplit('/').next().unwrap_or(&l).to_string();
                 base.entry(b).or_insert_with(|| n.to_string());

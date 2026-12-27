@@ -187,7 +187,9 @@ fn extract_binary(archive: &[u8], name: &str) -> Result<Vec<u8>, String> {
             zip::ZipArchive::new(std::io::Cursor::new(archive)).map_err(|e| e.to_string())?;
         for i in 0..z.len() {
             let mut f = z.by_index(i).map_err(|e| e.to_string())?;
-            if f.name().rsplit('/').next() == Some(exe_name) {
+            if f.name()
+                .is_ok_and(|n| n.rsplit('/').next() == Some(exe_name))
+            {
                 let mut out = Vec::new();
                 f.read_to_end(&mut out).map_err(|e| e.to_string())?;
                 return Ok(out);

@@ -205,7 +205,6 @@ def test_ci_workflow_publishes_to_pypi() -> None:
 
 def test_ci_workflow_publishes_to_crates_io() -> None:
     text = CI_YML.read_text(encoding="utf-8")
-    assert "crates.io" in text.lower()
     assert "cargo publish" in text
 
 

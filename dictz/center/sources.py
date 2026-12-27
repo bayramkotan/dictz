@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from . import CENTER_DIR
+from .net import is_host
 from .store import JsonFile
 
 TYPES = ("dictz-catalog", "freedict", "github-releases", "github-folder", "http-index", "webdav",
@@ -155,17 +156,17 @@ def guess_type(url: str) -> str:
         return "freedict"
     if u.endswith(".json"):
         return "dictz-catalog"
-    if "github.com/" in u and "/releases" in u:
-        return "github-releases"
-    if "github.com/" in u:
-        return "github-folder"
+    # a pasted address may come without its https://
+    at = u if "://" in u else "https://" + u
+    if is_host(at, "github.com"):
+        return "github-releases" if "/releases" in u else "github-folder"
     if "/index.php/s/" in u or "/s/" in u and "cloud" in u:
         return "nextcloud-share"
-    if "/catalog/v2/entries" in u or "library.kiwix.org" in u:
+    if "/catalog/v2/entries" in u or is_host(at, "library.kiwix.org"):
         return "kiwix"
-    if "archive.org" in u:
+    if is_host(at, "archive.org"):
         return "archive-org"
-    if "t.me/" in u:
+    if is_host(at, "t.me"):
         return "telegram"
     if u.startswith(("webdav://", "webdavs://")) or "/remote.php/dav" in u:
         return "webdav"

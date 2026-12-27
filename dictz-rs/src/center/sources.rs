@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use regex::Regex;
 use serde_json::{json, Map, Value};
 
+use super::net::is_host;
 use super::store::JsonFile;
 use super::CENTER_DIR;
 
@@ -228,21 +229,29 @@ pub fn builtin() -> Vec<Source> {
 /// The type a pasted address most likely is.
 pub fn guess_type(url: &str) -> &'static str {
     let u = url.trim().to_lowercase();
+    // a pasted address may come without its https://
+    let at = if u.contains("://") {
+        u.clone()
+    } else {
+        format!("https://{u}")
+    };
     if u.ends_with("freedict-database.json") {
         "freedict"
     } else if u.ends_with(".json") {
         "dictz-catalog"
-    } else if u.contains("github.com/") && u.contains("/releases") {
-        "github-releases"
-    } else if u.contains("github.com/") {
-        "github-folder"
+    } else if is_host(&at, "github.com") {
+        if u.contains("/releases") {
+            "github-releases"
+        } else {
+            "github-folder"
+        }
     } else if u.contains("/index.php/s/") || (u.contains("/s/") && u.contains("cloud")) {
         "nextcloud-share"
-    } else if u.contains("/catalog/v2/entries") || u.contains("library.kiwix.org") {
+    } else if u.contains("/catalog/v2/entries") || is_host(&at, "library.kiwix.org") {
         "kiwix"
-    } else if u.contains("archive.org") {
+    } else if is_host(&at, "archive.org") {
         "archive-org"
-    } else if u.contains("t.me/") {
+    } else if is_host(&at, "t.me") {
         "telegram"
     } else if u.starts_with("webdav://")
         || u.starts_with("webdavs://")
@@ -555,7 +564,7 @@ impl Sources {
             }
             Self::put(o, &rows);
         });
-        self.set_secret(id, "", "");
+        self.forget_secret(id);
         found
     }
 
@@ -605,33 +614,40 @@ impl Sources {
         let pw = std::env::var(format!("{}_PASSWORD", env)).unwrap_or_else(|_| {
             rec.get("password")
                 .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string()
+                .map(String::from)
+                .unwrap_or_default()
         });
         let tok = std::env::var(format!("{}_TOKEN", env)).unwrap_or_else(|_| {
             rec.get("token")
                 .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string()
+                .map(String::from)
+                .unwrap_or_default()
         });
         (pw, tok)
     }
 
+    /// Forget a source's password and token.
+    pub fn forget_secret(&self, id: &str) {
+        if self.secrets.path.exists() {
+            let _ = self.secrets.update(|d| {
+                if let Some(o) = d.as_object_mut() {
+                    o.remove(id);
+                }
+            });
+        }
+    }
+
     /// Keep (or, both empty, forget) a source's password / token.
     pub fn set_secret(&self, id: &str, password: &str, token: &str) {
-        if password.is_empty() && token.is_empty() && !self.secrets.path.exists() {
-            return;
+        if password.is_empty() && token.is_empty() {
+            return self.forget_secret(id);
         }
         let _ = self.secrets.update(|d| {
             if !d.is_object() {
                 *d = json!({});
             }
             let o = d.as_object_mut().expect("object");
-            if password.is_empty() && token.is_empty() {
-                o.remove(id);
-            } else {
-                o.insert(id.into(), json!({"password": password, "token": token}));
-            }
+            o.insert(id.into(), json!({"password": password, "token": token}));
         });
         #[cfg(unix)]
         {

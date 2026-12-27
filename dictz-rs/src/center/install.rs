@@ -243,7 +243,7 @@ pub fn unpack(archive: &Path, kind: &str, dest: &Path) -> Result<Vec<PathBuf>, I
                 if f.is_dir() {
                     continue;
                 }
-                let Some(t) = safe_target(dest, f.name()) else {
+                let Some(t) = f.name().ok().and_then(|n| safe_target(dest, &n)) else {
                     continue;
                 };
                 copy_out(&mut f, &t).map_err(|e| err(e.to_string()))?;

@@ -212,7 +212,7 @@ pub fn article_html(text: &str) -> String {
     };
     let drop = rx(
         &DROP,
-        r"(?is)<!doctype[^>]*>|<\?xml[^>]*>|</?(?:html|body)\b[^>]*>|<head\b.*?</head\s*>|<script\b.*?</script\s*>|<(?:link|meta)\b[^>]*>",
+        r"(?is)<!doctype[^>]*>|<\?xml[^>]*>|</?(?:html|body)\b[^>]*>|<head\b.*?</head\s*>|<script\b.*?</script\b[^>]*>|<(?:link|meta)\b[^>]*>",
     );
     let link = rx(&REF, r#"(?is)(<[^<>]*?\s)(href|src)=("([^"]*)"|'([^']*)')"#);
     let keep = rx(&KEEP, r"^(?:[a-zA-Z][\w+.-]*:|#|//|$)");

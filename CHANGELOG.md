@@ -25,6 +25,13 @@ His words (2026-12-26): "yapabildiklerinin hepsini yap. CLI'yi çok geliştir."
 - **Tercihler → Ek kaynaklar:** *Wikipedia ve Vikisözlük'ü ekle* with one click, *Kaynakları dene* says which one answers.
 - **Read the selected text aloud** from any program: Ctrl+Shift+F12 (Windows and macOS: copy it first). The language is found by the letters and by your dictionaries.
 
+### Security (both editions)
+- **`GITHUB_TOKEN` goes to `https://api.github.com` only.** Before, any address with that name somewhere in it got the token.
+- **A source's sign-in stays with its server:** when a download is redirected to another server, the password, token or key is not sent along.
+- The kind of a pasted address, and Wikipedia addresses, go by the host, not by a name somewhere in the address.
+- Scripts and styles are also removed from articles when their end tag is written unusually (`</script foo>`).
+- Rust libraries with known holes replaced: zip 9, SQLite (rusqlite 0.44), ruzstd 0.9, zbus 6 (ksni 0.4, rfd 0.17), url, serde_json; the unused glib / GTK are gone (tray-icon 0.24).
+
 ## [0.4.4] — 2026-12-26
 
 His words (2026-12-26): "dictz'i çok çok daha geliştir lütfen ve yeni versiyonu çıkaralım ama lütfen sürekli göçmesin."

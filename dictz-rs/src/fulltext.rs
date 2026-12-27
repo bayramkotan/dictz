@@ -58,7 +58,7 @@ pub fn index_text(definition: &str) -> String {
         return split_cjk(&crate::html::decode_entities(definition));
     }
     let drop = DROP.get_or_init(|| {
-        Regex::new(r"(?is)<script\b.*?</script\s*>|<style\b.*?</style\s*>").expect("regex")
+        Regex::new(r"(?is)<script\b.*?</script\b[^>]*>|<style\b.*?</style\b[^>]*>").expect("regex")
     });
     let inline = INLINE.get_or_init(|| {
         Regex::new(

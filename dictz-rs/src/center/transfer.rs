@@ -303,7 +303,8 @@ pub fn import_setup(
     let mut res = ImportResult::default();
     let mut moved: HashMap<String, String> = HashMap::new();
     let mut z = zip::ZipArchive::new(fs::File::open(zip_path).map_err(zerr)?).map_err(zerr)?;
-    let names: std::collections::HashSet<String> = z.file_names().map(String::from).collect();
+    let names: std::collections::HashSet<String> =
+        z.file_names().flatten().map(String::from).collect();
     if want("files") {
         let dest_root = data_dir.join("dictionaries").join("imported");
         for item in manifest["dictionaries"]

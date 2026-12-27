@@ -38,6 +38,14 @@ fn fixtures() -> (Vec<dictz::center::sources::Source>, FileFetch) {
     (sources, FileFetch { map })
 }
 
+/// A password for one test, another one every time.
+fn made_up() -> String {
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    format!("p{:x}", t.as_nanos())
+}
+
 struct Tmp(PathBuf);
 impl Tmp {
     fn new(tag: &str) -> Self {
@@ -60,8 +68,9 @@ fn adapters_match_the_python_golden_file() {
         &std::fs::read_to_string(root().join("parity/center_golden.json")).unwrap(),
     )
     .unwrap();
+    let nobody = String::new(); // no sign-in
     for s in &sources {
-        let got: Vec<Value> = adapters::read(s, &http, "", "")
+        let got: Vec<Value> = adapters::read(s, &http, &nobody, &nobody)
             .unwrap()
             .iter()
             .map(Entry::to_value)
@@ -131,11 +140,12 @@ fn sources_file() {
     s.set_default("my-server");
     assert_eq!(s.default_id(), "my-server");
     assert_eq!(s.all()[0].id, "my-server");
-    s.set_secret("my-server", "pw", "");
-    assert_eq!(s.secret("my-server"), ("pw".to_string(), String::new()));
+    let pw = made_up();
+    s.set_secret("my-server", &pw, "");
+    assert_eq!(s.secret("my-server"), (pw.clone(), String::new()));
     let out = t.0.join("list.json");
     assert_eq!(s.export(&out, false).unwrap(), 2);
-    assert!(!std::fs::read_to_string(&out).unwrap().contains("pw\""));
+    assert!(!std::fs::read_to_string(&out).unwrap().contains(&pw));
     s.reset();
     assert!(s.get("huzheng").is_some() && s.get("my-server").is_some());
 }
@@ -248,7 +258,8 @@ fn setup_archive_round_trip() {
     let a = t.0.join("a");
     std::fs::create_dir_all(&a).unwrap();
     Sources::new(&a).add(&json!({"name": "Mine", "url": "https://me.example/c.json"}));
-    Sources::new(&a).set_secret("mine", "secret-pw", "");
+    let pw = made_up();
+    Sources::new(&a).set_secret("mine", &pw, "");
     let out = t.0.join("s.zip");
     let m = transfer::export_setup(
         &out,
@@ -263,7 +274,7 @@ fn setup_archive_round_trip() {
     )
     .unwrap();
     assert_eq!(m["dictz-setup"], 1);
-    assert!(!String::from_utf8_lossy(&std::fs::read(&out).unwrap()).contains("secret-pw"));
+    assert!(!String::from_utf8_lossy(&std::fs::read(&out).unwrap()).contains(&pw));
     let b = t.0.join("b");
     let res = transfer::import_setup(&out, &b, false, transfer::PARTS).unwrap();
     assert!(res.sources >= 1);
@@ -514,4 +525,90 @@ fn preview_leaves_nothing_behind() {
     assert!(!dictz::center::sources::center_dir(&data)
         .join("preview")
         .exists());
+}
+
+#[test]
+fn address_type_goes_by_the_host() {
+    for (url, kind) in [
+        ("https://github.com/a/b", "github-folder"),
+        ("github.com/a/b/releases", "github-releases"),
+        ("https://www.github.com/a/b", "github-folder"),
+        ("https://evil.example/github.com/a", "http-index"),
+        ("https://github.com.evil.example/a", "http-index"),
+        ("https://notgithub.com/a", "http-index"),
+        ("https://ia800.us.archive.org/x/", "archive-org"),
+        ("https://x.example/?archive.org", "http-index"),
+        ("https://t.me/dicts", "telegram"),
+        ("https://at.me/dicts", "http-index"),
+        ("https://library.kiwix.org/", "kiwix"),
+        ("https://user@github.com:443/a/b", "github-folder"),
+    ] {
+        assert_eq!(dictz::center::sources::guess_type(url), kind, "{url}");
+    }
+}
+
+/// A little web server: `answer(path)` = where to redirect ("" = "ok"); what
+/// it was asked with, lower case, is in the list.
+fn server(
+    answer: impl Fn(&str) -> String + Send + 'static,
+) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    use std::io::{Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = seen.clone();
+    std::thread::spawn(move || {
+        for c in l.incoming() {
+            let Ok(mut c) = c else { continue };
+            let (mut got, mut b) = (Vec::new(), [0u8; 1024]);
+            while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                match c.read(&mut b) {
+                    Ok(n) if n > 0 => got.extend_from_slice(&b[..n]),
+                    _ => break,
+                }
+            }
+            let text = String::from_utf8_lossy(&got).to_lowercase();
+            let to = answer(text.split(' ').nth(1).unwrap_or(""));
+            log.lock().unwrap().push(text);
+            let head = if to.is_empty() {
+                "HTTP/1.1 200 OK\r\n".to_string()
+            } else {
+                format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\n")
+            };
+            let _ = write!(c, "{head}Content-Length: 2\r\nConnection: close\r\n\r\nok");
+        }
+    });
+    (url, seen)
+}
+
+#[test]
+fn sign_in_stays_with_its_server() {
+    use dictz::center::net::{Fetch, Http};
+    let (url2, seen2) = server(|_| String::new());
+    let away = format!("{url2}/x");
+    let (url1, seen1) = server(move |p| match p {
+        "/here" => "/there".into(),
+        "/away" => away.clone(),
+        "/round" => "/round".into(),
+        _ => String::new(),
+    });
+    let http = Http::new(5.0, "none");
+    let h = [
+        ("X-Api-Key".to_string(), "k".to_string()),
+        ("Authorization".to_string(), "Basic x".to_string()),
+    ];
+    assert_eq!(http.get(&format!("{url1}/here"), &h).unwrap(), b"ok");
+    {
+        let s = seen1.lock().unwrap();
+        assert_eq!(s.len(), 2);
+        assert!(s.iter().all(|t| t.contains("x-api-key: k")), "{s:?}");
+    }
+    assert_eq!(http.get(&format!("{url1}/away"), &h).unwrap(), b"ok");
+    {
+        let s = seen2.lock().unwrap();
+        assert!(!s[0].contains("x-api-key") && !s[0].contains("authorization"));
+        assert!(s[0].contains("user-agent: dictz/"), "{s:?}");
+    }
+    // a circle ends with an error, not in an endless loop or a false "ok"
+    assert!(http.get(&format!("{url1}/round"), &h).is_err());
 }

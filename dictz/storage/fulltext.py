@@ -36,7 +36,7 @@ NEAR = 10  # words between, at most, in mode "near"
 OPEN, CLOSE = "\x02", "\x03"  # around the found words in a snippet
 _TOKENS = "tokenize='unicode61 remove_diacritics 2'"
 
-_DROP = re.compile(r"<script\b.*?</script\s*>|<style\b.*?</style\s*>", re.IGNORECASE | re.DOTALL)
+_DROP = re.compile(r"<script\b.*?</script\b[^>]*>|<style\b.*?</style\b[^>]*>", re.IGNORECASE | re.DOTALL)
 _INLINE = re.compile(r"</?(?:b|i|u|em|strong|font|span|sub|sup|a|small|big|c|k|tt|s)(?:\s[^>]*)?>", re.IGNORECASE)
 _TAG = re.compile(r"<[^>]*>")
 

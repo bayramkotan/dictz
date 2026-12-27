@@ -97,7 +97,7 @@ class SlobFile:
 
 
 _DROP = re.compile(r"<!doctype[^>]*>|<\?xml[^>]*>|</?(?:html|body)\b[^>]*>|<head\b.*?</head\s*>|"
-                   r"<script\b.*?</script\s*>|<(?:link|meta)\b[^>]*>", re.I | re.S)
+                   r"<script\b.*?</script\b[^>]*>|<(?:link|meta)\b[^>]*>", re.I | re.S)
 _REF = re.compile(r"""(<[^<>]*?\s)(href|src)=("([^"]*)"|'([^']*)')""", re.I | re.S)
 
 

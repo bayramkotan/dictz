@@ -414,3 +414,65 @@ def test_unpack_rar_without_a_tool_says_what_to_install(tmp_path: Path, monkeypa
     arch.write_bytes(b"Rar!\x1a\x07\x00")
     with pytest.raises(install.InstallError, match="7-Zip"):
         unpack(arch, "rar", tmp_path / "out")
+
+
+HOSTS = [("https://github.com/a/b", "github-folder"), ("github.com/a/b/releases", "github-releases"),
+         ("https://www.github.com/a/b", "github-folder"), ("https://evil.example/github.com/a", "http-index"),
+         ("https://github.com.evil.example/a", "http-index"), ("https://notgithub.com/a", "http-index"),
+         ("https://ia800.us.archive.org/x/", "archive-org"), ("https://x.example/?archive.org", "http-index"),
+         ("https://t.me/dicts", "telegram"), ("https://at.me/dicts", "http-index"),
+         ("https://library.kiwix.org/", "kiwix"), ("https://user@github.com:443/a/b", "github-folder")]
+
+
+@pytest.mark.parametrize(("url", "kind"), HOSTS)
+def test_address_type_goes_by_the_host(url: str, kind: str) -> None:
+    assert guess_type(url) == kind
+
+
+def _server(answer):
+    """A little web server; what it was asked with is in ``seen``."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    seen: list[dict[str, str]] = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen.append({k.lower(): v for k, v in self.headers.items()})
+            to = answer(self.path)
+            self.send_response(302 if to else 200)
+            if to:
+                self.send_header("Location", to)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"ok")
+
+        def log_message(self, *a) -> None:
+            pass
+
+    s = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s, seen, f"http://127.0.0.1:{s.server_port}"
+
+
+def test_sign_in_stays_with_its_server(monkeypatch) -> None:
+    from dictz.center.net import Http
+
+    monkeypatch.setenv("GITHUB_TOKEN", "tok")
+    other, seen2, url2 = _server(lambda p: "")
+    first, seen1, url1 = _server(lambda p: {"/here": "/there", "/away": url2 + "/x"}.get(p, ""))
+    try:
+        h = {"X-Api-Key": "k", "Authorization": "Basic x"}
+        assert Http(5, "none").get(url1 + "/here", h) == b"ok"
+        assert [s.get("x-api-key") for s in seen1] == ["k", "k"]  # the same server: kept
+        assert Http(5, "none").get(url1 + "/away", h) == b"ok"
+        assert "x-api-key" not in seen2[0] and "authorization" not in seen2[0]
+        assert seen2[0]["user-agent"].startswith("dictz/")
+        # GITHUB_TOKEN is for GitHub, not for an address that only names it
+        Http(5, "none").get(url2 + "/?api.github.com")
+        assert "authorization" not in seen2[1]
+    finally:
+        first.shutdown()
+        other.shutdown()
+        first.server_close()
+        other.server_close()
