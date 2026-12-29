@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.5] — 2026-12-29
+
 ### Your days in a row (both editions and the terminal)
 His words (2026-12-29): "dictz'i ve dictz mobile'ı Duolingo'daki gibi seriler yapmak istiyorum … gizli kalmış gibi. Bunu düzeni bozmadan belirtmemiz gerekiyor."
 
