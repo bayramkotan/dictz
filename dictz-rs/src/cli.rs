@@ -113,6 +113,10 @@ pub const COMMANDS: &[(&str, &str)] = &[
         "learn words by topic: 28 languages, lessons, days in a row",
     ),
     (
+        "streak",
+        "your days in a row: calendar, savers, today's tasks",
+    ),
+    (
         "view",
         "how one dictionary's articles look: folded, pictures, size, font, a note",
     ),

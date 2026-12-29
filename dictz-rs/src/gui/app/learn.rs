@@ -4,7 +4,7 @@
 //! one thing at a time. Keys: 1 … 4 choose, letters spell, Enter goes on,
 //! Esc goes back. The course and the progress are in [`crate::course`].
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Read;
 
 use eframe::egui::{
@@ -14,6 +14,10 @@ use eframe::egui::{
 use super::DictzApp;
 use crate::course::{self, Ask, Dice, Progress, Step, Unit, Word};
 use crate::i18n::{current, tr, tr_args, visual_ltr};
+use crate::streak::Event;
+
+#[path = "today.rs"]
+mod today;
 
 const HUES: [Color32; 7] = [
     Color32::from_rgb(0x3b, 0x6c, 0xf6),
@@ -51,11 +55,15 @@ impl Pictures {
                 let mut data = Vec::new();
                 zip::ZipArchive::new(zip)
                     .ok()?
-                    .by_name(pic)
+                    .by_name(pic.trim_end_matches('~'))
                     .ok()?
                     .read_to_end(&mut data)
                     .ok()?;
-                let img = image::load_from_memory(&data).ok()?.to_rgba8();
+                let mut img = image::load_from_memory(&data).ok()?;
+                if pic.ends_with('~') {
+                    img = img.grayscale();
+                }
+                let img = img.to_rgba8();
                 let size = [img.width() as usize, img.height() as usize];
                 Some(
                     ctx.load_texture(
@@ -79,6 +87,9 @@ enum Page {
     End,
     /// A card of the favourites (0.4.4).
     Card,
+    /// The day just done, and "Serim" (0.4.5, today.rs).
+    Day,
+    Row,
 }
 
 /// The answer to the open step.
@@ -125,6 +136,18 @@ pub(super) struct Learn {
     /// The back of the card, once it is turned.
     back: Option<String>,
     turn: bool,
+    /// Today (0.4.5): its number, when it was looked at, the words looked up
+    /// that come next, the parts of today's lesson still to play and what the
+    /// day brought.
+    today: i64,
+    checked: f64,
+    loaded: bool,
+    looked: Vec<String>,
+    explained: HashMap<String, bool>,
+    deck_looked: bool,
+    parts: VecDeque<today::Part>,
+    in_today: bool,
+    event: Option<Event>,
 }
 
 /// How a chunky button looks.
@@ -368,17 +391,19 @@ impl Learn {
                     .on_hover_text(tr("öğrenildi"));
                 let (r, _) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::hover());
                 star(ui.painter(), r.center(), 7.5, GOLD);
-                ui.add_space(12.0);
-                ui.label(t(p.streak_now().to_string()))
-                    .on_hover_text(tr("gün üst üste"));
-                let (r, _) = ui.allocate_exact_size(vec2(20.0, 20.0), Sense::hover());
-                self.paint(ui, "1f525", r, false);
             });
         });
         ui.add_space(4.0);
         let lang = self.lang().to_string();
         let due = self.progress.due(&lang);
-        if !due.is_empty() {
+        let done = self.standing().1;
+        self.today_card(ui, &due);
+        if self.page != Page::Topics {
+            return;
+        }
+        ui.add_space(2.0);
+        // else they are in today's lesson
+        if !due.is_empty() && done {
             let text = format!(
                 "{} · {}",
                 tr("Tekrar zamanı"),
@@ -399,7 +424,7 @@ impl Learn {
                 return;
             }
         }
-        if !self.mine.is_empty() {
+        if !self.mine.is_empty() && done {
             let text = format!(
                 "{} · {}",
                 tr("Favorilerinden kartlar"),
@@ -418,6 +443,7 @@ impl Learn {
             ) {
                 self.deck = self.mine.iter().take(20).cloned().collect();
                 self.deck_all = self.deck.len();
+                self.deck_looked = false;
                 self.back = None;
                 self.page = Page::Card;
                 return;
@@ -548,6 +574,7 @@ impl Learn {
             }
         });
         if leave {
+            self.parts.clear();
             self.end_cards();
             return;
         }
@@ -607,6 +634,9 @@ impl Learn {
         }
         if let Some(k) = known {
             self.progress.grade("*", &word, k);
+            if self.deck_looked {
+                self.progress.looked_up();
+            }
             self.deck.remove(0);
             self.back = None;
             if self.deck.is_empty() {
@@ -616,13 +646,12 @@ impl Learn {
     }
 
     fn end_cards(&mut self) {
-        let _ = self.progress.save();
         self.deck.clear();
         self.back = None;
-        self.mine_known = false; // the window asks again
         self.mine.clear();
-        self.scroll = true;
-        self.page = Page::Topics;
+        self.unit = None;
+        self.over(false);
+        self.go_on();
     }
 
     // ------------------------------------------------------------ a topic
@@ -776,16 +805,6 @@ impl Learn {
         self.start(steps, seed);
     }
 
-    fn leave(&mut self) {
-        let _ = self.progress.save();
-        self.steps.clear();
-        self.page = if self.unit.is_some() {
-            Page::Topic
-        } else {
-            Page::Topics
-        };
-    }
-
     fn next(&mut self) {
         self.at += 1;
         if self.at < self.steps.len() {
@@ -798,7 +817,7 @@ impl Learn {
             self.progress
                 .finish(&lang, &course::load().units[i].id, self.lesson, stars);
         }
-        let _ = self.progress.save();
+        self.over(self.unit.is_some());
         self.page = Page::End;
     }
 
@@ -987,7 +1006,7 @@ impl Learn {
             }
         });
         if leave {
-            self.leave();
+            self.stop();
             return;
         }
         let s = self.steps[self.at].clone();
@@ -1324,7 +1343,7 @@ impl Learn {
             };
             let w = ui.available_width();
             if self.chunky(ui, vec2(w, 48.0), look) || enter {
-                self.leave();
+                self.go_on();
             }
         });
     }
@@ -1348,6 +1367,9 @@ impl DictzApp {
         let l = &mut self.learn;
         if !l.open {
             l.progress = Progress::load(Some(&self.data_dir));
+            l.loaded = true;
+            l.today = course::today();
+            l.steps.clear();
             if !course::load().has(&l.progress.lang) {
                 l.progress.lang = if current() == "en" { "de" } else { "en" }.into();
             }
@@ -1375,6 +1397,31 @@ impl DictzApp {
             .and_then(|h| h.favorites(100_000).ok())
             .unwrap_or_default();
         self.learn.progress.due_words("*", &words, course::now())
+    }
+
+    /// The next words looked up, five at most, that a dictionary explains.
+    fn looked_due(&mut self) -> Vec<String> {
+        let items = self
+            .history
+            .as_ref()
+            .and_then(|h| h.history_items(300).ok())
+            .unwrap_or_default();
+        let words = self.learn.progress.looked_words(&items, course::now());
+        let mut out = Vec::new();
+        for w in words.into_iter().take(15) {
+            let known = self.learn.explained.get(&w).copied().unwrap_or_else(|| {
+                let found = !self.search_with_fallback(&w, None).0.is_empty();
+                self.learn.explained.insert(w.clone(), found);
+                found
+            });
+            if known {
+                out.push(w);
+            }
+            if out.len() == 5 {
+                break;
+            }
+        }
+        out
     }
 
     /// The back of a favourite's card: your note, then the articles as text.
@@ -1440,6 +1487,8 @@ impl DictzApp {
                     Page::Topic => l.topic(ui, &mut asked),
                     Page::End => l.end(ui, &mut asked),
                     Page::Card => l.card(ui),
+                    Page::Day => l.celebrate(ui),
+                    Page::Row => l.row_page(ui),
                     Page::Lesson => {
                         let s = l.steps[l.at].clone();
                         if !l.step.heard && matches!(s.ask, Ask::Meet | Ask::Listen) {
@@ -1465,8 +1514,16 @@ impl DictzApp {
             match self.learn.page {
                 Page::Topics => open = false,
                 Page::Topic => self.learn.page = Page::Topics,
-                Page::Card => self.learn.end_cards(),
-                _ => self.learn.leave(),
+                Page::Card => {
+                    self.learn.parts.clear();
+                    self.learn.end_cards();
+                }
+                Page::Row => self.learn.page = Page::Topics,
+                Page::Day | Page::End => {
+                    self.learn.event = None;
+                    self.learn.stop();
+                }
+                Page::Lesson => self.learn.stop(),
             }
         }
         if std::mem::take(&mut self.learn.turn) {
@@ -1476,9 +1533,13 @@ impl DictzApp {
         }
         if self.learn.page == Page::Topics && !self.learn.mine_known {
             self.learn.mine = self.due_favorites();
+            self.learn.looked = self.looked_due();
             self.learn.mine_known = true;
         }
         if !open {
+            self.learn.parts.clear();
+            self.learn.event = None;
+            self.learn.progress.event = None;
             let _ = self.learn.progress.save();
             self.learn.open = false;
         }

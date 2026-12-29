@@ -60,9 +60,9 @@ def test_progress(tmp_path):
     day = 86400
     p.grade("en", "apple", True, now=1_760_000_000)
     p.grade("en", "apple", True, now=1_760_000_000 + day)
-    assert (p.streak, p.today, p.cards["en|apple"]["b"]) == (2, 1, 2)
+    assert (p.row.streak, p.today, p.cards["en|apple"]["b"]) == (0, 1, 2)
     p.grade("en", "apple", False, now=1_760_000_000 + 3 * day)
-    assert (p.streak, p.cards["en|apple"]["b"]) == (1, 0)
+    assert (p.row.did, p.cards["en|apple"]["b"]) == ({}, 0)
     p.finish("en", "fruit", 0, 3)
     p.finish("en", "fruit", 0, 1)
     p.save()
@@ -126,3 +126,94 @@ def test_keyboard_types_into_the_box():
     k.type("ك")
     k.type("ت")
     assert box.text() == "كت" and typed == ["ك", "كت"]
+
+
+def test_days_in_a_row_like_the_examples():
+    """Every edition gives what tests/data/streak.json says."""
+    import runpy
+
+    made = runpy.run_path(str(Path(__file__).parent / "data" / "make_streak.py"))["cases"]()
+    kept = json.loads((Path(__file__).parent / "data" / "streak.json").read_text(encoding="utf-8"))
+    assert json.loads(json.dumps(made)) == kept
+    by_name = {c["name"]: c for c in kept}
+    assert by_name["a missed day is covered"]["now"] == 8
+    assert by_name["two missed, one freeze"]["now"] == 1
+
+
+def test_a_day_counts_once_and_is_kept(tmp_path):
+    p = crs.Progress(tmp_path)
+    for w in ("a", "b", "c", "d"):
+        p.grade("en", w, True)
+    assert p.round_over() is None and p.streak_now() == 0  # four answers are not a day
+    p.grade("en", "e", True)
+    assert p.round_over(lesson=True).streak == 1
+    assert p.round_over(lesson=True) is None
+    p.save()
+    q = crs.Progress(tmp_path)
+    assert (q.streak_now(), q.today, q.row.did["lesson"]) == (1, 5, 2)
+    assert q.row.tasks(0, 2) == [("looked", 0, 2), ("lesson", 1, 1)]
+
+
+def test_ten_answers_are_a_day_and_the_end_tells(tmp_path):
+    p = crs.Progress(tmp_path)
+    for i in range(12):
+        p.grade("en", f"w{i}", True)
+    assert p.streak_now() == 1
+    assert p.round_over().streak == 1 and p.round_over() is None
+
+
+def test_the_words_looked_up_come_the_next_day():
+    p = crs.Progress(None)
+    now = 1_790_000_000.0
+    items = [{"word": w, "time": t} for w, t in
+             (("today", now - 5), ("x", now - 9), ("how do you do", now - 90_000), ("\u732b", now - 90_000),
+              ("solicitation", now - 100_000), ("asked", now - 200_000))]
+    p.grade("*", "asked", False, now=now - 1000)
+    assert p.looked_words(items, now) == ["asked", "\u732b", "solicitation", "today"]
+
+
+def test_todays_lesson_in_one_go(tmp_path):
+    """Old words, words looked up, a lesson, then the day is celebrated once."""
+    pytest.importorskip("PySide6.QtWidgets")
+    from PySide6.QtWidgets import QApplication
+
+    from dictz.ui.learn_window import LearnWindow
+
+    _app = QApplication.instance() or QApplication([])
+    changed = []
+    w = LearnWindow(tmp_path, article=lambda x: "" if x == "nothere" else f"{x}: text", changed=lambda: changed.append(1),
+                    looked=lambda: [{"word": x, "time": 1_700_000_000.0} for x in ("nothere", "solicitation", "brisk")])
+    w._set_lang("de")
+    w.progress.grade("de", w.course.units[4].words[0].of("de"), True, now=1_700_000_000)
+    w._topics()
+    assert w._looked_due() == ["solicitation", "brisk"]
+    w._today()
+    seen = []
+    for _ in range(100):
+        if w._card_keys:
+            seen.append("card")
+            w._card_keys[0]()
+            w._card_keys[1](True)
+        elif w._steps:
+            s = w._steps[w._at]
+            seen.append("step")
+            if s.ask == "match":
+                for i in range(len(s.options)):
+                    w._pair_left(i)
+                    w._pair_right(w._slots.index(i))
+            elif s.ask == "build":
+                for c in crs.letters(s.word.of("de")):
+                    w._letter(next(k for k, x in enumerate(s.letters) if x == c and k not in w._built))
+            elif s.ask != "meet":
+                w._pick(next(k for k, o in enumerate(s.options) if o.id == s.word.id))
+            w._next()
+        elif w._next_parts or w._event is not None:
+            w._go_on()
+        else:
+            break
+    assert seen[0] == "step" and seen.count("card") == 2 and seen[-1] == "step"
+    assert w.progress.streak_now() == 1 and changed
+    assert [n for n, k, of in w.progress.row.tasks(0, 0) if k < of] == []
+    w._row_page()
+    w._topics()
+    w.close()

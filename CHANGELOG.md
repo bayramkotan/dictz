@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Your days in a row (both editions and the terminal)
+His words (2026-12-29): "dictz'i ve dictz mobile'ı Duolingo'daki gibi seriler yapmak istiyorum … gizli kalmış gibi. Bunu düzeni bozmadan belirtmemiz gerekiyor."
+
+- **A flame with the number of days in the toolbar**, grey until today counts; a click opens today's lesson. Before, the number stood only inside the lessons' window.
+- **Bugünün dersi:** one button plays what is left for today: old words whose time has come, **words you looked up in your dictionaries**, a new lesson when that was short.
+- **A day counts** when a lesson or a round of cards ends, or after ten answers (before: after any single answer).
+- **A missed day is covered** by a streak saver: one is earned every 7 days, two at most are kept.
+- **Serim:** the last five weeks, the longest streak, savers, badges for 3, 7, 30, 100 and 365 days. A day just done is celebrated once.
+- **`dct streak`** shows it in the terminal (`--json` too), **`dct cards --looked`** asks the words you looked up.
+- Streaks made with earlier versions go on.
+
+### Fixed
+- Rust edition: the buttons of the picture lessons were written backwards in Arabic, Persian and Urdu.
+
 His words (2026-12-26): "yapabildiklerinin hepsini yap. CLI'yi çok geliştir."
 
 ### The terminal (both editions, the same screen and output)

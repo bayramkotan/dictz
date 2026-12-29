@@ -201,6 +201,11 @@ pub enum ToolCmd {
         #[arg(long, hide = true)]
         seed: Option<u64>,
     },
+    /// your days in a row: calendar, savers, today's tasks
+    Streak {
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 /// The dictionaries of a group, in list order.
@@ -360,6 +365,7 @@ pub fn run(ctx: &mut Ctx, cmd: ToolCmd, out: &Out) -> i32 {
             json,
             seed,
         } => learn(ctx, &lang, &topic, &source, lesson, due, json, seed),
+        ToolCmd::Streak { json } => streak(ctx, json),
         ToolCmd::Stats { compact, json } => stats(ctx, compact, json),
         ToolCmd::Report { open } => report(ctx, open),
         ToolCmd::View {
@@ -913,11 +919,96 @@ fn play(p: &mut Progress, unit: &Unit, lesson: usize, lang: &str, native: &str, 
     let stars = course::stars_for(right, asked);
     p.lang = lang.into();
     p.finish(lang, &unit.id, lesson, stars);
+    let event = p.round_over(true);
     if let Err(e) = p.save() {
         eprintln!("error: {e}");
         return 1;
     }
     println!("\n{}  {right} of {asked} right", star_text(stars));
+    print_event(event);
+    0
+}
+
+/// What the day that was just done brought.
+pub(super) fn print_event(e: Option<crate::streak::Event>) {
+    let Some(e) = e else { return };
+    let badge = match e.badge {
+        0 => String::new(),
+        n => format!(" - {n} days, a badge!"),
+    };
+    println!("Today counts: {} days in a row{badge}", e.streak);
+    if e.saved > 0 {
+        println!("{} missed days covered by a streak saver", e.saved);
+    }
+    if e.freeze {
+        println!("A streak saver earned: it covers a day you miss");
+    }
+}
+
+/// The days in a row, the last four weeks and what is left for today.
+fn streak(ctx: &mut Ctx, as_json: bool) -> i32 {
+    let p = Progress::load(Some(&ctx.data_dir));
+    let (row, today) = (&p.row, course::today());
+    let due = if course::load().has(&p.lang) {
+        p.due(&p.lang).len()
+    } else {
+        0
+    };
+    let items = ctx.history().history_items(300).unwrap_or_default();
+    let tasks = row.tasks(due, p.looked_words(&items, course::now()).len());
+    let monday = today - (today - 1) % 7;
+    let squares: Vec<i64> = (monday - 21..=today).map(|n| row.day(n, today)).collect();
+    if as_json {
+        let tasks: Vec<Value> = tasks
+            .iter()
+            .map(|(n, k, of)| json!({"task": n, "done": k, "of": of}))
+            .collect();
+        print_json(&json!({
+            "days": row.now(today), "longest": row.best, "freezes": row.left(today), "today": row.done(today),
+            "answers": p.today, "goal": p.goal, "next_badge": row.next_badge(),
+            "tasks": tasks, "last_weeks": squares,
+        }));
+        return 0;
+    }
+    println!(
+        "{} days in a row, the longest {}, savers {}\n",
+        row.now(today),
+        row.best,
+        row.left(today)
+    );
+    println!("  Mo Tu We Th Fr Sa Su");
+    for week in squares.chunks(7) {
+        let marks: String = week
+            .iter()
+            .map(|n| match n {
+                0 => "  .",
+                n if *n < 0 => "  *",
+                _ => "  x",
+            })
+            .collect();
+        println!("{marks}");
+    }
+    println!("\nx = done, * = covered by a streak saver");
+    println!(
+        "today: {}, {} of {} words",
+        if row.done(today) {
+            "done"
+        } else {
+            "not done yet"
+        },
+        p.today,
+        p.goal
+    );
+    for (name, k, of) in tasks {
+        let text = match name {
+            "review" => "old words",
+            "looked" => "words you looked up",
+            _ => "a lesson",
+        };
+        let mark = if k >= of { 'x' } else { ' ' };
+        println!("  [{mark}] {text} {k}/{of}");
+    }
+    println!("\nA lesson: dictz learn; the words you looked up: dictz cards --looked");
     0
 }
 

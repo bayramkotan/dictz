@@ -15,9 +15,11 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
+
+from .streak import Event, Streak
 
 ROOT = Path(__file__).resolve().parent.parent / "resources" / "course"
 LESSONS = 3
@@ -223,7 +225,8 @@ class Progress:
         self.file = folder / "learn.json" if folder is not None else None
         self.cards: dict[str, dict] = {}
         self.stars: dict[str, int] = {}
-        self.streak = 0
+        self.row = Streak()
+        self.event: Event | None = None  # what the day just done brought
         self.today = 0
         self.last_day = ""
         self.goal = 20
@@ -235,9 +238,10 @@ class Progress:
         if isinstance(m, dict):
             self.cards = {k: v for k, v in (m.get("cards") or {}).items() if isinstance(v, dict)}
             self.stars = {k: int(v) for k, v in (m.get("stars") or {}).items()}
-            self.streak = int(m.get("streak") or 0)
+            self.row = Streak.read(m)
             self.last_day = str(m.get("last_day") or "")
-            self.today = int(m.get("today") or 0) if self.last_day == date.today().isoformat() else 0
+            self.today = int(m.get("today") or 0)
+            self.new_day()
             self.goal = int(m.get("goal") or 20)
             self.lang = str(m.get("lang") or "")
 
@@ -247,14 +251,18 @@ class Progress:
         self.file.parent.mkdir(parents=True, exist_ok=True)
         part = self.file.with_suffix(".json.part")
         part.write_text(json.dumps({
-            "lang": self.lang, "goal": self.goal, "streak": self.streak, "today": self.today,
-            "last_day": self.last_day, "stars": self.stars, "cards": self.cards,
+            "lang": self.lang, "goal": self.goal, "today": self.today, "last_day": self.last_day,
+            **self.row.write(), "stars": self.stars, "cards": self.cards,
         }, ensure_ascii=False), encoding="utf-8")
         part.replace(self.file)
 
     def grade(self, lang: str, word: str, right: bool, now: float | None = None) -> None:
         now = time.time() if now is None else now
         c = self.cards.setdefault(f"{lang}|{word}", {"b": 0, "d": 0, "s": 0, "r": 0})
+        day = date.fromtimestamp(now)
+        self.new_day(day)
+        if c["s"] and c["d"] <= now * 1000:
+            self.row.did["review"] = self.row.did.get("review", 0) + 1
         c["s"] += 1
         if right:
             c["r"] += 1
@@ -262,12 +270,27 @@ class Progress:
         else:
             c["b"] = 0
         c["d"] = int((now + (DAYS[c["b"]] * 86400 if right else 120)) * 1000)
-        day = date.fromtimestamp(now)
-        if self.last_day != day.isoformat():
-            self.streak = self.streak + 1 if self.last_day == (day - timedelta(days=1)).isoformat() else 1
-            self.last_day = day.isoformat()
-            self.today = 0
         self.today += 1
+        self.event = self.row.answered(day.toordinal(), self.today) or self.event
+
+    def new_day(self, day: date | None = None) -> None:
+        """Midnight has passed: today's counts begin again."""
+        day = day or date.today()
+        if self.last_day != day.isoformat():
+            self.last_day, self.today, self.row.did = day.isoformat(), 0, {}
+
+    def looked_up(self) -> None:
+        """A word looked up in a dictionary was asked."""
+        self.row.did["looked"] = self.row.did.get("looked", 0) + 1
+
+    def round_over(self, lesson: bool = False) -> Event | None:
+        """A lesson or a round has ended: what the day brought, once."""
+        self.new_day()
+        if lesson:
+            self.row.did["lesson"] = self.row.did.get("lesson", 0) + 1
+        event = self.row.round_over(date.today().toordinal(), self.today) or self.event
+        self.event = None
+        return event
 
     def stars_of(self, lang: str, unit: str, lesson: int) -> int:
         return self.stars.get(f"{lang}|{unit}|{lesson}", 0)
@@ -289,8 +312,23 @@ class Progress:
         return sum(k.startswith(f"{lang}|") and c.get("b", 0) >= 2 for k, c in self.cards.items())
 
     def streak_now(self) -> int:
-        today = date.today()
-        return self.streak if self.last_day in (today.isoformat(), (today - timedelta(days=1)).isoformat()) else 0
+        return self.row.now(date.today().toordinal())
+
+    def next_lesson(self, course: Course, lang: str) -> tuple[Unit, int]:
+        """The lesson to go on with."""
+        u = course.units[self.current(course, lang)]
+        return u, next((i for i in range(LESSONS) if not self.stars_of(lang, u.id, i)), LESSONS - 1)
+
+    def looked_words(self, items: list[dict], now: float | None = None) -> list[str]:
+        """The words looked up (``{word, time}``, the newest first) whose time
+        has come: the ones already asked first, then those of earlier days,
+        then today's. Sentences are left out."""
+        now = time.time() if now is None else now
+        today = date.fromtimestamp(now)
+        words = [x for x in items if (len(x["word"]) > 1 or x["word"] > "\x7f") and len(x["word"]) <= 40
+                 and x["word"].count(" ") < 3]
+        old = [x["word"] for x in words if date.fromtimestamp(x["time"]) != today]
+        return self.due_words("*", old + [x["word"] for x in words if x["word"] not in set(old)], now)
 
     def due_words(self, lang: str, words: list[str], now: float | None = None) -> list[str]:
         """Of ``words`` (the favourites): those whose time has come, the longest

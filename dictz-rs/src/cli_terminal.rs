@@ -39,6 +39,9 @@ pub enum TermCmd {
         /// only the favourites of this folder
         #[arg(long, value_name = "NAME")]
         folder: Option<String>,
+        /// the words you looked up instead of the favourites
+        #[arg(long)]
+        looked: bool,
         /// every card, not only those whose time has come
         #[arg(long)]
         all: bool,
@@ -109,10 +112,11 @@ pub fn run(ctx: &mut Ctx, cmd: TermCmd, out: &Out) -> i32 {
         TermCmd::Tui { word, group } => cmd_tui(ctx, &word.join(" "), group.as_deref(), out),
         TermCmd::Cards {
             folder,
+            looked,
             all,
             due,
             limit,
-        } => cmd_cards(ctx, folder.as_deref(), all, due, limit, out),
+        } => cmd_cards(ctx, folder.as_deref(), looked, (all, due), limit, out),
         TermCmd::Spell {
             file,
             dict,
@@ -786,23 +790,38 @@ fn through_pager(body: &str) -> bool {
 fn cmd_cards(
     ctx: &mut Ctx,
     folder: Option<&str>,
-    all: bool,
-    due: bool,
+    looked: bool,
+    (all, due): (bool, bool),
     limit: usize,
     out: &Out,
 ) -> i32 {
     let mut p = Progress::load(Some(&ctx.data_dir));
+    let items = if looked {
+        ctx.history().history_items(300).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let words = match folder {
+        _ if looked => Ok(items.iter().map(|x| x.0.clone()).collect()),
         None => ctx.history().favorites(100_000),
         Some(f) => ctx.history().favorites_in(f, 100_000),
     }
     .unwrap_or_default();
     if words.is_empty() {
-        eprintln!("No favourites yet. Keep a word: dictz favorites add WORD");
+        eprintln!(
+            "{}",
+            if looked {
+                "Nothing looked up yet."
+            } else {
+                "No favourites yet. Keep a word: dictz favorites add WORD"
+            }
+        );
         return 1;
     }
     let mut deck = if all {
         words
+    } else if looked {
+        p.looked_words(&items, course::now())
     } else {
         p.due_words("*", &words, course::now())
     };
@@ -849,11 +868,16 @@ fn cmd_cards(
         let Some(a) = line() else { break };
         let ok = ["y", "yes", "e", "evet", "+", "1"].contains(&a.as_str());
         p.grade("*", word, ok);
+        if looked {
+            p.looked_up();
+        }
         asked += 1;
         known += i32::from(ok);
     }
+    let event = p.round_over(false);
     let _ = p.save();
     println!("\n{known} of {asked} known");
+    super::tools_cli::print_event(event);
     0
 }
 

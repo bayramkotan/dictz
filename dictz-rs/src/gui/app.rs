@@ -4146,6 +4146,25 @@ impl DictzApp {
                 if uiicons::button(ui, "learn", &tip, self.learn.open, true).clicked() {
                     actions.push(Action::Tool(Tool::Learn));
                 }
+                // the days in a row (0.4.5), left of it: a click opens today's lesson
+                self.learn.row(ui.ctx(), &self.data_dir);
+                let (n, done) = self.learn.standing();
+                let head = if n > 0 {
+                    tr_args("{n} günlük seri", &[("n", &n)])
+                } else {
+                    tr("Serine bugün başla")
+                };
+                let rest = tr(if done { "Bugün tamam!" } else { "Bugünün dersi" });
+                if let Some(t) = self.learn.flame(ui.ctx()) {
+                    let img = egui::Image::new((t.id(), egui::vec2(16.0, 16.0)));
+                    if ui
+                        .add(egui::Button::image_and_text(img, n.to_string()))
+                        .on_hover_text(format!("{head}\n{rest}"))
+                        .clicked()
+                    {
+                        actions.push(Action::Tool(Tool::Learn));
+                    }
+                }
                 if uiicons::button(ui, "random", &tr("Rastgele kelime (Ctrl+R)"), false, true)
                     .clicked()
                 {

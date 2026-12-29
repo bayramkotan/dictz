@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use crate::streak::{self, Event, Streak};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
@@ -434,8 +435,10 @@ pub struct Progress {
     pub cards: BTreeMap<String, Card>,
     /// `en|fruit|0` → its best stars.
     pub stars: BTreeMap<String, u32>,
-    /// Days in a row up to `last_day`.
-    pub streak: u32,
+    /// The days in a row (0.4.5).
+    pub row: Streak,
+    /// What the day just done brought.
+    pub event: Option<Event>,
     /// Words answered on `last_day`.
     pub today: u32,
     /// The last day played (yyyy-mm-dd).
@@ -458,6 +461,19 @@ fn day(now: f64, days: i64) -> String {
             )
         })
         .unwrap_or_default()
+}
+
+/// When the day of `now` (seconds) began.
+fn midnight(now: f64) -> f64 {
+    rusqlite::Connection::open_in_memory()
+        .and_then(|c| {
+            c.query_row(
+                "SELECT CAST(strftime('%s', date(?1, 'unixepoch', 'localtime'), 'utc') AS REAL)",
+                [now as i64],
+                |r| r.get(0),
+            )
+        })
+        .unwrap_or(now - 86400.0)
 }
 
 /// The number of today (1 = the first day of the year 1).
@@ -493,7 +509,7 @@ impl Progress {
         let num = |k: &str| m[k].as_u64().unwrap_or(0) as u32;
         let empty = Map::new();
         let last_day = text("last_day");
-        Progress {
+        let mut p = Progress {
             cards: m["cards"]
                 .as_object()
                 .unwrap_or(&empty)
@@ -510,12 +526,9 @@ impl Progress {
                 .iter()
                 .filter_map(|(k, v)| v.as_u64().map(|n| (k.clone(), n as u32)))
                 .collect(),
-            streak: num("streak"),
-            today: if last_day == day(now(), 0) {
-                num("today")
-            } else {
-                0
-            },
+            row: Streak::read(&m),
+            event: None,
+            today: num("today"),
             last_day,
             goal: match num("goal") {
                 0 => 20,
@@ -523,6 +536,21 @@ impl Progress {
             },
             lang: text("lang"),
             file,
+        };
+        p.new_day();
+        p
+    }
+
+    /// Midnight has passed: today's counts begin again.
+    pub fn new_day(&mut self) {
+        self.begin(day(now(), 0));
+    }
+
+    fn begin(&mut self, today: String) {
+        if self.last_day != today {
+            self.last_day = today;
+            self.today = 0;
+            self.row.did.clear();
         }
     }
 
@@ -535,14 +563,14 @@ impl Progress {
             std::fs::create_dir_all(d)?;
         }
         let part = file.with_extension("json.part");
-        std::fs::write(
-            &part,
-            json!({
-                "lang": self.lang, "goal": self.goal, "streak": self.streak, "today": self.today,
-                "last_day": self.last_day, "stars": self.stars, "cards": self.cards,
-            })
-            .to_string(),
-        )?;
+        let mut m = json!({
+            "lang": self.lang, "goal": self.goal, "today": self.today, "last_day": self.last_day,
+            "stars": self.stars, "cards": self.cards,
+        });
+        if let Some(m) = m.as_object_mut() {
+            m.extend(self.row.write());
+        }
+        std::fs::write(&part, m.to_string())?;
         std::fs::rename(part, file)
     }
 
@@ -553,7 +581,12 @@ impl Progress {
 
     /// Record an answer given at `now` (seconds).
     pub fn grade_at(&mut self, lang: &str, word: &str, right: bool, now: f64) {
+        let today = day(now, 0);
+        self.begin(today.clone());
         let c = self.cards.entry(format!("{lang}|{word}")).or_default();
+        if c.s > 0 && c.d as f64 <= now * 1000.0 {
+            *self.row.did.entry("review".into()).or_default() += 1;
+        }
         c.s += 1;
         if right {
             c.r += 1;
@@ -567,17 +600,27 @@ impl Progress {
             120
         };
         c.d = ((now + wait as f64) * 1000.0) as i64;
-        let today = day(now, 0);
-        if self.last_day != today {
-            self.streak = if self.last_day == day(now, -1) {
-                self.streak + 1
-            } else {
-                1
-            };
-            self.last_day = today;
-            self.today = 0;
-        }
         self.today += 1;
+        self.event = self
+            .row
+            .answered(streak::number(&today), self.today)
+            .or(self.event);
+    }
+
+    /// A word looked up in a dictionary was asked.
+    pub fn looked_up(&mut self) {
+        *self.row.did.entry("looked".into()).or_default() += 1;
+    }
+
+    /// A lesson or a round has ended: what the day brought, once.
+    pub fn round_over(&mut self, lesson: bool) -> Option<Event> {
+        self.new_day();
+        if lesson {
+            *self.row.did.entry("lesson".into()).or_default() += 1;
+        }
+        let event = self.row.round_over(today(), self.today).or(self.event);
+        self.event = None;
+        event
     }
 
     /// The stars of a lesson (0 = not finished yet).
@@ -622,11 +665,29 @@ impl Progress {
 
     /// Days in a row, 0 when a day was missed.
     pub fn streak_now(&self) -> u32 {
-        if self.last_day == day(now(), 0) || self.last_day == day(now(), -1) {
-            self.streak
-        } else {
-            0
-        }
+        self.row.now(today())
+    }
+
+    /// The lesson to go on with: (topic, lesson).
+    pub fn next_lesson(&self, lang: &str) -> (usize, usize) {
+        let i = self.current(lang);
+        let u = &load().units[i];
+        let n = (0..LESSONS).find(|k| self.stars_of(lang, &u.id, *k) == 0);
+        (i, n.unwrap_or(LESSONS - 1))
+    }
+
+    /// The words looked up (word, time, times; the newest first) whose time
+    /// has come: the ones already asked first, then those of earlier days,
+    /// then today's. Sentences are left out.
+    pub fn looked_words(&self, items: &[(String, f64, i64)], now: f64) -> Vec<String> {
+        let begin = midnight(now);
+        let words = items.iter().filter(|(w, _, _)| {
+            let n = w.chars().count();
+            (n > 1 || w.as_str() > "\x7f") && n <= 40 && w.matches(' ').count() < 3
+        });
+        let (old, new): (Vec<_>, Vec<_>) = words.partition(|x| x.1 < begin);
+        let all: Vec<String> = old.into_iter().chain(new).map(|x| x.0.clone()).collect();
+        self.due_words("*", &all, now)
     }
 
     /// Of `words` (the favourites): those whose time has come, the longest
@@ -687,7 +748,7 @@ mod tests {
         let t = 1_760_000_000.0;
         p.grade_at("en", "apple", true, t);
         p.grade_at("en", "apple", true, t + 86400.0);
-        assert_eq!((p.cards["en|apple"].b, p.streak, p.today), (2, 2, 1));
+        assert_eq!((p.cards["en|apple"].b, p.row.streak, p.today), (2, 0, 1));
         p.grade_at("en", "apple", false, t + 86400.0);
         assert_eq!(p.cards["en|apple"].b, 0);
         let some = ["yeni", "apple", "eski"].map(String::from);
@@ -699,6 +760,36 @@ mod tests {
         assert_eq!(
             (p.stars_of("en", "fruit", 0), p.done("en", "fruit")),
             (3, 1)
+        );
+    }
+
+    #[test]
+    fn a_day_counts_once_and_words_looked_up_come_the_next_day() {
+        let mut p = Progress::default();
+        for w in ["a", "b", "c", "d"] {
+            p.grade("en", w, true);
+        }
+        assert_eq!((p.round_over(false), p.streak_now()), (None, 0));
+        p.grade("en", "e", true);
+        assert_eq!(p.round_over(true).map(|e| e.streak), Some(1));
+        assert_eq!((p.round_over(true), p.streak_now()), (None, 1));
+        assert_eq!(p.row.tasks(0, 2), [("looked", 0, 2), ("lesson", 1, 1)]);
+
+        let mut p = Progress::default();
+        let now = 1_790_000_000.0;
+        let items = [
+            ("today", 5.0),
+            ("x", 9.0),
+            ("how do you do", 90_000.0),
+            ("猫", 90_000.0),
+            ("solicitation", 100_000.0),
+            ("asked", 200_000.0),
+        ]
+        .map(|(w, ago)| (w.to_string(), now - ago, 1));
+        p.grade_at("*", "asked", false, now - 1000.0);
+        assert_eq!(
+            p.looked_words(&items, now),
+            ["asked", "猫", "solicitation", "today"]
         );
     }
 }

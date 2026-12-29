@@ -135,6 +135,14 @@
     "repeat the kept words with cards"
    ],
    [
+    "dct cards --looked",
+    "repeat the words you looked up"
+   ],
+   [
+    "dct streak",
+    "your days in a row"
+   ],
+   [
     "dct cards --due",
     "which words are due today?"
    ],

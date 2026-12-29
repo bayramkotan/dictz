@@ -38,6 +38,7 @@ def add_parsers(add) -> None:
 
     c = add("cards")
     c.add_argument("--folder", metavar="NAME", help="only the favourites of this folder")
+    c.add_argument("--looked", action="store_true", help="the words you looked up instead of the favourites")
     c.add_argument("--all", action="store_true", help="every card, not only those whose time has come")
     c.add_argument("--due", action="store_true", help="only print the words whose time has come")
     c.add_argument("-n", "--limit", type=int, default=20, metavar="N", help="at most N cards (default 20)")
@@ -275,15 +276,24 @@ def show_articles(entries, out, pager: bool | None) -> None:
 
 def cmd_cards(ctx, args) -> int:
     from .cli import Out, _use_color
+    from .cli_tools import print_event
     from .core import course as crs
     from .core.htmltext import to_text
 
     p = crs.Progress(ctx.data_dir)
-    words = ctx.history.favorites(100_000) if args.folder is None else ctx.history.favorites_in(args.folder, 100_000)
-    if not words:
-        print("No favourites yet. Keep a word: dictz favorites add WORD", file=sys.stderr)
-        return 1
-    deck = list(words) if args.all else p.due_words("*", words)
+    if args.looked:
+        items = ctx.history.history_items(300)
+        words = [x["word"] for x in items]
+        if not words:
+            print("Nothing looked up yet.", file=sys.stderr)
+            return 1
+        deck = words if args.all else p.looked_words(items)
+    else:
+        words = ctx.history.favorites(100_000) if args.folder is None else ctx.history.favorites_in(args.folder, 100_000)
+        if not words:
+            print("No favourites yet. Keep a word: dictz favorites add WORD", file=sys.stderr)
+            return 1
+        deck = list(words) if args.all else p.due_words("*", words)
     if args.due:
         print("\n".join(deck))
         return 0 if deck else 1
@@ -308,10 +318,14 @@ def cmd_cards(ctx, args) -> int:
             break
         ok = line.strip().lower() in ("y", "yes", "e", "evet", "+", "1")
         p.grade("*", word, ok)
+        if args.looked:
+            p.looked_up()
         asked += 1
         known += ok
+    event = p.round_over()
     p.save()
     print(f"\n{known} of {asked} known")
+    print_event(event)
     return 0
 
 

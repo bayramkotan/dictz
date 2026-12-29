@@ -236,6 +236,14 @@ pub fn visual(text: &str) -> String {
 /// an English line stays where it is, only its letters are shaped and turned).
 #[cfg(feature = "gui")]
 pub fn visual_ltr(text: &str) -> String {
+    // a text of the interface went through `visual` already (its letters
+    // have their shapes): once more would turn it back (0.4.5)
+    if text
+        .chars()
+        .any(|c| matches!(c, '\u{fb50}'..='\u{fdff}' | '\u{fe70}'..='\u{fefc}'))
+    {
+        return text.to_string();
+    }
     visual_base(text, false)
 }
 

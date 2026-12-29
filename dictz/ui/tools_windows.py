@@ -1016,10 +1016,28 @@ class ToolsMixin:
 
             w = self._learn_window = LearnWindow(
                 self.query_manager.data_dir, lambda lang, word: self._reader().say(lang, word, self._learn_window),
-                can_hear, self, words=lambda: self.history.favorites(100_000), article=self._card_text)
+                can_hear, self, words=lambda: self.history.favorites(100_000), article=self._card_text,
+                looked=lambda: self.history.history_items(300), changed=self._refresh_streak)
+        w.today_again()
         w.show()
         w.raise_()
         w.activateWindow()
+
+    def _refresh_streak(self) -> None:
+        """The flame in the toolbar: the days in a row, grey until today counts."""
+        from datetime import date
+
+        from ..core.course import Progress
+        from .learn_window import streak_icon
+
+        w = getattr(self, "_learn_window", None)
+        p = w.progress if w is not None else Progress(self.query_manager.data_dir)
+        today = date.today().toordinal()
+        n, done = p.row.now(today), p.row.done(today)
+        self.streak_button.setText(str(n))
+        self.streak_button.setIcon(streak_icon(done))
+        self.streak_button.setToolTip((t("{n} günlük seri", n=n) if n else t("Serine bugün başla")) + "\n"
+                                      + (t("Bugün tamam!") if done else t("Bugünün dersi")))
 
     def _repair_dialog(self) -> None:
         dlg = RepairDialog(self.query_manager, self.prefs, self)

@@ -75,6 +75,7 @@ Both install two commands: **`dictz`** and its short name **`dct`**. They are th
 - **Searching like GoldenDict:** wildcards in the search box (`app*`, `c?t` — `*` any letters, `?` one letter) list every matching word; with no exact match, punctuation and spaces are ignored (`ice-cream` finds `ice cream` and `icecream`, setting `search.ignore_punctuation`).
 - **Fuzzy search:** "did you mean" suggestions when nothing matches, closest first. Suggestions are worked out on their own thread, so typing never freezes, even with dozens of dictionaries and millions of headwords.
 - **Picture lessons:** learn everyday words of 28 languages with pictures, listening and small games (Ctrl+Shift+E, or `dct learn`), without the internet.
+- **Your days in a row:** a flame in the toolbar shows your streak; *Today's lesson* mixes old words, a new lesson and the words you looked up yourself. A missed day is covered by a streak saver (one every 7 days). `dct streak` in the terminal.
 - **On-screen keyboard** beside the search box (Ctrl+Shift+K): Ottoman Turkish, Arabic, Persian, Russian, Greek, Hindi, kana, IPA …
 - **Search inside the articles:** Ctrl+Shift+S or `dct search` — every word, any word, an exact phrase or words close together, with the found words marked.
 - **Groups, conversion, your own dictionaries:** named sets of dictionaries with a chooser in the toolbar; convert, merge, filter or turn around dictionaries; make one from a table of words or a word list.
@@ -272,6 +273,8 @@ dct cards                     # repeat your favourites with cards
 dct examples [lookup]         # ready-made commands by topic
 dct search "an apple" -m phrase        # inside the articles (all / any / phrase / near; wor*, -word)
 dct words '^un.*ly$' -r       # headwords by regular expression, wildcard or part (--count, --json)
+dct streak                    # your days in a row and what is left for today
+dct cards --looked            # repeat the words you looked up
 dct learn en fruit --lesson 1  # picture lessons in the terminal: 28 languages, 19 topics
 dct serve --open              # a search page and JSON API on this computer (--port, --host, -g)
 dct shell                     # interactive prompt (:fuzzy, :suggest, :dicts, :random, any other :command, :q)

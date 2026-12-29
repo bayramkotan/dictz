@@ -411,6 +411,16 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
                                       tip=t("Resimli dersler") + " (Ctrl+Shift+E)")
         self.random_action = self._act(t("Rastgele"), self._random_word, "Ctrl+R", "random", tip=t("Rastgele kelime (Ctrl+R)"))
         tb.addAction(self.learn_action)
+        # the days in a row beside it (0.4.5): a click opens today's lesson
+        self.streak_button = QToolButton(self)
+        self.streak_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.streak_button.setAutoRaise(True)
+        self.streak_button.clicked.connect(lambda: self._learn())
+        tb.addWidget(self.streak_button)
+        self._refresh_streak()
+        self._streak_timer = QTimer(self)  # midnight passes while dictz is open
+        self._streak_timer.timeout.connect(self._refresh_streak)
+        self._streak_timer.start(10 * 60_000)
         tb.addAction(self.random_action)
         # like GoldenDict's "Pronounce word", but every sound of the page (0.3.2):
         # each press plays the next one (first, second, … and round again); the

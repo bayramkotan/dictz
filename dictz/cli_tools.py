@@ -26,6 +26,7 @@ TOOL_COMMANDS = [
     ("groups", "named sets of dictionaries: list, show, set, add, drop, rename, delete, use"),
     ("serve", "the dictionaries as a local web page and JSON service"),
     ("learn", "learn words by topic: 28 languages, lessons, days in a row"),
+    ("streak", "your days in a row: calendar, savers, today's tasks"),
     ("view", "how one dictionary's articles look: folded, pictures, size, font, a note"),
     ("stats", "words and disk space per dictionary, format and language pair"),
     ("report", "what a problem report says about this computer (nothing is sent)"),
@@ -92,6 +93,8 @@ def add_parsers(add) -> None:
     le.add_argument("--due", action="store_true", help="the words whose time to review has come")
     le.add_argument("--json", action="store_true")
     le.add_argument("--seed", type=int, default=None, help=argparse.SUPPRESS)
+
+    add("streak").add_argument("--json", action="store_true")
 
     vw = add("view")
     vw.add_argument("name", help="the dictionary")
@@ -616,11 +619,55 @@ def _lesson(crs, p, unit, lesson: int, lang: str, native: str, seed: int) -> int
     stars = crs.stars_for(right, asked)
     p.lang = lang
     p.finish(lang, unit.id, lesson, stars)
+    event = p.round_over(lesson=True)
     p.save()
     print(f"\n{'*' * stars}{'-' * (3 - stars)}  {right} of {asked} right")
+    print_event(event)
+    return 0
+
+
+def print_event(e) -> None:
+    """What the day that was just done brought."""
+    if e is None:
+        return
+    print(f"Today counts: {e.streak} days in a row" + (f" - {e.badge} days, a badge!" if e.badge else ""))
+    if e.saved:
+        print(f"{e.saved} missed days covered by a streak saver")
+    if e.freeze:
+        print("A streak saver earned: it covers a day you miss")
+
+
+def cmd_streak(ctx, args) -> int:
+    """The days in a row, the last four weeks and what is left for today."""
+    from datetime import date
+
+    from .core import course as crs
+
+    p = crs.Progress(ctx.data_dir)
+    row, today = p.row, date.today().toordinal()
+    lang = p.lang if crs.load().has(p.lang) else ""
+    tasks = row.tasks(len(p.due(crs.load(), lang)) if lang else 0, len(p.looked_words(ctx.history.history_items(300))))
+    monday = today - (today - 1) % 7
+    squares = [row.day(n, today) for n in range(monday - 21, today + 1)]
+    if args.json:
+        _print_json({"days": row.now(today), "longest": row.best, "freezes": row.left(today), "today": row.done(today),
+                     "answers": p.today, "goal": p.goal, "next_badge": row.next_badge(),
+                     "tasks": [{"task": n, "done": k, "of": of} for n, k, of in tasks], "last_weeks": squares})
+        return 0
+    print(f"{row.now(today)} days in a row, the longest {row.best}, savers {row.left(today)}\n")
+    print("  Mo Tu We Th Fr Sa Su")
+    marks = ["*" if n < 0 else "x" if n else "." for n in squares]
+    for i in range(0, len(marks), 7):
+        print("".join(f"  {m}" for m in marks[i:i + 7]))
+    print("\nx = done, * = covered by a streak saver")
+    print(f"today: {'done' if row.done(today) else 'not done yet'}, {p.today} of {p.goal} words")
+    names = {"review": "old words", "looked": "words you looked up", "lesson": "a lesson"}
+    for n, k, of in tasks:
+        print(f"  [{'x' if k >= of else ' '}] {names[n]} {k}/{of}")
+    print("\nA lesson: dictz learn; the words you looked up: dictz cards --looked")
     return 0
 
 
 HANDLERS = {"search": cmd_search, "words": cmd_words, "convert": cmd_convert, "groups": cmd_groups,
-            "serve": cmd_serve, "learn": cmd_learn, "view": cmd_view, "stats": cmd_stats,
+            "serve": cmd_serve, "learn": cmd_learn, "streak": cmd_streak, "view": cmd_view, "stats": cmd_stats,
             "report": cmd_report}

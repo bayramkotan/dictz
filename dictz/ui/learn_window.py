@@ -8,12 +8,18 @@ a red strip; a missed word comes again at the end. Keys: 1 … 4 choose, letters
 spell, Enter goes on, Esc goes back. The course and the progress are in
 ``core.course``; the phone and the Rust edition (``gui/app/learn.rs``) play
 the same lessons.
+
+0.4.5: the days in a row. A card above the topics says what is left for today
+and "Bugünün dersi" plays it in one go: old words, words looked up in the
+dictionaries, a new lesson. A day that was just done is celebrated once; a
+click on the flame opens "Serim" with the calendar, the savers and badges.
 """
 from __future__ import annotations
 
 import math
 import random
 from collections.abc import Callable
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
@@ -23,6 +29,7 @@ from PySide6.QtGui import (
     QFont,
     QFontMetrics,
     QIcon,
+    QImage,
     QPainter,
     QPainterPath,
     QPalette,
@@ -46,9 +53,11 @@ from PySide6.QtWidgets import (
 
 from ..core import course as crs
 from ..core.i18n import current, t
+from ..core.streak import BADGES, MOST, Event
 from .icons import icon
 
 HUES = ("#3b6cf6", "#8b5cf6", "#0ea5b7", "#16a34a", "#eb8a00", "#e5487d", "#ef6a3a")
+FIRE, COVER = QColor("#ff7a3d"), QColor("#3f9be8")
 GOLD, GOOD, BAD = QColor("#ffc233"), QColor("#2e9e6b"), QColor("#d64545")
 FLAGS = Path(__file__).resolve().parent.parent / "resources" / "flags"
 
@@ -65,6 +74,18 @@ def round_pen(color: QColor, width: float) -> QPen:
 @lru_cache(maxsize=256)
 def picture(pic: str) -> QPixmap:
     return QPixmap(str(crs.picture(pic)))
+
+
+@lru_cache(maxsize=2)
+def streak_icon(done: bool) -> QIcon:
+    """The flame; without its colours while today does not count yet."""
+    pm = picture("1f525")
+    if not done:
+        img = pm.toImage().convertToFormat(QImage.Format.Format_ARGB32)
+        gray = img.convertToFormat(QImage.Format.Format_Grayscale8).convertToFormat(QImage.Format.Format_ARGB32)
+        gray.setAlphaChannel(img.convertToFormat(QImage.Format.Format_Alpha8))
+        pm = QPixmap.fromImage(gray)
+    return QIcon(pm)
 
 
 def draw_picture(p: QPainter, pic: str, box: QRectF) -> None:
@@ -184,6 +205,134 @@ class Stars(QWidget):
             draw_star(p, QPointF(35 + i * 60, 32 if i == 1 else 42), 28 if i == 1 else 22, GOLD if i < self.n else off)
 
 
+def draw_tick(p: QPainter, at: QPointF, r: float) -> None:
+    p.setPen(round_pen(QColor("white"), r * 0.3))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawPolyline([at + QPointF(-r * 0.45, r * 0.02), at + QPointF(-r * 0.12, r * 0.36), at + QPointF(r * 0.48, -r * 0.34)])
+
+
+def draw_shield(p: QPainter, at: QPointF, r: float, color: QColor) -> None:
+    path = QPainterPath(at + QPointF(0, -r))
+    path.quadTo(at + QPointF(r * 0.45, -r * 0.62), at + QPointF(r * 0.86, -r * 0.62))
+    path.cubicTo(at + QPointF(r * 0.9, r * 0.25), at + QPointF(r * 0.45, r * 0.8), at + QPointF(0, r))
+    path.cubicTo(at + QPointF(-r * 0.45, r * 0.8), at + QPointF(-r * 0.9, r * 0.25), at + QPointF(-r * 0.86, -r * 0.62))
+    path.quadTo(at + QPointF(-r * 0.45, -r * 0.62), at + QPointF(0, -r))
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(color)
+    p.drawPath(path)
+
+
+class Days(QWidget):
+    """Weeks of days, Monday first: done, covered by a saver, today, to come."""
+
+    def __init__(self, row: crs.Streak, today: int, weeks: int = 1, cell: int = 40, numbers: bool = False,
+                 parent: QWidget | None = None):
+        super().__init__(parent)
+        self.row, self.today, self.weeks, self.cell, self.numbers = row, today, weeks, cell, numbers
+        self.names = t("Pt|Sa|Ça|Pe|Cu|Ct|Pa").split("|")
+        self.setFixedSize(cell * 7, 18 + cell * weeks)
+        monday = today - (today - 1) % 7
+        self.first = monday - 7 * (weeks - 1)
+        done = sum(row.day(self.first + i, today) != 0 for i in range(7 * weeks))
+        self.setAccessibleName(f"{t('{n} gün', n=done)}")
+
+    def paintEvent(self, _e) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette()
+        bg, ink = pal.color(QPalette.ColorRole.Window), pal.color(QPalette.ColorRole.WindowText)
+        rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        f = QFont(self.font())
+        f.setPointSizeF(8.5)
+        r = self.cell * 0.36
+        for i in range(7 * self.weeks):
+            c = 6 - i % 7 if rtl else i % 7
+            at = QPointF((c + 0.5) * self.cell, 18 + (i // 7 + 0.5) * self.cell)
+            if i < 7:
+                f.setBold(False)
+                p.setFont(f)
+                p.setPen(mix(bg, ink, 0.66))
+                box = QRectF(at.x() - self.cell / 2 + 1, 0, self.cell - 2, 16)
+                p.drawText(box, Qt.AlignmentFlag.AlignCenter,
+                           p.fontMetrics().elidedText(self.names[i], Qt.TextElideMode.ElideRight, self.cell - 2))
+            day = self.first + i
+            n = self.row.day(day, self.today)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(FIRE if n > 0 else mix(bg, COVER, 0.24) if n < 0 else mix(bg, ink, 0.05 if day > self.today else 0.11))
+            p.drawEllipse(at, r, r)
+            if n > 0:
+                draw_tick(p, at, r)
+            elif n < 0:
+                draw_shield(p, at, r * 0.62, COVER)
+            elif self.numbers and day <= self.today:
+                f.setBold(day == self.today)
+                p.setFont(f)
+                p.setPen(mix(bg, ink, 0.66))
+                p.drawText(QRectF(at.x() - r, at.y() - r, 2 * r, 2 * r), Qt.AlignmentFlag.AlignCenter,
+                           str(date.fromordinal(day).day))
+            if day == self.today:
+                p.setPen(round_pen(FIRE, 2))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawEllipse(at, r + 2.5, r + 2.5)
+
+
+class Card(QWidget):
+    """A warm box around today (painted: a style sheet would not know the theme's colours yet)."""
+
+    def paintEvent(self, _e) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bg = self.palette().color(QPalette.ColorRole.Window)
+        p.setPen(QPen(mix(bg, FIRE, 0.34), 1))
+        p.setBrush(mix(bg, FIRE, 0.09))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 14, 14)
+
+
+class Sign(QWidget):
+    """A small drawing: the savers kept (shields), a task's box, a badge."""
+
+    def __init__(self, kind: str, value: int, size: int = 30, on: bool = True, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.kind, self.value, self.on = kind, value, on
+        self.setFixedSize(size * MOST if kind == "savers" else size, size)
+
+    def paintEvent(self, _e) -> None:  # noqa: N802
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pal = self.palette()
+        off = mix(pal.color(QPalette.ColorRole.Window), pal.color(QPalette.ColorRole.WindowText), 0.16)
+        s = self.height()
+        mid = QPointF(s / 2, s / 2)
+        if self.kind == "savers":
+            for i in range(MOST):
+                draw_shield(p, QPointF((i + 0.5) * s, s / 2), s * 0.4, COVER if i < self.value else off)
+        elif self.kind == "task":
+            p.setPen(Qt.PenStyle.NoPen if self.on else QPen(off, 2))
+            p.setBrush(GOOD if self.on else Qt.BrushStyle.NoBrush)
+            p.drawEllipse(mid, s * 0.42, s * 0.42)
+            if self.on:
+                draw_tick(p, mid, s * 0.42)
+        else:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(GOLD if self.on else off)
+            path = QPainterPath()
+            for i in range(24):
+                a, q = i * math.pi / 12, s * (0.48 if i % 2 == 0 else 0.42)
+                at = mid + QPointF(math.cos(a) * q, math.sin(a) * q)
+                path.moveTo(at) if i == 0 else path.lineTo(at)
+            path.closeSubpath()
+            p.drawPath(path)
+            f = QFont(self.font())
+            f.setBold(True)
+            f.setPixelSize(round(s * (0.3 if self.value > 99 else 0.36)))
+            p.setFont(f)
+            p.setPen(QColor("#5b3a00") if self.on else mix(off, pal.color(QPalette.ColorRole.WindowText), 0.6))
+            p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, str(self.value))
+
+
+TASK_TEXTS = {"review": "Eski kelimeleri tekrar et", "looked": "Aradığın kelimeleri öğren", "lesson": "Bir ders bitir"}
+
+
 class TopicButton(QAbstractButton):
     """A topic: its picture on its colour, a ring of its three lessons, its name."""
 
@@ -221,7 +370,10 @@ class TopicButton(QAbstractButton):
             draw_star(p, mid + QPointF(36, 34), 9, GOLD)
         f = QFont(self.font())
         f.setBold(True)
-        f.setPointSizeF(f.pointSizeF() + 0.5)
+        if f.pixelSize() > 0:  # the theme's size is in pixels
+            f.setPixelSize(f.pixelSize() + 1)
+        else:
+            f.setPointSizeF(f.pointSizeF() + 0.5)
         p.setFont(f)
         p.setPen(ink if not ahead else mix(bg, ink, 0.72))
         p.drawText(QRectF(2, 126, self.width() - 4, 20), Qt.AlignmentFlag.AlignCenter,
@@ -299,9 +451,16 @@ class LearnWindow(QDialog):
 
     def __init__(self, data_dir: Path | None, say: Callable[[str, str], bool] | None = None,
                  can_hear: Callable[[str], bool] | None = None, parent: QWidget | None = None,
-                 words: Callable[[], list[str]] | None = None, article: Callable[[str], str] | None = None):
+                 words: Callable[[], list[str]] | None = None, article: Callable[[str], str] | None = None,
+                 looked: Callable[[], list[dict]] | None = None, changed: Callable[[], None] | None = None):
         super().__init__(parent)
         self._favorites = words or list
+        self._looked = looked or list  # the history: {word, time}, the newest first
+        self._changed = changed or (lambda: None)  # the days in a row may be others now
+        self._event: Event | None = None
+        self._next_parts: list[Callable[[], None]] = []  # of today's lesson
+        self._deck_looked = False
+        self._explained: dict[str, bool] = {}
         self._article = article or (lambda _w: "")
         self.setWindowTitle(t("Resimli dersler"))
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
@@ -323,6 +482,11 @@ class LearnWindow(QDialog):
         self._card_keys = None
         self._topics()
 
+    def today_again(self) -> None:
+        """Opened again: another day may have begun."""
+        if self.isHidden() and not self._steps and not self._card_keys:
+            self._topics()
+
     # ------------------------------------------------------------ helpers
     @property
     def lang(self) -> str:
@@ -334,6 +498,7 @@ class LearnWindow(QDialog):
 
     def _page(self, w: QWidget) -> None:
         """Show ``w`` instead of the page now open."""
+        self._row_open = False
         old = self.stack.currentWidget()
         self.stack.addWidget(w)
         self.stack.setCurrentWidget(w)
@@ -352,7 +517,9 @@ class LearnWindow(QDialog):
 
     # ------------------------------------------------------------ the topics
     def _topics(self) -> None:
-        self.unit, self._steps = None, []
+        self.unit, self._event, self._steps, self._next_parts, self._in_today = None, None, [], [], False
+        self.progress.new_day()
+        self._changed()
         w = QWidget()
         col = QVBoxLayout(w)
         col.setContentsMargins(18, 14, 18, 0)
@@ -370,7 +537,7 @@ class LearnWindow(QDialog):
         top.addWidget(box)
         top.addStretch(1)
         p = self.progress
-        for text, tip in ((f"🔥 {p.streak_now()}", t("gün üst üste")), (f"★ {p.learnt(self.lang)}", t("öğrenildi")),
+        for text, tip in ((f"★ {p.learnt(self.lang)}", t("öğrenildi")),
                           (f"{p.today} / {p.goal}", t("Günlük hedef"))):
             x = label(text, 12.5, bold=True)
             x.setToolTip(tip)
@@ -378,12 +545,14 @@ class LearnWindow(QDialog):
             top.addSpacing(10)
         col.addLayout(top)
         due = p.due(self.course, self.lang)
-        if due:
+        done = p.row.done(date.today().toordinal())
+        col.addWidget(self._today_card(due, done))
+        if due and done:  # else they are in today's lesson
             b = Chunky(t("Tekrar zamanı") + " · " + t("{n} kelime seni bekliyor", n=len(due)), "#0ea5b7", size=11.5)
             b.clicked.connect(lambda: self._review(due))
             col.addWidget(b)
         mine = p.due_words("*", self._favorites())
-        if mine:
+        if mine and done:
             b = Chunky("★  " + t("Favorilerinden kartlar") + " · " + t("{n} kelime", n=len(mine)), "#e5487d", size=11.5)
             b.clicked.connect(lambda: self._cards(mine[:20]))
             col.addWidget(b)
@@ -407,10 +576,208 @@ class LearnWindow(QDialog):
         self.progress.save()
         self._topics()
 
+    # ------------------------------------------------------------ today and the days in a row (0.4.5)
+    def _looked_due(self) -> list[str]:
+        """The next words looked up, five at most, that a dictionary explains."""
+        out: list[str] = []
+        for w in self.progress.looked_words(self._looked())[:15]:
+            if w not in self._explained:
+                self._explained[w] = bool(self._article(w))
+            if self._explained[w]:
+                out.append(w)
+            if len(out) == 5:
+                break
+        return out
+
+    def _today_card(self, due: list, done: bool) -> QWidget:
+        """The flame, this week, what is left for today and one button."""
+        p, today = self.progress, date.today().toordinal()
+        card = Card()
+        col = QVBoxLayout(card)
+        col.setContentsMargins(14, 10, 14, 10)
+        top = QHBoxLayout()
+        top.setSpacing(12)
+        n = p.row.now(today)
+        flame = QToolButton()
+        flame.setIcon(QIcon(picture("1f525")))
+        flame.setIconSize(QSize(38, 38))
+        flame.setAutoRaise(True)
+        flame.setStyleSheet("background: transparent; border: none;")
+        flame.setCursor(Qt.CursorShape.PointingHandCursor)
+        flame.setToolTip(t("Serim"))
+        flame.setAccessibleName(t("Serim"))
+        flame.clicked.connect(self._row_page)
+        top.addWidget(flame)
+        names = QVBoxLayout()
+        names.setSpacing(0)
+        names.addWidget(label(t("{n} günlük seri", n=n) if n else t("Serine bugün başla"), 14, bold=True, center=False))
+        names.addWidget(label(t("Bugün tamam!") if done else t("Birkaç dakika yeter"), 10.5, center=False))
+        top.addLayout(names, 1)
+        week = Days(p.row, today, cell=34)
+        week.setCursor(Qt.CursorShape.PointingHandCursor)
+        week.mousePressEvent = lambda _e: self._row_page()
+        top.addWidget(week)
+        tasks = p.row.tasks(len(due), len(self._looked_due()))
+        left = any(k < of for _n, k, of in tasks)
+        self.today_button = go = Chunky(t("Devam") if done or p.today else t("Bugünün dersi"), FIRE.darker(118), size=12)
+        go.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        go.clicked.connect(self._today)
+        go.setVisible(left or not done)
+        top.addWidget(go)
+        col.addLayout(top)
+        row = QHBoxLayout()
+        row.setSpacing(6)
+        for name, k, of in tasks:
+            row.addWidget(Sign("task", 0, 18, k >= of))
+            x = label(f"{t(TASK_TEXTS[name])}  {k}/{of}", 10, muted=k >= of, center=False)
+            x.setWordWrap(False)
+            row.addWidget(x)
+            row.addSpacing(10)
+        row.addStretch(1)
+        col.addLayout(row)
+        return card
+
+    def _today(self) -> None:
+        """What is left for today in one go; short days get a lesson too."""
+        p = self.progress
+        due, looked = p.due(self.course, self.lang), self._looked_due()
+        open_ = {n for n, k, of in p.row.tasks(len(due), len(looked)) if k < of}
+        parts, answers = [], 0
+        if "review" in open_ and due:
+            parts.append(lambda: self._review(due[:8]))
+            answers += min(len(due), 8)
+        if "looked" in open_ and looked:
+            parts.append(lambda: self._cards(looked, looked=True))
+            answers += len(looked)
+        if answers < 8:
+            def lesson() -> None:
+                self.unit, n = p.next_lesson(self.course, self.lang)
+                self.hue = HUES[self.course.units.index(self.unit) % len(HUES)]
+                self.play(n)
+            parts.append(lesson)
+        self._next_parts, self._in_today = parts, True
+        self._go_on()
+
+    def _go_on(self) -> None:
+        """After a part: the next one, then the day is celebrated, or back."""
+        if self._next_parts:
+            self._next_parts.pop(0)()
+        elif self._event is not None:
+            event, self._event = self._event, None
+            self._celebrate(event)
+        elif self.unit is not None and not self._in_today:
+            self._topic(self.course.units.index(self.unit))
+        else:
+            self._topics()
+
+    def _over(self, lesson: bool = False) -> None:
+        self._event = self.progress.round_over(lesson) or self._event
+        self.progress.save()
+        self._changed()
+
+    def _celebrate(self, e: Event) -> None:
+        w = QWidget()
+        col = QVBoxLayout(w)
+        col.setContentsMargins(18, 14, 18, 18)
+        col.setSpacing(10)
+        col.addStretch(2)
+        col.addWidget(picture_label("1f525", 132))
+        col.addWidget(label(t("{n} günlük seri", n=e.streak), 27, bold=True))
+        col.addWidget(label(t("Bugün tamam!"), 13.5))
+        col.addSpacing(8)
+        col.addWidget(Days(self.progress.row, date.today().toordinal(), cell=52), 0, Qt.AlignmentFlag.AlignHCenter)
+        col.addSpacing(8)
+
+        def line(sign: QWidget, text: str) -> None:
+            row = QHBoxLayout()
+            row.addStretch(1)
+            row.addWidget(sign)
+            x = label(text, 12.5, bold=True, center=False)
+            x.setWordWrap(False)
+            row.addWidget(x)
+            row.addStretch(1)
+            col.addLayout(row)
+
+        if e.badge:
+            line(Sign("badge", e.badge, 44), t("Yeni rozet: {n} gün", n=e.badge))
+        if e.saved:
+            line(Sign("savers", self.progress.row.freezes, 26), t("Seri koruması kaçırdığın günü kurtardı"))
+        if e.freeze:
+            line(Sign("savers", self.progress.row.freezes, 26), t("Seri koruması kazandın"))
+        col.addStretch(3)
+        self._go = go = Chunky(t("Devam"), FIRE.darker(118), size=13)
+        go.clicked.connect(self._go_on)
+        col.addWidget(go)
+        self._page(w)
+        go.setFocus()
+
+    def _row_page(self) -> None:
+        """Serim: how long, the last five weeks, savers, badges."""
+        row, today = self.progress.row, date.today().toordinal()
+        w = QWidget()
+        col = QVBoxLayout(w)
+        col.setContentsMargins(18, 14, 18, 18)
+        top = QHBoxLayout()
+        top.addWidget(self._back(self._topics))
+        top.addWidget(label(t("Serim"), 19, bold=True, center=False), 1)
+        col.addLayout(top)
+        body = QWidget()
+        two = QHBoxLayout(body)
+        two.setContentsMargins(0, 8, 0, 8)
+        two.setSpacing(34)
+        left = QVBoxLayout()
+        head = QHBoxLayout()
+        head.addStretch(1)
+        head.addWidget(picture_label("1f525", 64))
+        x = label(str(row.now(today)), 40, bold=True, center=False)
+        x.setWordWrap(False)
+        head.addWidget(x)
+        head.addStretch(1)
+        left.addLayout(head)
+        left.addWidget(label(t("gün üst üste"), 12.5))
+        left.addSpacing(12)
+        left.addWidget(Days(row, today, weeks=5, cell=46, numbers=True), 0, Qt.AlignmentFlag.AlignHCenter)
+        left.addStretch(1)
+        two.addLayout(left, 1)
+        right = QVBoxLayout()
+
+        def part(title: str, value: QWidget, text: str = "") -> None:
+            line = QHBoxLayout()
+            line.addWidget(label(title, 13.5, bold=True, center=False), 1)
+            line.addWidget(value)
+            right.addLayout(line)
+            if text:
+                right.addWidget(label(text, 10.5, center=False))
+            right.addSpacing(10)
+
+        best = label(t("{n} gün", n=row.best), 13.5, bold=True, center=False)
+        best.setWordWrap(False)
+        part(t("En uzun seri"), best)
+        part(t("Seri koruması"), Sign("savers", row.left(today), 30), t(
+            "Kaçırdığın bir günde serini korur. Her 7 günde bir kazanılır, en çok 2 tane birikir."))
+        right.addWidget(label(t("Rozetler"), 13.5, bold=True, center=False))
+        badges = QHBoxLayout()
+        for b in BADGES:
+            s = Sign("badge", b, 46, row.best >= b)
+            s.setToolTip(t("{n} gün", n=b))
+            badges.addWidget(s)
+        badges.addStretch(1)
+        right.addLayout(badges)
+        right.addSpacing(18)
+        right.addWidget(label(t("Bir ders bitirince ya da 10 kelime cevaplayınca gün sayılır."), 10.5, center=False))
+        right.addStretch(1)
+        two.addLayout(right, 1)
+        area = scroll(body)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        col.addWidget(area, 1)
+        self._page(w)
+        self._row_open = True
+
     # ------------------------------------------------------------ cards from the favourites (0.4.4)
-    def _cards(self, words: list[str]) -> None:
-        """A favourite, its article behind "Göster", known or not: the boxes of
-        the course decide when it comes again."""
+    def _cards(self, words: list[str], looked: bool = False) -> None:
+        """A favourite (or a word looked up), its article behind "Göster",
+        known or not: the boxes of the course decide when it comes again."""
+        self._deck_looked = looked
         self._deck, self._deck_all, self._deck_known = list(words), len(words), 0
         self._card()
 
@@ -420,7 +787,7 @@ class LearnWindow(QDialog):
         col = QVBoxLayout(w)
         col.setContentsMargins(18, 14, 18, 18)
         top = QHBoxLayout()
-        top.addWidget(self._back(self._cards_end))
+        top.addWidget(self._back(self._cards_stop))
         bar = Bar()
         bar.hue, bar.part = QColor("#e5487d"), 1 - len(self._deck) / max(self._deck_all, 1)
         top.addWidget(bar, 1)
@@ -455,6 +822,8 @@ class LearnWindow(QDialog):
 
         def answer(known: bool) -> None:
             self.progress.grade("*", word, known)
+            if self._deck_looked:
+                self.progress.looked_up()
             self._deck.pop(0)
             self._deck_known += known
             self._card() if self._deck else self._cards_end()
@@ -467,10 +836,15 @@ class LearnWindow(QDialog):
         self._page(w)
         self.setFocus()
 
+    def _cards_stop(self) -> None:
+        self._next_parts = []
+        self._cards_end()
+
     def _cards_end(self) -> None:
         self._card_keys = None
-        self.progress.save()
-        self._topics()
+        self.unit = None
+        self._over()
+        self._go_on()
 
     # ------------------------------------------------------------ a topic
     def _topic(self, i: int) -> None:
@@ -544,7 +918,7 @@ class LearnWindow(QDialog):
         col = QVBoxLayout(w)
         col.setContentsMargins(18, 14, 18, 18)
         top = QHBoxLayout()
-        top.addWidget(self._back(self._leave))
+        top.addWidget(self._back(self._stop))
         self._bar = Bar()
         self._bar.hue = QColor(self.hue)
         top.addWidget(self._bar, 1)
@@ -561,13 +935,18 @@ class LearnWindow(QDialog):
         self._page(w)
         self._open()
 
-    def _leave(self) -> None:
-        self.progress.save()
+    def _stop(self) -> None:
+        """Out of an unfinished lesson: ten answers were a day all the same."""
+        self._next_parts = []
         self._steps = []
-        if self.unit is None:
-            self._topics()
-        else:
-            self._topic(self.course.units.index(self.unit))
+        self._event, self.progress.event = self.progress.event or self._event, None
+        self.progress.save()
+        self._changed()
+        self._go_on()
+
+    def _leave(self) -> None:
+        self._steps = []
+        self._go_on()
 
     def _open(self) -> None:
         s = self._steps[self._at]
@@ -810,7 +1189,7 @@ class LearnWindow(QDialog):
         if self.unit is not None:
             self.progress.finish(self.lang, self.unit.id, self.lesson, stars)
             words = self.unit.lesson(self.lesson)
-        self.progress.save()
+        self._over(lesson=self.unit is not None)
         self._steps = []
         w = QWidget()
         col = QVBoxLayout(w)
@@ -843,10 +1222,10 @@ class LearnWindow(QDialog):
         key, text = e.key(), e.text()
         if key == Qt.Key.Key_Escape:
             if self._card_keys:
-                self._cards_end()
+                self._cards_stop()
             elif self._steps:
-                self._leave()
-            elif self.unit is not None:
+                self._stop()
+            elif self._row_open or self.unit is not None:
                 self._topics()
             else:
                 self.close()
@@ -878,7 +1257,9 @@ class LearnWindow(QDialog):
                     self._letter(i)
 
     def closeEvent(self, e) -> None:  # noqa: N802
+        self.progress.event = self._event = None
         self.progress.save()
+        self._changed()
         super().closeEvent(e)
 
     def changeEvent(self, e) -> None:  # noqa: N802
