@@ -201,7 +201,7 @@ pub enum ToolCmd {
         #[arg(long, hide = true)]
         seed: Option<u64>,
     },
-    /// your days in a row: calendar, savers, today's tasks
+    /// your days in a row: flame, calendar, medal, awards, today's tasks
     Streak {
         #[arg(long)]
         json: bool,
@@ -943,10 +943,25 @@ pub(super) fn print_event(e: Option<crate::streak::Event>) {
     if e.freeze {
         println!("A streak saver earned: it covers a day you miss");
     }
+    if e.back > 0 {
+        println!("Your {} days came back", e.back);
+    }
 }
 
-/// The days in a row, the last four weeks and what is left for today.
+const FLAME_NAMES: [&str; 6] = [
+    "no flame yet",
+    "spark",
+    "flame",
+    "blue flame",
+    "purple flame",
+    "golden flame",
+];
+const MEDAL_NAMES: [&str; 4] = ["no medal yet", "bronze", "silver", "gold"];
+
+/// The days in a row, the last weeks, the month's medal, the awards and what
+/// is left for today.
 fn streak(ctx: &mut Ctx, as_json: bool) -> i32 {
+    use crate::streak as rules;
     let p = Progress::load(Some(&ctx.data_dir));
     let (row, today) = (&p.row, course::today());
     let due = if course::load().has(&p.lang) {
@@ -958,39 +973,102 @@ fn streak(ctx: &mut Ctx, as_json: bool) -> i32 {
     let tasks = row.tasks(due, p.looked_words(&items, course::now()).len());
     let monday = today - (today - 1) % 7;
     let squares: Vec<i64> = (monday - 21..=today).map(|n| row.day(n, today)).collect();
+    let (now, goal, lost) = (row.now(today), row.goal(today).1, row.rescue(today));
+    let (y, m, _) = rules::civil(today);
+    let (done, whole, medal) = row.month(y, m);
+    let (week, before) = (row.week(today, 0), row.week(today, 1));
+    let awards: Vec<_> = p
+        .values()
+        .into_iter()
+        .map(|(k, v)| (k, v, rules::steps(k, v)))
+        .collect();
     if as_json {
         let tasks: Vec<Value> = tasks
             .iter()
             .map(|(n, k, of)| json!({"task": n, "done": k, "of": of}))
             .collect();
+        let awards: Vec<Value> = awards
+            .iter()
+            .map(|(k, v, s)| json!({"award": k, "count": v, "step": s.0, "next": s.2}))
+            .collect();
         print_json(&json!({
-            "days": row.now(today), "longest": row.best, "freezes": row.left(today), "today": row.done(today),
+            "days": now, "longest": row.best, "freezes": row.left(today), "today": row.done(today),
             "answers": p.today, "goal": p.goal, "next_badge": row.next_badge(),
             "tasks": tasks, "last_weeks": squares,
+            "flame": rules::flame(now), "next_mark": goal, "comes_back": lost,
+            "month": {"days": done, "whole": whole, "medal": medal}, "week": week, "last_week": before,
+            "awards": awards,
         }));
         return 0;
     }
     println!(
-        "{} days in a row, the longest {}, savers {}\n",
-        row.now(today),
+        "{now} days in a row ({}), the longest {}, savers {}",
+        FLAME_NAMES[rules::flame(now)],
         row.best,
         row.left(today)
     );
-    println!("  Mo Tu We Th Fr Sa Su");
-    for week in squares.chunks(7) {
-        let marks: String = week
-            .iter()
-            .map(|n| match n {
-                0 => "  .",
-                n if *n < 0 => "  *",
-                _ => "  x",
-            })
-            .collect();
-        println!("{marks}");
+    if goal > 0 {
+        println!("next mark: {goal} days");
     }
-    println!("\nx = done, * = covered by a streak saver");
+    if lost > 0 {
+        println!(
+            "your {lost} days can still come back: {} of {} words today",
+            p.today.min(rules::BACK),
+            rules::BACK
+        );
+    }
+    println!("\n  Mo Tu We Th Fr Sa Su");
+    let marks: Vec<&str> = (monday - 21..)
+        .zip(&squares)
+        .map(|(n, k)| match k {
+            k if *k < 0 => "  *",
+            _ if row.whole.contains(&rules::iso(n)) => "  O",
+            0 => "  .",
+            _ => "  x",
+        })
+        .collect();
+    for week in marks.chunks(7) {
+        println!("{}", week.concat());
+    }
+    println!("\nx = done, O = every task done, * = covered by a streak saver");
     println!(
-        "today: {}, {} of {} words",
+        "this month: {done} days, {whole} whole, {}",
+        MEDAL_NAMES[medal]
+    );
+    let sum = |l: &[u32]| l.iter().sum::<u32>();
+    println!(
+        "this week: {} words, last week {}",
+        sum(&week),
+        sum(&before)
+    );
+    println!("\nawards");
+    for (name, value, (_, last, to)) in awards {
+        let text = match name {
+            "row" => "longest row",
+            "days" => "days learned",
+            "words" => "words learned",
+            "looked" => "learned from look-ups",
+            "answers" => "words answered",
+            _ => "whole days",
+        };
+        let full = if to > 0 {
+            (10 * (value - last) / (to - last)).min(10) as usize
+        } else {
+            10
+        };
+        let next = if to > 0 {
+            format!(" / {to}")
+        } else {
+            String::new()
+        };
+        println!(
+            "  {text:<22} [{}{}] {value}{next}",
+            "#".repeat(full),
+            "-".repeat(10 - full)
+        );
+    }
+    println!(
+        "\ntoday: {}, {} of {} words",
         if row.done(today) {
             "done"
         } else {

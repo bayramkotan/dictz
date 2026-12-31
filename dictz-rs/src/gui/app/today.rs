@@ -1,17 +1,15 @@
 //! Today's lesson and the days in a row in the Öğren window (0.4.5), like the
 //! Python edition: the card above the topics, the celebration of a day that
-//! was just done and "Serim" with the calendar, the savers and the badges.
-//! The rules are in [`crate::streak`].
+//! was just done; "Serim" is in `row.rs` (0.4.6). The rules are in
+//! [`crate::streak`].
 
+use super::row::{award, whole_today, FLAMES, FLAME_NAMES};
 use super::*;
-use crate::streak::{civil, Streak, BADGES};
+use crate::streak::{self, civil, Streak, MOST};
 
-const FIRE: Color32 = Color32::from_rgb(0xff, 0x7a, 0x3d);
-const COVER: Color32 = Color32::from_rgb(0x3f, 0x9b, 0xe8);
-const BUTTON: Color32 = Color32::from_rgb(0xd8, 0x67, 0x33);
-/// The flame's picture; with `~` without its colours.
-pub(super) const FLAME: &str = "1f525";
-const MOST: u32 = 2;
+pub(super) const FIRE: Color32 = Color32::from_rgb(0xff, 0x7a, 0x3d);
+pub(super) const COVER: Color32 = Color32::from_rgb(0x3f, 0x9b, 0xe8);
+pub(super) const BUTTON: Color32 = Color32::from_rgb(0xd8, 0x67, 0x33);
 
 /// A part of today's lesson.
 pub(super) enum Part {
@@ -20,7 +18,7 @@ pub(super) enum Part {
     Lesson,
 }
 
-fn tick(p: &egui::Painter, at: Pos2, r: f32) {
+pub(super) fn tick(p: &egui::Painter, at: Pos2, r: f32) {
     p.add(egui::Shape::line(
         vec![
             at + vec2(-r * 0.45, r * 0.02),
@@ -31,7 +29,7 @@ fn tick(p: &egui::Painter, at: Pos2, r: f32) {
     ));
 }
 
-fn shield(p: &egui::Painter, at: Pos2, r: f32, color: Color32) {
+pub(super) fn shield(p: &egui::Painter, at: Pos2, r: f32, color: Color32) {
     let half = [
         (0.0, -1.0),
         (0.3, -0.72),
@@ -170,7 +168,7 @@ fn days(
 
 /// A paragraph; a right-to-left one is broken into lines before its letters
 /// are turned around, else its lines would come from the last to the first.
-fn paragraph(ui: &mut egui::Ui, text: &str) {
+pub(super) fn paragraph(ui: &mut egui::Ui, text: &str) {
     let lang = current();
     if !crate::i18n::is_rtl(&lang) {
         ui.label(tr(text));
@@ -234,8 +232,9 @@ impl Learn {
     }
 
     pub(in super::super) fn flame(&mut self, ctx: &egui::Context) -> Option<TextureHandle> {
-        let done = self.standing().1;
-        self.pics.get(ctx, if done { FLAME } else { "1f525~" })
+        let (n, done) = self.standing();
+        let level = if done { streak::flame(n).max(1) } else { 0 };
+        self.pics.get(ctx, FLAMES[level])
     }
 
     /// The flame, this week, what is left for today and one button.
@@ -260,8 +259,8 @@ impl Learn {
                         ui.allocate_exact_size(vec2(42.0, 46.0), Sense::click_and_drag());
                     self.paint(
                         ui,
-                        FLAME,
-                        Rect::from_center_size(r.center(), vec2(40.0, 40.0)),
+                        FLAMES[streak::flame(n)],
+                        Rect::from_center_size(r.center(), vec2(44.0, 44.0)),
                         false,
                     );
                     open |= flame
@@ -272,18 +271,24 @@ impl Learn {
                     ui.vertical(|ui| {
                         ui.set_width(ui.available_width() - 34.0 * 7.0 - 190.0);
                         ui.spacing_mut().item_spacing.y = 1.0;
-                        ui.add_space(3.0);
+                        ui.add_space(1.0);
                         let head = if n > 0 {
                             tr_args("{n} günlük seri", &[("n", &n)])
                         } else {
                             tr("Serine bugün başla")
                         };
                         ui.label(RichText::new(head).size(18.0).strong());
-                        ui.label(tr(if done {
-                            "Bugün tamam!"
-                        } else {
-                            "Birkaç dakika yeter"
+                        let whole = whole_today(&row, today);
+                        ui.label(tr(match done {
+                            _ if whole => "Tam gün",
+                            true => "Bugün tamam!",
+                            false => "Birkaç dakika yeter",
                         }));
+                        let next = row.goal(today).1;
+                        if n > 0 && next > 0 {
+                            let text = tr_args("Sıradaki hedef: {n} gün", &[("n", &next)]);
+                            ui.label(RichText::new(text).size(12.0).weak());
+                        }
                     });
                     open |= days(ui, &row, today, 1, 34.0, false).clicked();
                     ui.add_space(6.0);
@@ -297,31 +302,8 @@ impl Learn {
                         start = self.chunky(ui, vec2(w, 46.0), button(&text));
                     }
                 });
-                ui.add_space(3.0);
-                ui.horizontal(|ui| {
-                    for (name, k, of) in tasks {
-                        let (r, _) = ui.allocate_exact_size(vec2(17.0, 17.0), Sense::hover());
-                        let p = ui.painter();
-                        if k >= of {
-                            p.circle_filled(r.center(), 7.5, GOOD);
-                            tick(p, r.center(), 7.5);
-                        } else {
-                            let c = mix(bg, ui.visuals().text_color(), 0.3);
-                            p.circle_stroke(r.center(), 7.0, Stroke::new(1.6_f32, c));
-                        }
-                        let text = match name {
-                            "review" => tr("Eski kelimeleri tekrar et"),
-                            "looked" => tr("Aradığın kelimeleri öğren"),
-                            _ => tr("Bir ders bitir"),
-                        };
-                        let mut x = RichText::new(format!("{text}  {k}/{of}")).size(13.0);
-                        if k >= of {
-                            x = x.weak();
-                        }
-                        ui.label(x);
-                        ui.add_space(8.0);
-                    }
-                });
+                open |= self.task_bar(ui, &tasks);
+                self.rescue(ui);
             });
         if open {
             self.page = Page::Row;
@@ -379,7 +361,7 @@ impl Learn {
                 self.lesson = lesson;
                 self.page = Page::Lesson; // the window plans its steps
             }
-            None if self.event.is_some() => self.page = Page::Day,
+            None if self.day_news() => self.page = Page::Day,
             None if self.unit.is_some() && !self.in_today => self.page = Page::Topic,
             None => {
                 self.unit = None;
@@ -389,6 +371,19 @@ impl Learn {
                 self.page = Page::Topics;
             }
         }
+    }
+
+    /// Is there something to celebrate: the day, a whole day, an award?
+    fn day_news(&mut self) -> bool {
+        self.today = course::today();
+        let p = &mut self.progress;
+        let due = p.due(&p.lang).len();
+        let looked = p.due_words("*", &self.looked, course::now()).len();
+        self.whole |= p.row.fill(self.today, due, looked);
+        let values = p.values();
+        self.awards.extend(p.row.news(&values));
+        let _ = p.save();
+        self.event.is_some() || self.whole || !self.awards.is_empty()
     }
 
     /// A lesson or a round has ended.
@@ -406,15 +401,49 @@ impl Learn {
         self.go_on();
     }
 
-    /// The day just done.
+    /// What the day brought: the flame, this week, then line by line.
     pub(super) fn celebrate(&mut self, ui: &mut egui::Ui) {
-        let Some(e) = self.event else {
-            self.go_on();
-            return;
-        };
-        ui.add_space(ui.available_height() * 0.1);
+        let time = ui.input(|i| i.time);
+        let since = *self.began.get_or_insert(time);
+        // the flame grows in, the number counts up
+        let v = ((time - since) / 0.85).clamp(0.0, 1.0) as f32;
+        if v < 1.0 {
+            ui.ctx().request_repaint();
+        }
+        let e = self.event;
         let row = self.progress.row.clone();
-        let line = |ui: &mut egui::Ui, text: &str, w: f32, add: &dyn Fn(&mut egui::Ui)| {
+        let n = e.map_or(row.now(self.today), |e| e.streak);
+        let before = e.map_or(n, |e| (n - 1).max(e.back));
+        let grown = streak::flame(n);
+        let level = streak::flame(if v > 0.45 { n } else { before }).max(1);
+        let u = v - 1.0;
+        let size = 1.0 + 2.2 * u * u * u + 1.2 * u * u;
+        let mut lines: Vec<(&str, String)> = Vec::new();
+        if e.is_some_and(|e| e.back > 0) {
+            lines.push(("flame2", tr("Seri geri geldi!")));
+        }
+        if grown > streak::flame(before) && n > 1 {
+            let name = crate::i18n::tr_in(&current(), FLAME_NAMES[grown]);
+            let text = tr_args("Alevin büyüdü: {name}", &[("name", &name)]);
+            lines.push((FLAMES[grown], text));
+        }
+        if self.whole {
+            lines.push(("2b50", tr("Tam gün")));
+        }
+        for (name, goal) in self.awards.iter().filter(|a| a.0 != "row").take(3) {
+            if *name == "whole" && self.whole && *goal == 1 {
+                continue;
+            }
+            let (pic, title) = award(name);
+            let text = if crate::i18n::is_rtl(&current()) {
+                format!("{goal} :{}", tr(title))
+            } else {
+                format!("{}: {goal}", tr(title))
+            };
+            lines.push((pic, text));
+        }
+        ui.add_space(ui.available_height() * 0.06);
+        let line = |ui: &mut egui::Ui, text: &str, w: f32, add: &mut dyn FnMut(&mut egui::Ui)| {
             let g = ui.painter().layout_no_wrap(
                 text.to_string(),
                 FontId::proportional(16.0),
@@ -427,99 +456,66 @@ impl Learn {
             });
         };
         ui.vertical_centered(|ui| {
-            self.picture(ui, FLAME, 130.0);
-            ui.add_space(4.0);
-            let head = tr_args("{n} günlük seri", &[("n", &e.streak)]);
+            let (r, _) = ui.allocate_exact_size(vec2(150.0, 150.0), Sense::hover());
+            let glow = mix(ui.visuals().window_fill, FIRE, 0.16);
+            ui.painter().circle_filled(r.center(), 75.0 * size, glow);
+            let side = 118.0 * size.max(0.01);
+            let c = r.center() - vec2(0.0, 3.0 * size);
+            self.paint(
+                ui,
+                FLAMES[level],
+                Rect::from_center_size(c, vec2(side, side)),
+                false,
+            );
+            let shown = before as f32 + (n - before) as f32 * v;
+            let head = tr_args("{n} günlük seri", &[("n", &(shown.round() as u32))]);
             ui.label(RichText::new(head).size(34.0).strong());
-            ui.label(RichText::new(tr("Bugün tamam!")).size(17.0));
-            ui.add_space(14.0);
+            let text = if self.whole {
+                "Bugünün bütün görevleri tamam!"
+            } else if row.done(self.today) {
+                "Bugün tamam!"
+            } else {
+                "Başarılar"
+            };
+            ui.label(RichText::new(tr(text)).size(17.0));
+            ui.add_space(10.0);
             days(ui, &row, self.today, 1, 52.0, false);
         });
-        ui.add_space(12.0);
-        if e.badge > 0 {
-            let text = tr_args("Yeni rozet: {n} gün", &[("n", &e.badge)]);
-            line(ui, &text, 44.0, &|ui| {
-                badge(ui, e.badge, 44.0, true);
-            });
+        ui.add_space(8.0);
+        for (pic, text) in &lines {
+            line(ui, text, 32.0, &mut |ui| self.picture(ui, pic, 32.0));
         }
-        if e.saved > 0 {
-            let text = tr("Seri koruması kaçırdığın günü kurtardı");
-            line(ui, &text, 52.0, &|ui| savers(ui, row.freezes, 26.0));
-        }
-        if e.freeze {
-            let text = tr("Seri koruması kazandın");
-            line(ui, &text, 52.0, &|ui| savers(ui, row.freezes, 26.0));
+        if let Some(e) = e {
+            if e.badge > 0 {
+                let text = tr_args("Yeni rozet: {n} gün", &[("n", &e.badge)]);
+                line(ui, &text, 42.0, &mut |ui| {
+                    badge(ui, e.badge, 42.0, true);
+                });
+            }
+            if e.saved > 0 {
+                let text = tr("Seri koruması kaçırdığın günü kurtardı");
+                line(ui, &text, 52.0, &mut |ui| savers(ui, row.freezes, 26.0));
+            }
+            if e.freeze {
+                let text = tr("Seri koruması kazandın");
+                line(ui, &text, 52.0, &mut |ui| savers(ui, row.freezes, 26.0));
+            }
         }
         let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             let w = ui.available_width();
             if self.chunky(ui, vec2(w, 48.0), button(&tr("Devam"))) || enter {
-                self.event = None;
+                self.celebrated();
                 self.go_on();
             }
         });
     }
 
-    /// Serim: how long, the last five weeks, savers, badges.
-    pub(super) fn row_page(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal(|ui| {
-            if Self::back(ui) {
-                self.page = Page::Topics;
-                self.scroll = true;
-            }
-            ui.label(RichText::new(tr("Serim")).size(24.0).strong());
-        });
-        ui.add_space(10.0);
-        let (row, today) = (self.progress.row.clone(), self.today);
-        let half = (ui.available_width() - 34.0) / 2.0;
-        ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
-                ui.set_width(half);
-                let n = row.now(today).to_string();
-                ui.horizontal(|ui| {
-                    let w = 64.0 + 8.0 + n.len() as f32 * 30.0;
-                    ui.add_space((half - w).max(0.0) / 2.0);
-                    self.picture(ui, FLAME, 64.0);
-                    ui.label(RichText::new(n).size(52.0).strong());
-                });
-                ui.vertical_centered(|ui| {
-                    ui.label(RichText::new(tr("gün üst üste")).size(16.0));
-                    ui.add_space(12.0);
-                    days(ui, &row, today, 5, 46.0, true);
-                });
-            });
-            ui.add_space(26.0);
-            ui.vertical(|ui| {
-                ui.set_width(half);
-                let title = |s: String| RichText::new(s).size(18.0).strong();
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    ui.label(title(tr("En uzun seri")));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(title(tr_args("{n} gün", &[("n", &row.best)])));
-                    });
-                });
-                ui.add_space(22.0);
-                ui.horizontal(|ui| {
-                    ui.label(title(tr("Seri koruması")));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        savers(ui, row.left(today), 30.0);
-                    });
-                });
-                paragraph(ui, "Kaçırdığın bir günde serini korur. Her 7 günde bir kazanılır, en çok 2 tane birikir.");
-                ui.add_space(22.0);
-                ui.label(title(tr("Rozetler")));
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 14.0;
-                    for b in BADGES {
-                        badge(ui, b, 50.0, row.best >= b)
-                            .on_hover_text(tr_args("{n} gün", &[("n", &b)]));
-                    }
-                });
-                ui.add_space(22.0);
-                paragraph(ui, "Bir ders bitirince ya da 10 kelime cevaplayınca gün sayılır.");
-            });
-        });
+    /// The day has been celebrated (or its page was left).
+    pub(super) fn celebrated(&mut self) {
+        self.event = None;
+        self.whole = false;
+        self.awards.clear();
+        self.began = None;
     }
 }

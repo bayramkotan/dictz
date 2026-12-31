@@ -1028,6 +1028,7 @@ class ToolsMixin:
         from datetime import date
 
         from ..core.course import Progress
+        from ..core.streak import flame
         from .learn_window import streak_icon
 
         w = getattr(self, "_learn_window", None)
@@ -1035,7 +1036,7 @@ class ToolsMixin:
         today = date.today().toordinal()
         n, done = p.row.now(today), p.row.done(today)
         self.streak_button.setText(str(n))
-        self.streak_button.setIcon(streak_icon(done))
+        self.streak_button.setIcon(streak_icon(done, flame(n)))
         self.streak_button.setToolTip((t("{n} günlük seri", n=n) if n else t("Serine bugün başla")) + "\n"
                                       + (t("Bugün tamam!") if done else t("Bugünün dersi")))
 

@@ -13,6 +13,10 @@ the same lessons.
 and "Bugünün dersi" plays it in one go: old words, words looked up in the
 dictionaries, a new lesson. A day that was just done is celebrated once; a
 click on the flame opens "Serim" with the calendar, the savers and badges.
+
+0.4.6: a much bigger "Serim" (``streak_view.py``): a flame that grows, the
+road to the next mark, months with golden days and a medal, this week beside
+the last one, awards in steps, and a broken row that can come back.
 """
 from __future__ import annotations
 
@@ -29,12 +33,10 @@ from PySide6.QtGui import (
     QFont,
     QFontMetrics,
     QIcon,
-    QImage,
     QPainter,
     QPainterPath,
     QPalette,
     QPen,
-    QPixmap,
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -52,49 +54,34 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import course as crs
+from ..core import streak as rules
 from ..core.i18n import current, t
-from ..core.streak import BADGES, MOST, Event
+from ..core.streak import MOST, Event
+from . import streak_view as row_view
 from .icons import icon
+from .learn_draw import (
+    BAD,
+    COVER,
+    FIRE,
+    GOLD,
+    GOOD,
+    draw_picture,
+    draw_shield,
+    draw_star,
+    draw_tick,
+    mix,
+    picture,
+    round_pen,
+)
 
 HUES = ("#3b6cf6", "#8b5cf6", "#0ea5b7", "#16a34a", "#eb8a00", "#e5487d", "#ef6a3a")
-FIRE, COVER = QColor("#ff7a3d"), QColor("#3f9be8")
-GOLD, GOOD, BAD = QColor("#ffc233"), QColor("#2e9e6b"), QColor("#d64545")
 FLAGS = Path(__file__).resolve().parent.parent / "resources" / "flags"
 
 
-def mix(a: QColor, b: QColor, part: float) -> QColor:
-    return QColor(*(round(x + (y - x) * part) for x, y in
-                    zip(a.getRgb()[:3], b.getRgb()[:3], strict=True)))
-
-
-def round_pen(color: QColor, width: float) -> QPen:
-    return QPen(color, width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-
-
-@lru_cache(maxsize=256)
-def picture(pic: str) -> QPixmap:
-    return QPixmap(str(crs.picture(pic)))
-
-
-@lru_cache(maxsize=2)
-def streak_icon(done: bool) -> QIcon:
-    """The flame; without its colours while today does not count yet."""
-    pm = picture("1f525")
-    if not done:
-        img = pm.toImage().convertToFormat(QImage.Format.Format_ARGB32)
-        gray = img.convertToFormat(QImage.Format.Format_Grayscale8).convertToFormat(QImage.Format.Format_ARGB32)
-        gray.setAlphaChannel(img.convertToFormat(QImage.Format.Format_Alpha8))
-        pm = QPixmap.fromImage(gray)
-    return QIcon(pm)
-
-
-def draw_picture(p: QPainter, pic: str, box: QRectF) -> None:
-    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    pm = picture(pic)
-    ratio = p.device().devicePixelRatioF()
-    small = pm.scaled(QSize(round(box.width() * ratio), round(box.height() * ratio)),
-                      Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    p.drawPixmap(box, small, QRectF(small.rect()))
+@lru_cache(maxsize=12)
+def streak_icon(done: bool, level: int = 2) -> QIcon:
+    """The flame of the row; without its colours while today does not count yet."""
+    return QIcon(picture(f"flame{max(level, 1)}" if done else "flame0"))
 
 
 class Chunky(QAbstractButton):
@@ -177,19 +164,6 @@ class Chunky(QAbstractButton):
         p.end()
 
 
-def draw_star(p: QPainter, at: QPointF, r: float, color: QColor) -> None:
-    path = QPainterPath()
-    for i in range(10):
-        a = -math.pi / 2 + i * math.pi / 5
-        q = r if i % 2 == 0 else r * 0.5
-        point = QPointF(at.x() + math.cos(a) * q, at.y() + math.sin(a) * q)
-        path.moveTo(point) if i == 0 else path.lineTo(point)
-    path.closeSubpath()
-    p.setPen(round_pen(color, r * 0.28))
-    p.setBrush(color)
-    p.drawPath(path)
-
-
 class Stars(QWidget):
     def __init__(self, n: int, parent: QWidget | None = None):
         super().__init__(parent)
@@ -203,23 +177,6 @@ class Stars(QWidget):
         off = mix(pal.color(QPalette.ColorRole.Window), pal.color(QPalette.ColorRole.WindowText), 0.16)
         for i in range(3):
             draw_star(p, QPointF(35 + i * 60, 32 if i == 1 else 42), 28 if i == 1 else 22, GOLD if i < self.n else off)
-
-
-def draw_tick(p: QPainter, at: QPointF, r: float) -> None:
-    p.setPen(round_pen(QColor("white"), r * 0.3))
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    p.drawPolyline([at + QPointF(-r * 0.45, r * 0.02), at + QPointF(-r * 0.12, r * 0.36), at + QPointF(r * 0.48, -r * 0.34)])
-
-
-def draw_shield(p: QPainter, at: QPointF, r: float, color: QColor) -> None:
-    path = QPainterPath(at + QPointF(0, -r))
-    path.quadTo(at + QPointF(r * 0.45, -r * 0.62), at + QPointF(r * 0.86, -r * 0.62))
-    path.cubicTo(at + QPointF(r * 0.9, r * 0.25), at + QPointF(r * 0.45, r * 0.8), at + QPointF(0, r))
-    path.cubicTo(at + QPointF(-r * 0.45, r * 0.8), at + QPointF(-r * 0.9, r * 0.25), at + QPointF(-r * 0.86, -r * 0.62))
-    path.quadTo(at + QPointF(-r * 0.45, -r * 0.62), at + QPointF(0, -r))
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(color)
-    p.drawPath(path)
 
 
 class Days(QWidget):
@@ -460,6 +417,8 @@ class LearnWindow(QDialog):
         self._event: Event | None = None
         self._next_parts: list[Callable[[], None]] = []  # of today's lesson
         self._deck_looked = False
+        self._whole = False  # today has just become whole
+        self._awards: list[tuple[str, int]] = []  # the awards that have just gone up
         self._explained: dict[str, bool] = {}
         self._article = article or (lambda _w: "")
         self.setWindowTitle(t("Resimli dersler"))
@@ -599,8 +558,8 @@ class LearnWindow(QDialog):
         top.setSpacing(12)
         n = p.row.now(today)
         flame = QToolButton()
-        flame.setIcon(QIcon(picture("1f525")))
-        flame.setIconSize(QSize(38, 38))
+        flame.setIcon(streak_icon(True, rules.flame(n)) if n else streak_icon(False))
+        flame.setIconSize(QSize(44, 44))
         flame.setAutoRaise(True)
         flame.setStyleSheet("background: transparent; border: none;")
         flame.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -611,7 +570,12 @@ class LearnWindow(QDialog):
         names = QVBoxLayout()
         names.setSpacing(0)
         names.addWidget(label(t("{n} günlük seri", n=n) if n else t("Serine bugün başla"), 14, bold=True, center=False))
-        names.addWidget(label(t("Bugün tamam!") if done else t("Birkaç dakika yeter"), 10.5, center=False))
+        whole = p.row.done_day in p.row.whole and done
+        goal = p.row.goal(today)[1]
+        names.addWidget(label(t("Tam gün") + " ★" if whole else t("Bugün tamam!") if done else t("Birkaç dakika yeter"),
+                              10.5, center=False))
+        if n and goal:
+            names.addWidget(label(t("Sıradaki hedef: {n} gün", n=goal), 9.5, muted=True, center=False))
         top.addLayout(names, 1)
         week = Days(p.row, today, cell=34)
         week.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -625,16 +589,11 @@ class LearnWindow(QDialog):
         go.setVisible(left or not done)
         top.addWidget(go)
         col.addLayout(top)
-        row = QHBoxLayout()
-        row.setSpacing(6)
-        for name, k, of in tasks:
-            row.addWidget(Sign("task", 0, 18, k >= of))
-            x = label(f"{t(TASK_TEXTS[name])}  {k}/{of}", 10, muted=k >= of, center=False)
-            x.setWordWrap(False)
-            row.addWidget(x)
-            row.addSpacing(10)
-        row.addStretch(1)
-        col.addLayout(row)
+        col.addWidget(row_view.Tasks(tasks, whole, TASK_TEXTS, self._row_page))
+        lost = p.row.rescue(today)
+        if lost:
+            col.addSpacing(4)
+            col.addWidget(row_view.Rescue(lost, p.today))
         return card
 
     def _today(self) -> None:
@@ -662,7 +621,7 @@ class LearnWindow(QDialog):
         """After a part: the next one, then the day is celebrated, or back."""
         if self._next_parts:
             self._next_parts.pop(0)()
-        elif self._event is not None:
+        elif self._day_news():
             event, self._event = self._event, None
             self._celebrate(event)
         elif self.unit is not None and not self._in_today:
@@ -670,103 +629,118 @@ class LearnWindow(QDialog):
         else:
             self._topics()
 
+    def _day_news(self) -> bool:
+        """Is there something to celebrate: the day, a whole day, an award?"""
+        p, today = self.progress, date.today().toordinal()
+        self._whole |= p.row.fill(today, len(p.due(self.course, self.lang)), len(self._looked_due()))
+        self._awards += p.row.news(p.values())
+        p.save()
+        return self._event is not None or self._whole or bool(self._awards)
+
     def _over(self, lesson: bool = False) -> None:
         self._event = self.progress.round_over(lesson) or self._event
         self.progress.save()
         self._changed()
 
-    def _celebrate(self, e: Event) -> None:
+    def _celebrate(self, e: Event | None) -> None:
+        """What the day brought: the flame, this week, then line by line."""
+        row, today = self.progress.row, date.today().toordinal()
+        whole, awards, self._whole, self._awards = self._whole, self._awards, False, []
+        n = e.streak if e else row.now(today)
+        before = max(n - 1, e.back if e else 0) if e else n
         w = QWidget()
         col = QVBoxLayout(w)
         col.setContentsMargins(18, 14, 18, 18)
-        col.setSpacing(10)
+        col.setSpacing(8)
         col.addStretch(2)
-        col.addWidget(picture_label("1f525", 132))
-        col.addWidget(label(t("{n} günlük seri", n=e.streak), 27, bold=True))
-        col.addWidget(label(t("Bugün tamam!"), 13.5))
-        col.addSpacing(8)
-        col.addWidget(Days(self.progress.row, date.today().toordinal(), cell=52), 0, Qt.AlignmentFlag.AlignHCenter)
-        col.addSpacing(8)
+        big = row_view.BigFlame(n, before)
+        col.addWidget(big, 0, Qt.AlignmentFlag.AlignHCenter)
+        number = label(t("{n} günlük seri", n=n), 27, bold=True)
+        big.anim.valueChanged.connect(
+            lambda v: number.setText(t("{n} günlük seri", n=round(before + (n - before) * v))))
+        col.addWidget(number)
+        col.addWidget(label(t("Bugünün bütün görevleri tamam!") if whole else t("Bugün tamam!") if row.done(today)
+                            else t("Başarılar"), 13.5))
+        col.addSpacing(6)
+        col.addWidget(Days(row, today, cell=52), 0, Qt.AlignmentFlag.AlignHCenter)
+        col.addSpacing(6)
 
         def line(sign: QWidget, text: str) -> None:
-            row = QHBoxLayout()
-            row.addStretch(1)
-            row.addWidget(sign)
+            box = QHBoxLayout()
+            box.addStretch(1)
+            box.addWidget(sign)
             x = label(text, 12.5, bold=True, center=False)
             x.setWordWrap(False)
-            row.addWidget(x)
-            row.addStretch(1)
-            col.addLayout(row)
+            box.addWidget(x)
+            box.addStretch(1)
+            col.addLayout(box)
 
-        if e.badge:
-            line(Sign("badge", e.badge, 44), t("Yeni rozet: {n} gün", n=e.badge))
-        if e.saved:
-            line(Sign("savers", self.progress.row.freezes, 26), t("Seri koruması kaçırdığın günü kurtardı"))
-        if e.freeze:
-            line(Sign("savers", self.progress.row.freezes, 26), t("Seri koruması kazandın"))
+        if e and e.back:
+            line(picture_label("flame2", 34), t("Seri geri geldi!"))
+        if rules.flame(n) > rules.flame(before) and n > 1:
+            line(picture_label(f"flame{rules.flame(n)}", 34),
+                 t("Alevin büyüdü: {name}", name=t(row_view.FLAME_NAMES[rules.flame(n)])))
+        if whole:
+            line(picture_label("2b50", 32), t("Tam gün"))
+        if e and e.badge:
+            line(Sign("badge", e.badge, 42), t("Yeni rozet: {n} gün", n=e.badge))
+        if e and e.saved:
+            line(Sign("savers", row.freezes, 26), t("Seri koruması kaçırdığın günü kurtardı"))
+        if e and e.freeze:
+            line(Sign("savers", row.freezes, 26), t("Seri koruması kazandın"))
+        for name, goal in [a for a in awards if a[0] != "row" and not (a[0] == "whole" and whole and a[1] == 1)][:3]:
+            pic, title = row_view.AWARDS[name]
+            line(picture_label(pic, 34), f"{t(title)}: {goal}")
         col.addStretch(3)
         self._go = go = Chunky(t("Devam"), FIRE.darker(118), size=13)
         go.clicked.connect(self._go_on)
         col.addWidget(go)
         self._page(w)
         go.setFocus()
+        self._flame = big
+        big.play()
 
     def _row_page(self) -> None:
-        """Serim: how long, the last five weeks, savers, badges."""
-        row, today = self.progress.row, date.today().toordinal()
+        """Serim: the flame and its road, months and medals, weeks, savers, awards."""
+        p, today = self.progress, date.today().toordinal()
+        row = p.row
         w = QWidget()
         col = QVBoxLayout(w)
-        col.setContentsMargins(18, 14, 18, 18)
+        col.setContentsMargins(18, 14, 6, 0)
         top = QHBoxLayout()
         top.addWidget(self._back(self._topics))
         top.addWidget(label(t("Serim"), 19, bold=True, center=False), 1)
         col.addLayout(top)
         body = QWidget()
-        two = QHBoxLayout(body)
-        two.setContentsMargins(0, 8, 0, 8)
-        two.setSpacing(34)
-        left = QVBoxLayout()
-        head = QHBoxLayout()
-        head.addStretch(1)
-        head.addWidget(picture_label("1f525", 64))
-        x = label(str(row.now(today)), 40, bold=True, center=False)
-        x.setWordWrap(False)
-        head.addWidget(x)
-        head.addStretch(1)
-        left.addLayout(head)
-        left.addWidget(label(t("gün üst üste"), 12.5))
-        left.addSpacing(12)
-        left.addWidget(Days(row, today, weeks=5, cell=46, numbers=True), 0, Qt.AlignmentFlag.AlignHCenter)
-        left.addStretch(1)
-        two.addLayout(left, 1)
+        page = QVBoxLayout(body)
+        page.setContentsMargins(0, 6, 12, 18)
+        page.setSpacing(14)
+        page.addWidget(row_view.Hero(row, today))
+        lost = row.rescue(today)
+        if lost:
+            page.addWidget(row_view.Rescue(lost, p.today))
+        two = QHBoxLayout()
+        two.setSpacing(14)
+        two.addWidget(row_view.Month(row, today), 1)
         right = QVBoxLayout()
-
-        def part(title: str, value: QWidget, text: str = "") -> None:
-            line = QHBoxLayout()
-            line.addWidget(label(title, 13.5, bold=True, center=False), 1)
-            line.addWidget(value)
-            right.addLayout(line)
-            if text:
-                right.addWidget(label(text, 10.5, center=False))
-            right.addSpacing(10)
-
-        best = label(t("{n} gün", n=row.best), 13.5, bold=True, center=False)
-        best.setWordWrap(False)
-        part(t("En uzun seri"), best)
-        part(t("Seri koruması"), Sign("savers", row.left(today), 30), t(
-            "Kaçırdığın bir günde serini korur. Her 7 günde bir kazanılır, en çok 2 tane birikir."))
-        right.addWidget(label(t("Rozetler"), 13.5, bold=True, center=False))
-        badges = QHBoxLayout()
-        for b in BADGES:
-            s = Sign("badge", b, 46, row.best >= b)
-            s.setToolTip(t("{n} gün", n=b))
-            badges.addWidget(s)
-        badges.addStretch(1)
-        right.addLayout(badges)
-        right.addSpacing(18)
-        right.addWidget(label(t("Bir ders bitirince ya da 10 kelime cevaplayınca gün sayılır."), 10.5, center=False))
+        right.setSpacing(14)
+        right.addWidget(row_view.Week(row, today))
+        right.addWidget(row_view.SaverCard(row, today))
+        right.addWidget(label(t(
+            "Kaçırdığın bir günde serini korur. Her 7 günde bir kazanılır, en çok 2 tane birikir."), 9.5, center=False))
         right.addStretch(1)
         two.addLayout(right, 1)
+        page.addLayout(two)
+        page.addWidget(label(t("Başarılar"), 14, bold=True, center=False))
+        grid = QGridLayout()
+        grid.setSpacing(12)
+        for i, (name, value) in enumerate(p.values().items()):
+            grid.addWidget(row_view.Award(name, value), i // 3, i % 3)
+        page.addLayout(grid)
+        page.addWidget(label(t("Madalyalarım"), 14, bold=True, center=False))
+        page.addWidget(row_view.Shelf(row, today))
+        page.addWidget(label(t("Bir ders bitirince ya da 10 kelime cevaplayınca gün sayılır.") + " " + t(
+            "Tam gün: günün bütün görevleri"), 9.5, center=False))
         area = scroll(body)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         col.addWidget(area, 1)

@@ -3,6 +3,11 @@
 //! after ten answers; a missed day is covered by a freeze, earned with every
 //! seventh day of the row, two at most. `tests/data/streak.json` holds the
 //! examples every edition is checked with.
+//!
+//! 0.4.6: a flame that grows, whole days (all of the day's tasks done), a
+//! medal for every month, awards in steps, and a way back: a row of three
+//! days or more that broke at most three days ago (savers aside) comes back
+//! with 25 answers on the day of the return.
 
 use std::collections::BTreeMap;
 
@@ -13,9 +18,27 @@ pub const ROUND: u32 = 5;
 /// Answers without one.
 pub const ANSWERS: u32 = 10;
 const EVERY: u32 = 7;
-const MOST: u32 = 2;
+/// Savers kept at most.
+pub const MOST: u32 = 2;
 /// The rows that bring a badge.
-pub const BADGES: [u32; 5] = [3, 7, 30, 100, 365];
+pub const BADGES: [u32; 10] = [3, 7, 14, 30, 50, 100, 180, 365, 500, 1000];
+/// The days that make the flame grow.
+pub const FLAMES: [u32; 5] = [1, 7, 30, 100, 365];
+/// Days in a month: bronze, silver, gold.
+pub const MONTH: [u32; 3] = [10, 15, 20];
+/// Answers that bring a lost row back.
+pub const BACK: u32 = 25;
+/// Days a lost row waits.
+const GRACE: i64 = 3;
+/// The awards and their goals.
+pub const AWARDS: [(&str, &[u32]); 6] = [
+    ("row", &BADGES),
+    ("days", &[10, 25, 50, 100, 200, 365, 730]),
+    ("words", &[10, 50, 100, 250, 500, 1000]),
+    ("looked", &[5, 25, 50, 100, 250]),
+    ("answers", &[100, 500, 1000, 2500, 5000, 10000]),
+    ("whole", &[1, 5, 10, 25, 50, 100]),
+];
 const KEEP: i64 = 400;
 /// Today's tasks and how many answers (or lessons) each one takes.
 pub const TASKS: [(&str, u32); 3] = [("review", 5), ("looked", 3), ("lesson", 1)];
@@ -79,6 +102,22 @@ pub fn iso(n: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// How big the flame of a row is: 0 (none) to 5.
+pub fn flame(days: u32) -> usize {
+    FLAMES.iter().filter(|n| days >= **n).count()
+}
+
+/// (step reached, the last goal, the next one or 0) of an award.
+pub fn steps(name: &str, value: u32) -> (usize, u32, u32) {
+    let goals = AWARDS.iter().find(|a| a.0 == name).map_or(&[][..], |a| a.1);
+    let n = goals.iter().filter(|g| value >= **g).count();
+    let last = if n > 0 { goals[n - 1] } else { 0 };
+    (n, last, goals.get(n).copied().unwrap_or(0))
+}
+
+/// What the awards are counted from, in the order of [`AWARDS`].
+pub type Values = Vec<(&'static str, u32)>;
+
 /// What a day that was just done brought.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Event {
@@ -90,6 +129,8 @@ pub struct Event {
     pub freeze: bool,
     /// Days covered by freezes.
     pub saved: u32,
+    /// Days of a lost row that came back.
+    pub back: u32,
 }
 
 /// The row, its freezes and its calendar.
@@ -107,6 +148,20 @@ pub struct Streak {
     pub days: BTreeMap<String, i64>,
     /// What of today's tasks is done.
     pub did: BTreeMap<String, u32>,
+    /// All answers so far.
+    pub answers: u32,
+    /// All days so far.
+    pub total: u32,
+    /// The whole days (yyyy-mm-dd).
+    pub whole: Vec<String>,
+    /// How many whole days there were.
+    pub wholes: u32,
+    /// The row that can still come back.
+    pub lost: u32,
+    /// Its last day.
+    pub lost_day: String,
+    /// The steps already celebrated; `None`: a file from before the awards.
+    pub known: Option<BTreeMap<String, u32>>,
 }
 
 impl Streak {
@@ -131,6 +186,7 @@ impl Streak {
                 .into_iter()
                 .map(|(k, n)| (k, n.max(0) as u32))
                 .collect(),
+            ..Default::default()
         };
         let last = number(m["last_day"].as_str().unwrap_or(""));
         if number(&s.done_day) == 0 {
@@ -146,6 +202,42 @@ impl Streak {
             }
         }
         s.best = s.best.max(s.streak);
+        let done: Vec<u32> = s
+            .days
+            .values()
+            .filter(|n| **n > 0)
+            .map(|n| *n as u32)
+            .collect();
+        s.answers = match m.get("answers") {
+            Some(_) => num("answers"),
+            None => done.iter().sum(),
+        };
+        s.total = match m.get("total") {
+            Some(_) => num("total"),
+            None => s.best.max(done.len() as u32),
+        };
+        s.whole = m["whole"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .filter(|d| number(d) > 0)
+            .map(String::from)
+            .collect();
+        s.whole.sort();
+        s.whole.dedup();
+        s.wholes = num("wholes").max(s.whole.len() as u32);
+        let day = m["lost_day"].as_str().unwrap_or("");
+        if number(day) > 0 && num("lost") > 0 {
+            s.lost = num("lost");
+            s.lost_day = day.to_string();
+        }
+        s.known = m["known"].is_object().then(|| {
+            pairs("known")
+                .into_iter()
+                .map(|(k, n)| (k, n.max(0) as u32))
+                .collect()
+        });
         s
     }
 
@@ -154,9 +246,16 @@ impl Streak {
         let v = json!({
             "streak": self.streak, "best": self.best, "freezes": self.freezes,
             "done_day": self.done_day, "days": self.days, "did": self.did,
+            "answers": self.answers, "total": self.total, "whole": self.whole, "wholes": self.wholes,
+            "lost": self.lost, "lost_day": self.lost_day,
         });
         match v {
-            Value::Object(m) => m,
+            Value::Object(mut m) => {
+                if let Some(known) = &self.known {
+                    m.insert("known".into(), json!(known));
+                }
+                m
+            }
             _ => Map::new(),
         }
     }
@@ -213,11 +312,65 @@ impl Streak {
         BADGES.into_iter().find(|b| *b > self.best).unwrap_or(0)
     }
 
+    /// The marks this row is between: (the last one, the next one); 0 = the
+    /// start, or nothing more to come.
+    pub fn goal(&self, today: i64) -> (u32, u32) {
+        let n = self.now(today);
+        let last = BADGES.into_iter().rfind(|b| *b <= n);
+        let next = BADGES.into_iter().find(|b| *b > n);
+        (last.unwrap_or(0), next.unwrap_or(0))
+    }
+
+    /// Days until the next saver (0 = the pocket is full).
+    pub fn to_saver(&self, today: i64) -> u32 {
+        if self.left(today) < MOST {
+            EVERY - self.now(today) % EVERY
+        } else {
+            0
+        }
+    }
+
+    /// (days done, whole days, medal 0 … 3) of a month.
+    pub fn month(&self, year: i64, month: i64) -> (u32, u32, usize) {
+        let head = format!("{year:04}-{month:02}-");
+        let done = self
+            .days
+            .iter()
+            .filter(|(d, n)| **n > 0 && d.starts_with(&head))
+            .count() as u32;
+        let whole = self.whole.iter().filter(|d| d.starts_with(&head)).count();
+        let medal = MONTH.iter().filter(|n| done >= **n).count();
+        (done, whole as u32, medal)
+    }
+
+    /// The answers of a week, Monday first; `back` weeks ago.
+    pub fn week(&self, today: i64, back: i64) -> [u32; 7] {
+        let first = today - (today - 1) % 7 - 7 * back;
+        std::array::from_fn(|i| {
+            let n = self.days.get(&iso(first + i as i64)).copied().unwrap_or(0);
+            n.max(0) as u32
+        })
+    }
+
+    /// The days of a broken row that can still come back today (0 = none).
+    pub fn rescue(&self, today: i64) -> u32 {
+        if self.done(today) {
+            return self.lost;
+        }
+        let late = self.missed(today) - i64::from(self.freezes);
+        if self.streak >= BADGES[0] && late > 0 && late <= GRACE {
+            self.streak
+        } else {
+            0
+        }
+    }
+
     /// After an answer; `answers` = today's, this one included.
     pub fn answered(&mut self, today: i64, answers: u32) -> Option<Event> {
+        self.answers += 1;
         if self.done(today) {
             self.days.insert(self.done_day.clone(), i64::from(answers));
-            return None;
+            return self.come_back(today, answers);
         }
         (answers >= ANSWERS)
             .then(|| self.mark(today, answers))
@@ -233,17 +386,22 @@ impl Streak {
 
     fn mark(&mut self, today: i64, answers: u32) -> Option<Event> {
         let last = number(&self.done_day);
-        let answers = i64::from(answers.max(1));
+        let kept = i64::from(answers.max(1));
         if today <= last {
             if last - today > 1 {
                 // the clock was wrong: go on from the right day
                 self.days.retain(|d, _| number(d) < today);
                 self.done_day = iso(today);
-                self.days.insert(self.done_day.clone(), answers);
+                self.days.insert(self.done_day.clone(), kept);
+                self.whole.retain(|d| number(d) < today);
+                self.lost = 0;
+                self.lost_day.clear();
             }
             return None;
         }
         let mut event = Event::default();
+        self.lost = self.rescue(today);
+        self.lost_day.clear();
         if self.alive(today) {
             event.saved = self.missed(today) as u32;
             for n in last + 1..today {
@@ -252,23 +410,101 @@ impl Streak {
             self.freezes -= event.saved;
             self.streak += 1;
         } else {
+            if self.lost > 0 {
+                self.lost_day.clone_from(&self.done_day);
+            }
             self.streak = 1;
         }
-        event.streak = self.streak;
+        self.total += 1;
         self.done_day = iso(today);
-        self.days.insert(self.done_day.clone(), answers);
+        self.days.insert(self.done_day.clone(), kept);
         self.days.retain(|d, _| number(d) > today - KEEP);
+        self.whole.retain(|d| number(d) > today - KEEP);
+        self.come_back(today, answers)
+            .or_else(|| Some(self.reached(event)))
+    }
+
+    fn reached(&mut self, mut event: Event) -> Event {
+        event.streak = self.streak;
         if self.streak.is_multiple_of(EVERY) && self.freezes < MOST {
             self.freezes += 1;
             event.freeze = true;
         }
         if self.streak > self.best {
+            let new = |b: &u32| self.best < *b && *b <= self.streak;
+            event.badge = BADGES.into_iter().rfind(new).unwrap_or(0);
             self.best = self.streak;
-            if BADGES.contains(&self.streak) {
-                event.badge = self.streak;
-            }
         }
-        Some(event)
+        event
+    }
+
+    /// Enough answers on the day of the return: the lost row goes on.
+    fn come_back(&mut self, today: i64, answers: u32) -> Option<Event> {
+        if self.lost == 0 || answers < BACK {
+            return None;
+        }
+        let event = Event {
+            back: self.lost,
+            ..Default::default()
+        };
+        for n in number(&self.lost_day) + 1..today {
+            self.days.insert(iso(n), -1);
+        }
+        self.streak = self.lost + 1;
+        self.lost = 0;
+        self.lost_day.clear();
+        Some(self.reached(event))
+    }
+
+    /// Is today whole (every task done)? True once, when it has become so.
+    pub fn fill(&mut self, today: i64, due: usize, looked: usize) -> bool {
+        if !self.done(today) || self.whole.contains(&self.done_day) {
+            return false;
+        }
+        if self.tasks(due, looked).iter().any(|(_, k, of)| k < of) {
+            return false;
+        }
+        self.whole.push(self.done_day.clone());
+        self.wholes += 1;
+        true
+    }
+
+    /// What the awards are counted from.
+    pub fn values(&self, words: u32, looked: u32) -> Values {
+        vec![
+            ("row", self.best),
+            ("days", self.total),
+            ("words", words),
+            ("looked", looked),
+            ("answers", self.answers),
+            ("whole", self.wholes),
+        ]
+    }
+
+    /// The awards that have just gone up: (name, the goal reached), once. A
+    /// row older than the awards gets them without a celebration.
+    pub fn news(&mut self, values: &Values) -> Vec<(&'static str, u32)> {
+        let now = |k: &str, v: u32| steps(k, v).0 as u32;
+        let old = match self.known.take() {
+            Some(known) => known,
+            None if self.total <= 1 => BTreeMap::new(),
+            None => values
+                .iter()
+                .map(|(k, v)| (k.to_string(), now(k, *v)))
+                .collect(),
+        };
+        let before = |k: &str| old.get(k).copied().unwrap_or(0);
+        self.known = Some(
+            values
+                .iter()
+                .map(|(k, v)| (k.to_string(), now(k, *v).max(before(k))))
+                .collect(),
+        );
+        values
+            .iter()
+            .filter(|(k, v)| now(k, *v) > before(k))
+            .map(|(k, v)| (*k, steps(k, *v).1))
+            .collect()
     }
 
     /// (task, done, of) for today: old words, words looked up, a lesson.
@@ -333,12 +569,22 @@ mod tests {
             for step in c["steps"].as_array().unwrap() {
                 let day = number(step[1].as_str().unwrap());
                 let n = step[2].as_u64().unwrap() as u32;
+                if step[0] == "f" {
+                    s.did = BTreeMap::from([("lesson".to_string(), n)]);
+                    assert_eq!(json!(s.fill(day, 0, 0)), step[3], "{name} {step}");
+                    continue;
+                }
+                if step[0] == "n" {
+                    let news = s.news(&s.values(n, n / 9));
+                    assert_eq!(json!(news), step[3], "{name} {step}");
+                    continue;
+                }
                 let e = match step[0].as_str() {
                     Some("a") => s.answered(day, n),
                     _ => s.round_over(day, n),
                 };
                 let e = e.map_or(Value::Null, |e| {
-                    json!([e.streak, e.badge, u32::from(e.freeze), e.saved])
+                    json!([e.streak, e.badge, u32::from(e.freeze), e.saved, e.back])
                 });
                 assert_eq!(e, step[3], "{name} {step}");
             }
@@ -350,6 +596,35 @@ mod tests {
                 json!([c["now"], c["left"], c["done"], c["next"]]),
                 "{name}"
             );
+            let (y, m, _) = civil(look);
+            assert_eq!(
+                json!([
+                    s.goal(look),
+                    s.to_saver(look),
+                    flame(s.now(look)),
+                    s.month(y, m),
+                    [s.week(look, 0), s.week(look, 1)],
+                    s.rescue(look)
+                ]),
+                json!([
+                    c["goal"],
+                    c["saver"],
+                    c["flame"],
+                    c["month"],
+                    c["weeks"],
+                    c["rescue"]
+                ]),
+                "{name}"
+            );
+            let awards: Vec<Value> = s
+                .values(60, 7)
+                .iter()
+                .map(|(k, v)| {
+                    let (n, last, next) = steps(k, *v);
+                    json!([k, v, n, last, next])
+                })
+                .collect();
+            assert_eq!(json!(awards), c["awards"], "{name}");
             assert_eq!(Value::Object(s.write()), c["write"], "{name}");
         }
     }

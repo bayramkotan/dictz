@@ -668,6 +668,20 @@ impl Progress {
         self.row.now(today())
     }
 
+    /// What the awards are counted from: words learnt in every language,
+    /// words looked up and learnt, and the row's own counts.
+    pub fn values(&self) -> streak::Values {
+        let (mut words, mut looked) = (0, 0);
+        for (k, _) in self.cards.iter().filter(|(_, c)| c.b >= 2) {
+            if k.starts_with("*|") {
+                looked += 1;
+            } else if !k.starts_with("fav|") {
+                words += 1;
+            }
+        }
+        self.row.values(words, looked)
+    }
+
     /// The lesson to go on with: (topic, lesson).
     pub fn next_lesson(&self, lang: &str) -> (usize, usize) {
         let i = self.current(lang);

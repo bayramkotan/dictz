@@ -26,7 +26,7 @@ TOOL_COMMANDS = [
     ("groups", "named sets of dictionaries: list, show, set, add, drop, rename, delete, use"),
     ("serve", "the dictionaries as a local web page and JSON service"),
     ("learn", "learn words by topic: 28 languages, lessons, days in a row"),
-    ("streak", "your days in a row: calendar, savers, today's tasks"),
+    ("streak", "your days in a row: flame, calendar, medal, awards, today's tasks"),
     ("view", "how one dictionary's articles look: folded, pictures, size, font, a note"),
     ("stats", "words and disk space per dictionary, format and language pair"),
     ("report", "what a problem report says about this computer (nothing is sent)"),
@@ -635,32 +635,62 @@ def print_event(e) -> None:
         print(f"{e.saved} missed days covered by a streak saver")
     if e.freeze:
         print("A streak saver earned: it covers a day you miss")
+    if e.back:
+        print(f"Your {e.back} days came back")
+
+
+FLAME_NAMES = ("no flame yet", "spark", "flame", "blue flame", "purple flame", "golden flame")
+MEDAL_NAMES = ("no medal yet", "bronze", "silver", "gold")
+AWARD_NAMES = {"row": "longest row", "days": "days learned", "words": "words learned",
+               "looked": "learned from look-ups", "answers": "words answered", "whole": "whole days"}
 
 
 def cmd_streak(ctx, args) -> int:
-    """The days in a row, the last four weeks and what is left for today."""
+    """The days in a row, the last weeks, the month's medal, the awards and
+    what is left for today."""
     from datetime import date
 
     from .core import course as crs
+    from .core import streak as rules
 
     p = crs.Progress(ctx.data_dir)
     row, today = p.row, date.today().toordinal()
     lang = p.lang if crs.load().has(p.lang) else ""
     tasks = row.tasks(len(p.due(crs.load(), lang)) if lang else 0, len(p.looked_words(ctx.history.history_items(300))))
     monday = today - (today - 1) % 7
-    squares = [row.day(n, today) for n in range(monday - 21, today + 1)]
+    days = range(monday - 21, today + 1)
+    squares = [row.day(n, today) for n in days]
+    now, goal, lost = row.now(today), row.goal(today)[1], row.rescue(today)
+    d = date.today()
+    done, whole, medal = row.month(d.year, d.month)
+    week, before = row.week(today), row.week(today, 1)
+    awards = [(k, v, *rules.steps(k, v)) for k, v in p.values().items()]
     if args.json:
-        _print_json({"days": row.now(today), "longest": row.best, "freezes": row.left(today), "today": row.done(today),
+        _print_json({"days": now, "longest": row.best, "freezes": row.left(today), "today": row.done(today),
                      "answers": p.today, "goal": p.goal, "next_badge": row.next_badge(),
-                     "tasks": [{"task": n, "done": k, "of": of} for n, k, of in tasks], "last_weeks": squares})
+                     "tasks": [{"task": n, "done": k, "of": of} for n, k, of in tasks], "last_weeks": squares,
+                     "flame": rules.flame(now), "next_mark": goal, "comes_back": lost,
+                     "month": {"days": done, "whole": whole, "medal": medal}, "week": week, "last_week": before,
+                     "awards": [{"award": k, "count": v, "step": n, "next": to} for k, v, n, _, to in awards]})
         return 0
-    print(f"{row.now(today)} days in a row, the longest {row.best}, savers {row.left(today)}\n")
-    print("  Mo Tu We Th Fr Sa Su")
-    marks = ["*" if n < 0 else "x" if n else "." for n in squares]
+    print(f"{now} days in a row ({FLAME_NAMES[rules.flame(now)]}), the longest {row.best}, savers {row.left(today)}")
+    if goal:
+        print(f"next mark: {goal} days")
+    if lost:
+        print(f"your {lost} days can still come back: {min(p.today, rules.BACK)} of {rules.BACK} words today")
+    print("\n  Mo Tu We Th Fr Sa Su")
+    marks = ["*" if k < 0 else "O" if rules.iso(n) in row.whole else "x" if k else "."
+             for n, k in zip(days, squares, strict=True)]
     for i in range(0, len(marks), 7):
         print("".join(f"  {m}" for m in marks[i:i + 7]))
-    print("\nx = done, * = covered by a streak saver")
-    print(f"today: {'done' if row.done(today) else 'not done yet'}, {p.today} of {p.goal} words")
+    print("\nx = done, O = every task done, * = covered by a streak saver")
+    print(f"this month: {done} days, {whole} whole, {MEDAL_NAMES[medal]}")
+    print(f"this week: {sum(week)} words, last week {sum(before)}")
+    print("\nawards")
+    for name, value, _, last, to in awards:
+        full = min(10 * (value - last) // (to - last), 10) if to else 10
+        print(f"  {AWARD_NAMES[name]:<22} [{'#' * full}{'-' * (10 - full)}] {value}" + (f" / {to}" if to else ""))
+    print(f"\ntoday: {'done' if row.done(today) else 'not done yet'}, {p.today} of {p.goal} words")
     names = {"review": "old words", "looked": "words you looked up", "lesson": "a lesson"}
     for n, k, of in tasks:
         print(f"  [{'x' if k >= of else ' '}] {names[n]} {k}/{of}")

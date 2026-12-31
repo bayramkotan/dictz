@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Your days in a row, much bigger
+His words (2026-12-31): "Çok detaylı çalış ve serileri geliştir. Çok basit duruyor."
+
+- **The flame grows** with the row: spark, flame (7 days), blue (30), purple (100), golden (365); dictz's own drawings, also in the toolbar.
+- **The road to the next mark:** 3, 7, 14, 30, 50, 100, 180, 365, 500 and 1000 days.
+- **A month at a time:** the days of a row hold hands, whole days are golden, savers are blue; back up to a year. **A medal every month:** 10, 15 and 20 days.
+- **Whole days:** all of the day's tasks done; the present at the end of the task bar becomes a star.
+- **This week beside the last one**, day by day.
+- **Six awards in steps:** longest row, days, words learned, learned from look-ups, words answered, whole days; and the medals of the last twelve months.
+- **A broken row can come back:** three days or longer, broken at most three days ago: 25 words on the day of the return.
+- **The celebration** shows what the day brought: the flame that grew, a whole day, awards, savers, a row that came back.
+- Rows made before go on; what was already reached is there without a celebration.
+- **`dct streak`** shows the flame, the next mark, the month, the weeks and the awards; `--json` has them too.
+
 ## [0.4.5] — 2026-12-29
 
 ### Your days in a row (both editions and the terminal)

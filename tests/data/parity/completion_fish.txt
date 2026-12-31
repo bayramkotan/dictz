@@ -47,7 +47,7 @@ complete -c dictz -n '__fish_use_subcommand' -a convert -d 'convert, merge, filt
 complete -c dictz -n '__fish_use_subcommand' -a groups -d 'named sets of dictionaries: list, show, set, add, drop, rename, delete, use'
 complete -c dictz -n '__fish_use_subcommand' -a serve -d 'the dictionaries as a local web page and JSON service'
 complete -c dictz -n '__fish_use_subcommand' -a learn -d 'learn words by topic: 28 languages, lessons, days in a row'
-complete -c dictz -n '__fish_use_subcommand' -a streak -d 'your days in a row: calendar, savers, todays tasks'
+complete -c dictz -n '__fish_use_subcommand' -a streak -d 'your days in a row: flame, calendar, medal, awards, todays tasks'
 complete -c dictz -n '__fish_use_subcommand' -a view -d 'how one dictionarys articles look: folded, pictures, size, font, a note'
 complete -c dictz -n '__fish_use_subcommand' -a stats -d 'words and disk space per dictionary, format and language pair'
 complete -c dictz -n '__fish_use_subcommand' -a report -d 'what a problem report says about this computer (nothing is sent)'

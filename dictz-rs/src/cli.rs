@@ -114,7 +114,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ),
     (
         "streak",
-        "your days in a row: calendar, savers, today's tasks",
+        "your days in a row: flame, calendar, medal, awards, today's tasks",
     ),
     (
         "view",

@@ -162,6 +162,40 @@ def test_ten_answers_are_a_day_and_the_end_tells(tmp_path):
     assert p.round_over().streak == 1 and p.round_over() is None
 
 
+def test_a_lost_row_comes_back_and_awards_go_up_once(tmp_path):
+    from datetime import date
+
+    from dictz.core import streak as rules
+
+    today = date.today().toordinal()
+    p = crs.Progress(tmp_path)
+    for i in range(5):
+        p.row.round_over(today - 7 + i, 8)
+    assert (p.row.now(today), p.row.rescue(today)) == (0, 5)
+    assert p.row.news(p.values()) == []  # an older file: no celebration
+    for i in range(rules.BACK):
+        p.grade("en", f"w{i}", True)
+    e = p.round_over()
+    assert (e.streak, e.back, p.streak_now(), p.row.rescue(today)) == (6, 5, 6, 0)
+    assert [p.row.day(n, today) for n in range(today - 2, today + 1)] == [-1, -1, rules.BACK]
+    p.row.did["lesson"] = 1
+    assert p.row.fill(today, 0, 0) and not p.row.fill(today, 0, 0)
+    assert p.row.news(p.values()) == [("whole", 1)] and p.row.news(p.values()) == []
+    p.save()
+    q = crs.Progress(tmp_path)
+    assert (q.row.wholes, q.row.known["whole"], q.row.write()) == (1, 1, p.row.write())
+
+
+def test_the_pictures_of_the_row_are_there():
+    pytest.importorskip("PySide6.QtWidgets")
+    from dictz.core import streak as rules
+    from dictz.ui import streak_view as v
+
+    assert set(v.AWARDS) == set(rules.AWARDS) and len(v.FACES) == len(v.FLAME_NAMES) == len(rules.FLAMES) + 1
+    for pic in [*v.EMBLEMS, *(a[0] for a in v.AWARDS.values()), *(f"flame{i}" for i in range(6)), "2b50", "1f381"]:
+        assert crs.picture(pic).exists(), pic
+
+
 def test_the_words_looked_up_come_the_next_day():
     p = crs.Progress(None)
     now = 1_790_000_000.0
@@ -177,6 +211,7 @@ def test_todays_lesson_in_one_go(tmp_path):
     pytest.importorskip("PySide6.QtWidgets")
     from PySide6.QtWidgets import QApplication
 
+    from dictz.ui import streak_view as row_view
     from dictz.ui.learn_window import LearnWindow
 
     _app = QApplication.instance() or QApplication([])
@@ -214,6 +249,15 @@ def test_todays_lesson_in_one_go(tmp_path):
     assert seen[0] == "step" and seen.count("card") == 2 and seen[-1] == "step"
     assert w.progress.streak_now() == 1 and changed
     assert [n for n, k, of in w.progress.row.tasks(0, 0) if k < of] == []
+    assert w.progress.row.wholes == 1 and not w._whole and not w._awards  # celebrated
     w._row_page()
+    w.show()
+    w.grab()
+    month = w.findChildren(row_view.Month)[0]
+    for by, moved in ((1, 0), (-1, 1), (-12, 1)):  # not into the future, a year back at most
+        before = month.year * 12 + month.month
+        month.move(by)
+        assert before - month.year * 12 - month.month == moved * -by * (by == -1)
+    w.grab()
     w._topics()
     w.close()

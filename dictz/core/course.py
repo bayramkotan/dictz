@@ -314,6 +314,13 @@ class Progress:
     def streak_now(self) -> int:
         return self.row.now(date.today().toordinal())
 
+    def values(self) -> dict[str, int]:
+        """What the awards are counted from: words learnt in every language,
+        words looked up and learnt, and the row's own counts."""
+        good = [k for k, c in self.cards.items() if c.get("b", 0) >= 2]
+        looked = sum(k.startswith("*|") for k in good)
+        return self.row.values(sum(not k.startswith(("*|", "fav|")) for k in good), looked)
+
     def next_lesson(self, course: Course, lang: str) -> tuple[Unit, int]:
         """The lesson to go on with."""
         u = course.units[self.current(course, lang)]

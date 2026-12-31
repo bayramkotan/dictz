@@ -16,6 +16,8 @@ use crate::course::{self, Ask, Dice, Progress, Step, Unit, Word};
 use crate::i18n::{current, tr, tr_args, visual_ltr};
 use crate::streak::Event;
 
+#[path = "row.rs"]
+mod row;
 #[path = "today.rs"]
 mod today;
 
@@ -148,6 +150,12 @@ pub(super) struct Learn {
     parts: VecDeque<today::Part>,
     in_today: bool,
     event: Option<Event>,
+    /// 0.4.6: today has just become whole, the awards that have just gone
+    /// up, when their page opened, how many months back the calendar is.
+    whole: bool,
+    awards: Vec<(&'static str, u32)>,
+    began: Option<f64>,
+    months_back: i64,
 }
 
 /// How a chunky button looks.
@@ -1520,7 +1528,7 @@ impl DictzApp {
                 }
                 Page::Row => self.learn.page = Page::Topics,
                 Page::Day | Page::End => {
-                    self.learn.event = None;
+                    self.learn.celebrated();
                     self.learn.stop();
                 }
                 Page::Lesson => self.learn.stop(),
@@ -1538,7 +1546,7 @@ impl DictzApp {
         }
         if !open {
             self.learn.parts.clear();
-            self.learn.event = None;
+            self.learn.celebrated();
             self.learn.progress.event = None;
             let _ = self.learn.progress.save();
             self.learn.open = false;
