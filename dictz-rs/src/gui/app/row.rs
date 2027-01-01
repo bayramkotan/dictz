@@ -740,7 +740,7 @@ impl Learn {
     pub(super) fn row_page(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             if Self::back(ui) {
-                self.page = Page::Topics;
+                self.home();
                 self.scroll = true;
                 self.months_back = 0;
             }

@@ -31,6 +31,8 @@ pub(super) enum Tool {
     Repair,
     /// The picture course.
     Learn,
+    /// "Serim" (the flame in the toolbar).
+    Streak,
     /// The on-screen keyboard.
     Keyboard,
 }
@@ -366,6 +368,7 @@ impl DictzApp {
                 };
             }
             Tool::Learn => self.open_learn(),
+            Tool::Streak => self.open_row(),
             Tool::Keyboard => self.keyboard.open = !self.keyboard.open,
             Tool::Repair => {
                 self.tools.repair.open = true;

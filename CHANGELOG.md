@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.7] — 2027-01-01
+
+### Learning words on the computer (both editions)
+His words (2027-01-01): "ikisi de aynı şey değil mi? Ve içerikleri hala çok eksik. Sana söylediğim etkinlikleri nereye koydun?"
+
+- **The two toolbar buttons are two things now:** the cap opens *Öğren* (learn), the flame opens *Serim* (days in a row).
+- **Öğren opens on *Kelimeler*.** The next five words and the old ones whose time has come, one button. A new word is taught with your own dictionaries: picture, pronunciation, meaning, sentences that have the word in them, all its meanings, its forms, related words; then it is asked three times, each time harder. *Dersler* stays beside it.
+- **Six exercises for every group of words:** Anlam, Kelime, Dinle, Harfler, Cümle, Yaz. Groups: favourites, words you looked up, the hard ones (kept by themselves), the topics, the most frequent words, HSK, JLPT, TOPIK, academic lists.
+- **Bigger topics:** 27 topics with about 1850 words for English and Turkish (they had 8 to 10 each): animals 117, food 101, home 90, verbs 176, adjectives 148 …; new ones are time, school, health, sports, art and music, work and money, society, adjectives. The other 26 languages keep their 19 picture topics.
+- A tap on a word shows all about it and opens it in the dictionary.
+
 ## [0.4.6] — 2027-01-01
 
 ### Your days in a row, much bigger

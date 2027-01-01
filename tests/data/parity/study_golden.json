@@ -1,0 +1,3492 @@
+{
+ "entries": {
+  "house": [
+   {
+    "title": "Simple English",
+    "headword": "house",
+    "pair": [
+     "EN",
+     "EN"
+    ],
+    "html": "<div class=\"dz-head\"><i class=\"dz-pos\">noun</i> <span class=\"dz-ipa\">[…]</span> <span class=\"dz-ipa\">/haʊs/</span></div><ol class=\"dz-senses\"><li>A building that one family lives in.<div class=\"dz-ex\"><i>They live in a big house.</i></div></li><li><small class=\"dz-tag\">slang</small> A bad thing.<div class=\"dz-ex\"><i>That is so house of you.</i></div></li></ol><div class=\"dz-forms\"><small><b>houses</b> <i>plural</i></small></div><hr><div class=\"dz-head\"><i class=\"dz-pos\">verb</i></div><ol class=\"dz-senses\"><li>To give a home.<div class=\"dz-ex\"><i>The building houses a school.</i></div><div class=\"dz-forms\"><small><a href=\"bword://put up\">put up</a></small></div></li></ol>"
+   },
+   {
+    "title": "English–Turkish",
+    "headword": "House",
+    "pair": [
+     "EN",
+     "TR"
+    ],
+    "html": "<div class=\"dz-head\"><i class=\"dz-pos\">Özel ad</i></div><ol class=\"dz-senses\"><li>Bir soyadı.</li></ol>"
+   },
+   {
+    "title": "English–German",
+    "headword": "house",
+    "pair": [
+     "EN",
+     "DE"
+    ],
+    "html": "<div class=\"dz-head\"><i class=\"dz-pos\">Substantiv</i></div><ol class=\"dz-senses\"><li>Haus<div class=\"dz-ex\"><i>In this house lives a family.</i> <span class=\"dz-tr\">— In diesem Haus wohnt eine Familie.</span></div></li></ol>"
+   },
+   {
+    "title": "Sözlük",
+    "headword": "house",
+    "pair": null,
+    "html": "<b>house</b> <i>(i.)</i><br>1. ev<br>2. konut &amp; yurt"
+   }
+  ],
+  "öğretmen": [
+   {
+    "title": "Türkçe",
+    "headword": "öğretmen",
+    "pair": [
+     "TR",
+     "TR"
+    ],
+    "html": "öğretmen; mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiştiren ve onlara yol gösteren insan; hoca<br>Öğretmen sınıfa girdi."
+   }
+  ],
+  "爱": [
+   {
+    "title": "汉英",
+    "headword": "爱",
+    "pair": [
+     "ZH",
+     "EN"
+    ],
+    "html": "<ol class=\"dz-senses\"><li>to love<div class=\"dz-ex\"><i>我很爱我的家人和朋友们。</i></div></li></ol>"
+   }
+  ],
+  "filled": [
+   {
+    "title": "English–Turkish",
+    "headword": "filled",
+    "pair": [
+     "EN",
+     "TR"
+    ],
+    "html": "fill sözcüğünün geçmiş zamanı"
+   }
+  ]
+ },
+ "facts": [
+  {
+   "word": "house",
+   "lang": "en",
+   "native": "tr",
+   "senses": [
+    [
+     "A building that one family lives in.",
+     "noun"
+    ],
+    [
+     "To give a home.",
+     "verb"
+    ]
+   ],
+   "examples": [
+    [
+     "They live in a big house.",
+     ""
+    ],
+    [
+     "In this house lives a family.",
+     ""
+    ],
+    [
+     "The building houses a school.",
+     ""
+    ]
+   ],
+   "ipa": "/haʊs/",
+   "forms": [
+    "houses"
+   ],
+   "near": [
+    "put up"
+   ],
+   "source": "Simple English",
+   "own": false,
+   "of": "en",
+   "meaning": "A building that one family lives in",
+   "gap": [
+    "They live in a big ",
+    "house",
+    ".",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "house",
+   "lang": "",
+   "native": "tr",
+   "senses": [
+    [
+     "(i.); 1. ev; 2. konut & yurt",
+     ""
+    ]
+   ],
+   "examples": [
+    [
+     "They live in a big house.",
+     ""
+    ],
+    [
+     "In this house lives a family.",
+     ""
+    ],
+    [
+     "The building houses a school.",
+     ""
+    ]
+   ],
+   "ipa": "/haʊs/",
+   "forms": [
+    "houses"
+   ],
+   "near": [
+    "put up"
+   ],
+   "source": "Sözlük",
+   "own": false,
+   "of": "",
+   "meaning": "(i.); 1. ev; 2. konut & yurt",
+   "gap": [
+    "They live in a big ",
+    "house",
+    ".",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "house",
+   "lang": "en",
+   "native": "de",
+   "senses": [
+    [
+     "Haus",
+     "Substantiv"
+    ]
+   ],
+   "examples": [
+    [
+     "In this house lives a family.",
+     "In diesem Haus wohnt eine Familie."
+    ],
+    [
+     "They live in a big house.",
+     ""
+    ],
+    [
+     "The building houses a school.",
+     ""
+    ]
+   ],
+   "ipa": "/haʊs/",
+   "forms": [
+    "houses"
+   ],
+   "near": [
+    "put up"
+   ],
+   "source": "English–German",
+   "own": true,
+   "of": "en",
+   "meaning": "Haus",
+   "gap": [
+    "In this ",
+    "house",
+    " lives a family.",
+    "In diesem Haus wohnt eine Familie."
+   ],
+   "form": false
+  },
+  {
+   "word": "house",
+   "lang": "",
+   "native": "de",
+   "senses": [
+    [
+     "Haus",
+     "Substantiv"
+    ]
+   ],
+   "examples": [
+    [
+     "In this house lives a family.",
+     "In diesem Haus wohnt eine Familie."
+    ],
+    [
+     "They live in a big house.",
+     ""
+    ],
+    [
+     "The building houses a school.",
+     ""
+    ]
+   ],
+   "ipa": "/haʊs/",
+   "forms": [
+    "houses"
+   ],
+   "near": [
+    "put up"
+   ],
+   "source": "English–German",
+   "own": true,
+   "of": "en",
+   "meaning": "Haus",
+   "gap": [
+    "In this ",
+    "house",
+    " lives a family.",
+    "In diesem Haus wohnt eine Familie."
+   ],
+   "form": false
+  },
+  {
+   "word": "house",
+   "lang": "en",
+   "native": "en",
+   "senses": [
+    [
+     "A building that one family lives in.",
+     "noun"
+    ],
+    [
+     "To give a home.",
+     "verb"
+    ]
+   ],
+   "examples": [
+    [
+     "They live in a big house.",
+     ""
+    ],
+    [
+     "In this house lives a family.",
+     ""
+    ],
+    [
+     "The building houses a school.",
+     ""
+    ]
+   ],
+   "ipa": "/haʊs/",
+   "forms": [
+    "houses"
+   ],
+   "near": [
+    "put up"
+   ],
+   "source": "Simple English",
+   "own": true,
+   "of": "en",
+   "meaning": "A building that one family lives in",
+   "gap": [
+    "They live in a big ",
+    "house",
+    ".",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "house",
+   "lang": "",
+   "native": "en",
+   "senses": [
+    [
+     "A building that one family lives in.",
+     "noun"
+    ],
+    [
+     "To give a home.",
+     "verb"
+    ]
+   ],
+   "examples": [
+    [
+     "They live in a big house.",
+     ""
+    ],
+    [
+     "In this house lives a family.",
+     ""
+    ],
+    [
+     "The building houses a school.",
+     ""
+    ]
+   ],
+   "ipa": "/haʊs/",
+   "forms": [
+    "houses"
+   ],
+   "near": [
+    "put up"
+   ],
+   "source": "Simple English",
+   "own": true,
+   "of": "en",
+   "meaning": "A building that one family lives in",
+   "gap": [
+    "They live in a big ",
+    "house",
+    ".",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "öğretmen",
+   "lang": "tr",
+   "native": "tr",
+   "senses": [
+    [
+     "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiştiren ve onlara yol gösteren insan; hoca; Öğretmen sınıfa girdi.",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "Türkçe",
+   "own": true,
+   "of": "tr",
+   "meaning": "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiş…",
+   "gap": null,
+   "form": false
+  },
+  {
+   "word": "öğretmen",
+   "lang": "",
+   "native": "tr",
+   "senses": [
+    [
+     "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiştiren ve onlara yol gösteren insan; hoca; Öğretmen sınıfa girdi.",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "Türkçe",
+   "own": true,
+   "of": "tr",
+   "meaning": "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiş…",
+   "gap": null,
+   "form": false
+  },
+  {
+   "word": "öğretmen",
+   "lang": "tr",
+   "native": "de",
+   "senses": [
+    [
+     "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiştiren ve onlara yol gösteren insan; hoca; Öğretmen sınıfa girdi.",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "Türkçe",
+   "own": false,
+   "of": "tr",
+   "meaning": "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiş…",
+   "gap": null,
+   "form": false
+  },
+  {
+   "word": "öğretmen",
+   "lang": "",
+   "native": "de",
+   "senses": [
+    [
+     "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiştiren ve onlara yol gösteren insan; hoca; Öğretmen sınıfa girdi.",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "Türkçe",
+   "own": false,
+   "of": "tr",
+   "meaning": "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiş…",
+   "gap": null,
+   "form": false
+  },
+  {
+   "word": "öğretmen",
+   "lang": "tr",
+   "native": "en",
+   "senses": [
+    [
+     "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiştiren ve onlara yol gösteren insan; hoca; Öğretmen sınıfa girdi.",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "Türkçe",
+   "own": false,
+   "of": "tr",
+   "meaning": "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiş…",
+   "gap": null,
+   "form": false
+  },
+  {
+   "word": "öğretmen",
+   "lang": "",
+   "native": "en",
+   "senses": [
+    [
+     "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiştiren ve onlara yol gösteren insan; hoca; Öğretmen sınıfa girdi.",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "Türkçe",
+   "own": false,
+   "of": "tr",
+   "meaning": "mesleği bilgi öğretmek olan kimse, muallim, muallime: okulda ders veren, çocukları yetiş…",
+   "gap": null,
+   "form": false
+  },
+  {
+   "word": "爱",
+   "lang": "zh",
+   "native": "tr",
+   "senses": [
+    [
+     "to love",
+     ""
+    ]
+   ],
+   "examples": [
+    [
+     "我很爱我的家人和朋友们。",
+     ""
+    ]
+   ],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "汉英",
+   "own": false,
+   "of": "zh",
+   "meaning": "to love",
+   "gap": [
+    "我很",
+    "爱",
+    "我的家人和朋友们。",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "爱",
+   "lang": "",
+   "native": "tr",
+   "senses": [
+    [
+     "to love",
+     ""
+    ]
+   ],
+   "examples": [
+    [
+     "我很爱我的家人和朋友们。",
+     ""
+    ]
+   ],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "汉英",
+   "own": false,
+   "of": "zh",
+   "meaning": "to love",
+   "gap": [
+    "我很",
+    "爱",
+    "我的家人和朋友们。",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "爱",
+   "lang": "zh",
+   "native": "de",
+   "senses": [
+    [
+     "to love",
+     ""
+    ]
+   ],
+   "examples": [
+    [
+     "我很爱我的家人和朋友们。",
+     ""
+    ]
+   ],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "汉英",
+   "own": false,
+   "of": "zh",
+   "meaning": "to love",
+   "gap": [
+    "我很",
+    "爱",
+    "我的家人和朋友们。",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "爱",
+   "lang": "",
+   "native": "de",
+   "senses": [
+    [
+     "to love",
+     ""
+    ]
+   ],
+   "examples": [
+    [
+     "我很爱我的家人和朋友们。",
+     ""
+    ]
+   ],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "汉英",
+   "own": false,
+   "of": "zh",
+   "meaning": "to love",
+   "gap": [
+    "我很",
+    "爱",
+    "我的家人和朋友们。",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "爱",
+   "lang": "zh",
+   "native": "en",
+   "senses": [
+    [
+     "to love",
+     ""
+    ]
+   ],
+   "examples": [
+    [
+     "我很爱我的家人和朋友们。",
+     ""
+    ]
+   ],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "汉英",
+   "own": true,
+   "of": "zh",
+   "meaning": "to love",
+   "gap": [
+    "我很",
+    "爱",
+    "我的家人和朋友们。",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "爱",
+   "lang": "",
+   "native": "en",
+   "senses": [
+    [
+     "to love",
+     ""
+    ]
+   ],
+   "examples": [
+    [
+     "我很爱我的家人和朋友们。",
+     ""
+    ]
+   ],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "汉英",
+   "own": true,
+   "of": "zh",
+   "meaning": "to love",
+   "gap": [
+    "我很",
+    "爱",
+    "我的家人和朋友们。",
+    ""
+   ],
+   "form": false
+  },
+  {
+   "word": "filled",
+   "lang": "en",
+   "native": "tr",
+   "senses": [
+    [
+     "fill sözcüğünün geçmiş zamanı",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "English–Turkish",
+   "own": true,
+   "of": "en",
+   "meaning": "fill sözcüğünün geçmiş zamanı",
+   "gap": null,
+   "form": true
+  },
+  {
+   "word": "filled",
+   "lang": "",
+   "native": "tr",
+   "senses": [
+    [
+     "fill sözcüğünün geçmiş zamanı",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "English–Turkish",
+   "own": true,
+   "of": "en",
+   "meaning": "fill sözcüğünün geçmiş zamanı",
+   "gap": null,
+   "form": true
+  },
+  {
+   "word": "filled",
+   "lang": "en",
+   "native": "de",
+   "senses": [
+    [
+     "fill sözcüğünün geçmiş zamanı",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "English–Turkish",
+   "own": false,
+   "of": "en",
+   "meaning": "fill sözcüğünün geçmiş zamanı",
+   "gap": null,
+   "form": true
+  },
+  {
+   "word": "filled",
+   "lang": "",
+   "native": "de",
+   "senses": [
+    [
+     "fill sözcüğünün geçmiş zamanı",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "English–Turkish",
+   "own": false,
+   "of": "en",
+   "meaning": "fill sözcüğünün geçmiş zamanı",
+   "gap": null,
+   "form": true
+  },
+  {
+   "word": "filled",
+   "lang": "en",
+   "native": "en",
+   "senses": [
+    [
+     "fill sözcüğünün geçmiş zamanı",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "English–Turkish",
+   "own": false,
+   "of": "en",
+   "meaning": "fill sözcüğünün geçmiş zamanı",
+   "gap": null,
+   "form": true
+  },
+  {
+   "word": "filled",
+   "lang": "",
+   "native": "en",
+   "senses": [
+    [
+     "fill sözcüğünün geçmiş zamanı",
+     ""
+    ]
+   ],
+   "examples": [],
+   "ipa": "",
+   "forms": [],
+   "near": [],
+   "source": "English–Turkish",
+   "own": false,
+   "of": "en",
+   "meaning": "fill sözcüğünün geçmiş zamanı",
+   "gap": null,
+   "form": true
+  }
+ ],
+ "rounds": [
+  {
+   "lang": "en",
+   "native": "tr",
+   "group": "topic:animals",
+   "count": 117,
+   "seed": 3,
+   "steps": [
+    [
+     "meaning",
+     "cow",
+     [
+      "dog",
+      "bird",
+      "cow",
+      "lion"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "lion",
+     [
+      "goat",
+      "donkey",
+      "lion",
+      "elephant"
+     ],
+     []
+    ],
+    [
+     "word",
+     "elephant",
+     [
+      "cow",
+      "donkey",
+      "elephant",
+      "fish"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "bull",
+     [],
+     [
+      "l",
+      "b",
+      "u",
+      "l"
+     ]
+    ],
+    [
+     "write",
+     "ox",
+     [],
+     []
+    ],
+    [
+     "card",
+     "dog",
+     [],
+     []
+    ],
+    [
+     "card",
+     "cat",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "cat",
+     [
+      "fish",
+      "lamb",
+      "goat",
+      "cat"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "dog",
+     [
+      "dog",
+      "cow",
+      "fish",
+      "elephant"
+     ],
+     []
+    ],
+    [
+     "card",
+     "bird",
+     [],
+     []
+    ],
+    [
+     "card",
+     "fish",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "fish",
+     [
+      "cow",
+      "fish",
+      "bull",
+      "lamb"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "bird",
+     [
+      "cat",
+      "horse",
+      "bird",
+      "lion"
+     ],
+     []
+    ],
+    [
+     "card",
+     "horse",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "horse",
+     [
+      "lion",
+      "cow",
+      "horse",
+      "donkey"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "horse",
+     [
+      "horse",
+      "ox",
+      "goat",
+      "sheep"
+     ],
+     []
+    ],
+    [
+     "word",
+     "bird",
+     [
+      "goat",
+      "bird",
+      "horse",
+      "lion"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "fish",
+     [
+      "lion",
+      "fish",
+      "dog",
+      "bird"
+     ],
+     []
+    ],
+    [
+     "word",
+     "cat",
+     [
+      "lion",
+      "cat",
+      "sheep",
+      "fish"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "dog",
+     [
+      "dog",
+      "sheep",
+      "horse",
+      "cat"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "fish",
+     [],
+     [
+      "h",
+      "f",
+      "s",
+      "i"
+     ]
+    ],
+    [
+     "letters",
+     "horse",
+     [],
+     [
+      "h",
+      "o",
+      "e",
+      "s",
+      "r"
+     ]
+    ],
+    [
+     "letters",
+     "bird",
+     [],
+     [
+      "i",
+      "b",
+      "r",
+      "d"
+     ]
+    ],
+    [
+     "letters",
+     "dog",
+     [],
+     [
+      "g",
+      "o",
+      "d"
+     ]
+    ],
+    [
+     "letters",
+     "cat",
+     [],
+     [
+      "a",
+      "c",
+      "t"
+     ]
+    ]
+   ]
+  },
+  {
+   "lang": "en",
+   "native": "tr",
+   "group": "topic:animals",
+   "count": 117,
+   "seed": 8,
+   "steps": [
+    [
+     "meaning",
+     "cow",
+     [
+      "cow",
+      "elephant",
+      "horse",
+      "dog"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "lion",
+     [
+      "dog",
+      "goat",
+      "lion",
+      "horse"
+     ],
+     []
+    ],
+    [
+     "word",
+     "elephant",
+     [
+      "elephant",
+      "goat",
+      "cow",
+      "bird"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "bull",
+     [],
+     [
+      "l",
+      "l",
+      "b",
+      "u"
+     ]
+    ],
+    [
+     "write",
+     "ox",
+     [],
+     []
+    ],
+    [
+     "card",
+     "dog",
+     [],
+     []
+    ],
+    [
+     "card",
+     "cat",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "cat",
+     [
+      "bull",
+      "bird",
+      "cat",
+      "donkey"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "dog",
+     [
+      "lamb",
+      "ox",
+      "elephant",
+      "dog"
+     ],
+     []
+    ],
+    [
+     "card",
+     "bird",
+     [],
+     []
+    ],
+    [
+     "card",
+     "fish",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "fish",
+     [
+      "elephant",
+      "dog",
+      "cat",
+      "fish"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "bird",
+     [
+      "lion",
+      "bird",
+      "horse",
+      "dog"
+     ],
+     []
+    ],
+    [
+     "card",
+     "horse",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "horse",
+     [
+      "fish",
+      "lamb",
+      "horse",
+      "elephant"
+     ],
+     []
+    ],
+    [
+     "word",
+     "cat",
+     [
+      "horse",
+      "cat",
+      "fish",
+      "dog"
+     ],
+     []
+    ],
+    [
+     "word",
+     "fish",
+     [
+      "horse",
+      "sheep",
+      "fish",
+      "bird"
+     ],
+     []
+    ],
+    [
+     "word",
+     "horse",
+     [
+      "goat",
+      "horse",
+      "lion",
+      "elephant"
+     ],
+     []
+    ],
+    [
+     "word",
+     "dog",
+     [
+      "sheep",
+      "cow",
+      "dog",
+      "bull"
+     ],
+     []
+    ],
+    [
+     "word",
+     "bird",
+     [
+      "ox",
+      "dog",
+      "cow",
+      "bird"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "cat",
+     [],
+     [
+      "a",
+      "t",
+      "c"
+     ]
+    ],
+    [
+     "letters",
+     "horse",
+     [],
+     [
+      "s",
+      "r",
+      "o",
+      "h",
+      "e"
+     ]
+    ],
+    [
+     "letters",
+     "fish",
+     [],
+     [
+      "f",
+      "s",
+      "i",
+      "h"
+     ]
+    ],
+    [
+     "letters",
+     "dog",
+     [],
+     [
+      "g",
+      "o",
+      "d"
+     ]
+    ],
+    [
+     "letters",
+     "bird",
+     [],
+     [
+      "b",
+      "i",
+      "d",
+      "r"
+     ]
+    ]
+   ]
+  },
+  {
+   "lang": "tr",
+   "native": "en",
+   "group": "topic:jobs",
+   "count": 99,
+   "seed": 3,
+   "steps": [
+    [
+     "meaning",
+     "pilot",
+     [
+      "doktor",
+      "çiftçi",
+      "pilot",
+      "öğrenci"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "öğrenci",
+     [
+      "veteriner",
+      "psikolog",
+      "öğrenci",
+      "itfaiyeci"
+     ],
+     []
+    ],
+    [
+     "word",
+     "itfaiyeci",
+     [
+      "pilot",
+      "psikolog",
+      "itfaiyeci",
+      "aşçı"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "hemşire",
+     [],
+     [
+      "r",
+      "e",
+      "ş",
+      "m",
+      "h",
+      "i",
+      "e"
+     ]
+    ],
+    [
+     "word",
+     "diş hekimi",
+     [
+      "öğrenci",
+      "itfaiyeci",
+      "diş hekimi",
+      "öğretmen"
+     ],
+     []
+    ],
+    [
+     "card",
+     "doktor",
+     [],
+     []
+    ],
+    [
+     "card",
+     "öğretmen",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "öğretmen",
+     [
+      "aşçı",
+      "çiftçi",
+      "doktor",
+      "öğretmen"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "doktor",
+     [
+      "doktor",
+      "psikolog",
+      "itfaiyeci",
+      "öğrenci"
+     ],
+     []
+    ],
+    [
+     "card",
+     "çiftçi",
+     [],
+     []
+    ],
+    [
+     "card",
+     "aşçı",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "aşçı",
+     [
+      "aşçı",
+      "pilot",
+      "cerrah",
+      "itfaiyeci"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "çiftçi",
+     [
+      "doktor",
+      "öğrenci",
+      "hemşire",
+      "çiftçi"
+     ],
+     []
+    ],
+    [
+     "card",
+     "polis",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "polis",
+     [
+      "aşçı",
+      "polis",
+      "doktor",
+      "itfaiyeci"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "doktor",
+     [
+      "doktor",
+      "hemşire",
+      "polis",
+      "diş hekimi"
+     ],
+     []
+    ],
+    [
+     "word",
+     "çiftçi",
+     [
+      "cerrah",
+      "çiftçi",
+      "pilot",
+      "eczacı"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "aşçı",
+     [
+      "doktor",
+      "aşçı",
+      "çiftçi",
+      "pilot"
+     ],
+     []
+    ],
+    [
+     "word",
+     "öğretmen",
+     [
+      "aşçı",
+      "polis",
+      "öğretmen",
+      "doktor"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "polis",
+     [
+      "polis",
+      "pilot",
+      "öğretmen",
+      "psikolog"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "aşçı",
+     [],
+     [
+      "a",
+      "ı",
+      "ş",
+      "ç"
+     ]
+    ],
+    [
+     "letters",
+     "öğretmen",
+     [],
+     [
+      "ö",
+      "r",
+      "ğ",
+      "e",
+      "e",
+      "m",
+      "t",
+      "n"
+     ]
+    ],
+    [
+     "letters",
+     "doktor",
+     [],
+     [
+      "r",
+      "o",
+      "d",
+      "t",
+      "o",
+      "k"
+     ]
+    ],
+    [
+     "letters",
+     "çiftçi",
+     [],
+     [
+      "f",
+      "ç",
+      "i",
+      "i",
+      "ç",
+      "t"
+     ]
+    ],
+    [
+     "letters",
+     "polis",
+     [],
+     [
+      "i",
+      "l",
+      "s",
+      "p",
+      "o"
+     ]
+    ]
+   ]
+  },
+  {
+   "lang": "tr",
+   "native": "en",
+   "group": "topic:jobs",
+   "count": 99,
+   "seed": 8,
+   "steps": [
+    [
+     "meaning",
+     "pilot",
+     [
+      "pilot",
+      "itfaiyeci",
+      "polis",
+      "doktor"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "öğrenci",
+     [
+      "doktor",
+      "veteriner",
+      "öğrenci",
+      "polis"
+     ],
+     []
+    ],
+    [
+     "word",
+     "itfaiyeci",
+     [
+      "itfaiyeci",
+      "veteriner",
+      "pilot",
+      "çiftçi"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "hemşire",
+     [],
+     [
+      "i",
+      "e",
+      "e",
+      "r",
+      "m",
+      "ş",
+      "h"
+     ]
+    ],
+    [
+     "word",
+     "diş hekimi",
+     [
+      "diş hekimi",
+      "veteriner",
+      "hemşire",
+      "eczacı"
+     ],
+     []
+    ],
+    [
+     "card",
+     "doktor",
+     [],
+     []
+    ],
+    [
+     "card",
+     "öğretmen",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "öğretmen",
+     [
+      "polis",
+      "öğretmen",
+      "çiftçi",
+      "veteriner"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "doktor",
+     [
+      "öğrenci",
+      "doktor",
+      "aşçı",
+      "polis"
+     ],
+     []
+    ],
+    [
+     "card",
+     "çiftçi",
+     [],
+     []
+    ],
+    [
+     "card",
+     "aşçı",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "aşçı",
+     [
+      "eczacı",
+      "doktor",
+      "veteriner",
+      "aşçı"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "çiftçi",
+     [
+      "itfaiyeci",
+      "polis",
+      "çiftçi",
+      "doktor"
+     ],
+     []
+    ],
+    [
+     "card",
+     "polis",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "polis",
+     [
+      "veteriner",
+      "doktor",
+      "öğretmen",
+      "polis"
+     ],
+     []
+    ],
+    [
+     "word",
+     "polis",
+     [
+      "aşçı",
+      "pilot",
+      "itfaiyeci",
+      "polis"
+     ],
+     []
+    ],
+    [
+     "word",
+     "aşçı",
+     [
+      "aşçı",
+      "eczacı",
+      "çiftçi",
+      "diş hekimi"
+     ],
+     []
+    ],
+    [
+     "word",
+     "öğretmen",
+     [
+      "öğretmen",
+      "çiftçi",
+      "aşçı",
+      "psikolog"
+     ],
+     []
+    ],
+    [
+     "word",
+     "çiftçi",
+     [
+      "öğrenci",
+      "çiftçi",
+      "veteriner",
+      "hemşire"
+     ],
+     []
+    ],
+    [
+     "word",
+     "doktor",
+     [
+      "aşçı",
+      "veteriner",
+      "pilot",
+      "doktor"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "aşçı",
+     [],
+     [
+      "a",
+      "ı",
+      "ş",
+      "ç"
+     ]
+    ],
+    [
+     "letters",
+     "öğretmen",
+     [],
+     [
+      "e",
+      "m",
+      "t",
+      "ğ",
+      "ö",
+      "e",
+      "n",
+      "r"
+     ]
+    ],
+    [
+     "letters",
+     "polis",
+     [],
+     [
+      "p",
+      "i",
+      "l",
+      "s",
+      "o"
+     ]
+    ],
+    [
+     "letters",
+     "doktor",
+     [],
+     [
+      "o",
+      "k",
+      "t",
+      "d",
+      "r",
+      "o"
+     ]
+    ],
+    [
+     "letters",
+     "çiftçi",
+     [],
+     [
+      "ç",
+      "f",
+      "i",
+      "t",
+      "i",
+      "ç"
+     ]
+    ]
+   ]
+  },
+  {
+   "lang": "ja",
+   "native": "de",
+   "group": "topic:fruit",
+   "count": 8,
+   "seed": 3,
+   "steps": [
+    [
+     "meaning",
+     "すいか",
+     [
+      "いちご",
+      "バナナ",
+      "オレンジ",
+      "すいか"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "レモン",
+     [
+      "バナナ",
+      "ぶどう",
+      "レモン",
+      "梨"
+     ],
+     []
+    ],
+    [
+     "word",
+     "梨",
+     [
+      "梨",
+      "いちご",
+      "レモン",
+      "オレンジ"
+     ],
+     []
+    ],
+    [
+     "card",
+     "りんご",
+     [],
+     []
+    ],
+    [
+     "card",
+     "バナナ",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "バナナ",
+     [
+      "梨",
+      "バナナ",
+      "すいか",
+      "オレンジ"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "りんご",
+     [
+      "梨",
+      "りんご",
+      "バナナ",
+      "オレンジ"
+     ],
+     []
+    ],
+    [
+     "card",
+     "オレンジ",
+     [],
+     []
+    ],
+    [
+     "card",
+     "ぶどう",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "ぶどう",
+     [
+      "レモン",
+      "ぶどう",
+      "梨",
+      "いちご"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "オレンジ",
+     [
+      "いちご",
+      "梨",
+      "オレンジ",
+      "バナナ"
+     ],
+     []
+    ],
+    [
+     "card",
+     "いちご",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "いちご",
+     [
+      "いちご",
+      "ぶどう",
+      "りんご",
+      "レモン"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "オレンジ",
+     [
+      "レモン",
+      "バナナ",
+      "オレンジ",
+      "りんご"
+     ],
+     []
+    ],
+    [
+     "word",
+     "ぶどう",
+     [
+      "バナナ",
+      "ぶどう",
+      "りんご",
+      "すいか"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "バナナ",
+     [
+      "バナナ",
+      "レモン",
+      "いちご",
+      "ぶどう"
+     ],
+     []
+    ],
+    [
+     "word",
+     "いちご",
+     [
+      "いちご",
+      "りんご",
+      "すいか",
+      "バナナ"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "りんご",
+     [
+      "バナナ",
+      "レモン",
+      "梨",
+      "りんご"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "オレンジ",
+     [],
+     [
+      "ジ",
+      "レ",
+      "ン",
+      "オ"
+     ]
+    ],
+    [
+     "letters",
+     "いちご",
+     [],
+     [
+      "い",
+      "ご",
+      "ち"
+     ]
+    ],
+    [
+     "letters",
+     "バナナ",
+     [],
+     [
+      "ナ",
+      "バ",
+      "ナ"
+     ]
+    ],
+    [
+     "letters",
+     "ぶどう",
+     [],
+     [
+      "う",
+      "ぶ",
+      "ど"
+     ]
+    ],
+    [
+     "letters",
+     "りんご",
+     [],
+     [
+      "り",
+      "ご",
+      "ん"
+     ]
+    ]
+   ]
+  },
+  {
+   "lang": "ja",
+   "native": "de",
+   "group": "topic:fruit",
+   "count": 8,
+   "seed": 8,
+   "steps": [
+    [
+     "meaning",
+     "すいか",
+     [
+      "いちご",
+      "レモン",
+      "オレンジ",
+      "すいか"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "レモン",
+     [
+      "梨",
+      "すいか",
+      "バナナ",
+      "レモン"
+     ],
+     []
+    ],
+    [
+     "word",
+     "梨",
+     [
+      "梨",
+      "りんご",
+      "レモン",
+      "すいか"
+     ],
+     []
+    ],
+    [
+     "card",
+     "りんご",
+     [],
+     []
+    ],
+    [
+     "card",
+     "バナナ",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "バナナ",
+     [
+      "すいか",
+      "オレンジ",
+      "バナナ",
+      "いちご"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "りんご",
+     [
+      "バナナ",
+      "レモン",
+      "りんご",
+      "梨"
+     ],
+     []
+    ],
+    [
+     "card",
+     "オレンジ",
+     [],
+     []
+    ],
+    [
+     "card",
+     "ぶどう",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "ぶどう",
+     [
+      "オレンジ",
+      "ぶどう",
+      "すいか",
+      "梨"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "オレンジ",
+     [
+      "オレンジ",
+      "レモン",
+      "バナナ",
+      "いちご"
+     ],
+     []
+    ],
+    [
+     "card",
+     "いちご",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "いちご",
+     [
+      "梨",
+      "レモン",
+      "いちご",
+      "りんご"
+     ],
+     []
+    ],
+    [
+     "word",
+     "いちご",
+     [
+      "ぶどう",
+      "いちご",
+      "梨",
+      "レモン"
+     ],
+     []
+    ],
+    [
+     "word",
+     "バナナ",
+     [
+      "バナナ",
+      "梨",
+      "りんご",
+      "すいか"
+     ],
+     []
+    ],
+    [
+     "word",
+     "りんご",
+     [
+      "ぶどう",
+      "りんご",
+      "いちご",
+      "すいか"
+     ],
+     []
+    ],
+    [
+     "word",
+     "ぶどう",
+     [
+      "いちご",
+      "梨",
+      "レモン",
+      "ぶどう"
+     ],
+     []
+    ],
+    [
+     "word",
+     "オレンジ",
+     [
+      "梨",
+      "いちご",
+      "オレンジ",
+      "りんご"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "りんご",
+     [],
+     [
+      "り",
+      "ご",
+      "ん"
+     ]
+    ],
+    [
+     "letters",
+     "ぶどう",
+     [],
+     [
+      "ど",
+      "う",
+      "ぶ"
+     ]
+    ],
+    [
+     "letters",
+     "オレンジ",
+     [],
+     [
+      "オ",
+      "ジ",
+      "レ",
+      "ン"
+     ]
+    ],
+    [
+     "letters",
+     "いちご",
+     [],
+     [
+      "ち",
+      "ご",
+      "い"
+     ]
+    ],
+    [
+     "letters",
+     "バナナ",
+     [],
+     [
+      "ナ",
+      "バ",
+      "ナ"
+     ]
+    ]
+   ]
+  },
+  {
+   "lang": "ar",
+   "native": "fr",
+   "group": "topic:body",
+   "count": 8,
+   "seed": 3,
+   "steps": [
+    [
+     "meaning",
+     "قدم",
+     [
+      "يد",
+      "أذن",
+      "أنف",
+      "قدم"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "سن",
+     [
+      "أذن",
+      "فم",
+      "سن",
+      "قلب"
+     ],
+     []
+    ],
+    [
+     "word",
+     "قلب",
+     [
+      "قلب",
+      "يد",
+      "سن",
+      "أنف"
+     ],
+     []
+    ],
+    [
+     "card",
+     "عين",
+     [],
+     []
+    ],
+    [
+     "card",
+     "أذن",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "أذن",
+     [
+      "قلب",
+      "أذن",
+      "قدم",
+      "أنف"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "عين",
+     [
+      "قلب",
+      "عين",
+      "أذن",
+      "أنف"
+     ],
+     []
+    ],
+    [
+     "card",
+     "أنف",
+     [],
+     []
+    ],
+    [
+     "card",
+     "فم",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "فم",
+     [
+      "سن",
+      "فم",
+      "قلب",
+      "يد"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "أنف",
+     [
+      "يد",
+      "قلب",
+      "أنف",
+      "أذن"
+     ],
+     []
+    ],
+    [
+     "card",
+     "يد",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "يد",
+     [
+      "يد",
+      "فم",
+      "عين",
+      "سن"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "أنف",
+     [
+      "سن",
+      "أذن",
+      "أنف",
+      "عين"
+     ],
+     []
+    ],
+    [
+     "word",
+     "فم",
+     [
+      "أذن",
+      "فم",
+      "عين",
+      "قدم"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "أذن",
+     [
+      "أذن",
+      "سن",
+      "يد",
+      "فم"
+     ],
+     []
+    ],
+    [
+     "word",
+     "يد",
+     [
+      "يد",
+      "عين",
+      "قدم",
+      "أذن"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "عين",
+     [
+      "أذن",
+      "سن",
+      "قلب",
+      "عين"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "أنف",
+     [],
+     [
+      "ن",
+      "أ",
+      "ف"
+     ]
+    ],
+    [
+     "word",
+     "يد",
+     [
+      "فم",
+      "يد",
+      "عين",
+      "قلب"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "أذن",
+     [],
+     [
+      "ن",
+      "ذ",
+      "أ"
+     ]
+    ],
+    [
+     "word",
+     "فم",
+     [
+      "أذن",
+      "فم",
+      "يد",
+      "أنف"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "عين",
+     [],
+     [
+      "ي",
+      "ع",
+      "ن"
+     ]
+    ]
+   ]
+  },
+  {
+   "lang": "ar",
+   "native": "fr",
+   "group": "topic:body",
+   "count": 8,
+   "seed": 8,
+   "steps": [
+    [
+     "meaning",
+     "قدم",
+     [
+      "يد",
+      "سن",
+      "أنف",
+      "قدم"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "سن",
+     [
+      "قلب",
+      "قدم",
+      "أذن",
+      "سن"
+     ],
+     []
+    ],
+    [
+     "word",
+     "قلب",
+     [
+      "قلب",
+      "عين",
+      "سن",
+      "قدم"
+     ],
+     []
+    ],
+    [
+     "card",
+     "عين",
+     [],
+     []
+    ],
+    [
+     "card",
+     "أذن",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "أذن",
+     [
+      "قدم",
+      "أنف",
+      "أذن",
+      "يد"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "عين",
+     [
+      "أذن",
+      "سن",
+      "عين",
+      "قلب"
+     ],
+     []
+    ],
+    [
+     "card",
+     "أنف",
+     [],
+     []
+    ],
+    [
+     "card",
+     "فم",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "فم",
+     [
+      "أنف",
+      "فم",
+      "قدم",
+      "قلب"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "أنف",
+     [
+      "أنف",
+      "سن",
+      "أذن",
+      "يد"
+     ],
+     []
+    ],
+    [
+     "card",
+     "يد",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "يد",
+     [
+      "قلب",
+      "سن",
+      "يد",
+      "عين"
+     ],
+     []
+    ],
+    [
+     "word",
+     "يد",
+     [
+      "فم",
+      "يد",
+      "قلب",
+      "سن"
+     ],
+     []
+    ],
+    [
+     "word",
+     "أذن",
+     [
+      "أذن",
+      "قلب",
+      "عين",
+      "قدم"
+     ],
+     []
+    ],
+    [
+     "word",
+     "عين",
+     [
+      "فم",
+      "عين",
+      "يد",
+      "قدم"
+     ],
+     []
+    ],
+    [
+     "word",
+     "فم",
+     [
+      "يد",
+      "قلب",
+      "سن",
+      "فم"
+     ],
+     []
+    ],
+    [
+     "word",
+     "أنف",
+     [
+      "قلب",
+      "يد",
+      "أنف",
+      "عين"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "عين",
+     [],
+     [
+      "ع",
+      "ن",
+      "ي"
+     ]
+    ],
+    [
+     "word",
+     "فم",
+     [
+      "سن",
+      "قدم",
+      "فم",
+      "عين"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "أنف",
+     [],
+     [
+      "أ",
+      "ف",
+      "ن"
+     ]
+    ],
+    [
+     "word",
+     "يد",
+     [
+      "أنف",
+      "قلب",
+      "فم",
+      "يد"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "أذن",
+     [],
+     [
+      "ن",
+      "ذ",
+      "أ"
+     ]
+    ]
+   ]
+  },
+  {
+   "lang": "en",
+   "native": "tr",
+   "group": "topic:sport",
+   "count": 62,
+   "seed": 3,
+   "steps": [
+    [
+     "meaning",
+     "table tennis",
+     [
+      "sport",
+      "basketball",
+      "table tennis",
+      "baseball"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "baseball",
+     [
+      "judo",
+      "karate",
+      "baseball",
+      "golf"
+     ],
+     []
+    ],
+    [
+     "word",
+     "golf",
+     [
+      "table tennis",
+      "karate",
+      "golf",
+      "volleyball"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "rugby",
+     [],
+     [
+      "y",
+      "r",
+      "b",
+      "g",
+      "u"
+     ]
+    ],
+    [
+     "write",
+     "hockey",
+     [],
+     []
+    ],
+    [
+     "card",
+     "sport",
+     [],
+     []
+    ],
+    [
+     "card",
+     "football",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "football",
+     [
+      "football",
+      "table tennis",
+      "sport",
+      "wrestling"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "sport",
+     [
+      "baseball",
+      "tennis",
+      "judo",
+      "sport"
+     ],
+     []
+    ],
+    [
+     "card",
+     "basketball",
+     [],
+     []
+    ],
+    [
+     "card",
+     "volleyball",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "volleyball",
+     [
+      "judo",
+      "volleyball",
+      "hockey",
+      "golf"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "basketball",
+     [
+      "basketball",
+      "football",
+      "karate",
+      "baseball"
+     ],
+     []
+    ],
+    [
+     "card",
+     "tennis",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "tennis",
+     [
+      "volleyball",
+      "tennis",
+      "judo",
+      "boxing"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "basketball",
+     [
+      "football",
+      "volleyball",
+      "table tennis",
+      "basketball"
+     ],
+     []
+    ],
+    [
+     "word",
+     "football",
+     [
+      "judo",
+      "wrestling",
+      "karate",
+      "football"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "tennis",
+     [
+      "tennis",
+      "volleyball",
+      "baseball",
+      "table tennis"
+     ],
+     []
+    ],
+    [
+     "word",
+     "volleyball",
+     [
+      "table tennis",
+      "judo",
+      "volleyball",
+      "boxing"
+     ],
+     []
+    ],
+    [
+     "listen",
+     "sport",
+     [
+      "sport",
+      "volleyball",
+      "football",
+      "boxing"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "basketball",
+     [],
+     [
+      "a",
+      "l",
+      "t",
+      "b",
+      "b",
+      "s",
+      "k",
+      "l",
+      "a",
+      "e"
+     ]
+    ],
+    [
+     "letters",
+     "tennis",
+     [],
+     [
+      "t",
+      "s",
+      "e",
+      "i",
+      "n",
+      "n"
+     ]
+    ],
+    [
+     "letters",
+     "sport",
+     [],
+     [
+      "r",
+      "p",
+      "s",
+      "o",
+      "t"
+     ]
+    ],
+    [
+     "letters",
+     "volleyball",
+     [],
+     [
+      "v",
+      "l",
+      "l",
+      "y",
+      "e",
+      "l",
+      "a",
+      "l",
+      "o",
+      "b"
+     ]
+    ],
+    [
+     "letters",
+     "football",
+     [],
+     [
+      "b",
+      "l",
+      "o",
+      "t",
+      "a",
+      "f",
+      "l",
+      "o"
+     ]
+    ]
+   ]
+  },
+  {
+   "lang": "en",
+   "native": "tr",
+   "group": "topic:sport",
+   "count": 62,
+   "seed": 8,
+   "steps": [
+    [
+     "meaning",
+     "table tennis",
+     [
+      "table tennis",
+      "golf",
+      "tennis",
+      "sport"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "baseball",
+     [
+      "sport",
+      "judo",
+      "baseball",
+      "tennis"
+     ],
+     []
+    ],
+    [
+     "word",
+     "golf",
+     [
+      "golf",
+      "judo",
+      "table tennis",
+      "basketball"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "rugby",
+     [],
+     [
+      "r",
+      "y",
+      "g",
+      "u",
+      "b"
+     ]
+    ],
+    [
+     "write",
+     "hockey",
+     [],
+     []
+    ],
+    [
+     "card",
+     "sport",
+     [],
+     []
+    ],
+    [
+     "card",
+     "football",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "football",
+     [
+      "volleyball",
+      "hockey",
+      "sport",
+      "football"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "sport",
+     [
+      "baseball",
+      "hockey",
+      "sport",
+      "volleyball"
+     ],
+     []
+    ],
+    [
+     "card",
+     "basketball",
+     [],
+     []
+    ],
+    [
+     "card",
+     "volleyball",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "volleyball",
+     [
+      "table tennis",
+      "rugby",
+      "volleyball",
+      "wrestling"
+     ],
+     []
+    ],
+    [
+     "meaning",
+     "basketball",
+     [
+      "golf",
+      "rugby",
+      "table tennis",
+      "basketball"
+     ],
+     []
+    ],
+    [
+     "card",
+     "tennis",
+     [],
+     []
+    ],
+    [
+     "meaning",
+     "tennis",
+     [
+      "sport",
+      "tennis",
+      "basketball",
+      "hockey"
+     ],
+     []
+    ],
+    [
+     "word",
+     "sport",
+     [
+      "hockey",
+      "wrestling",
+      "sport",
+      "football"
+     ],
+     []
+    ],
+    [
+     "word",
+     "volleyball",
+     [
+      "golf",
+      "volleyball",
+      "hockey",
+      "table tennis"
+     ],
+     []
+    ],
+    [
+     "word",
+     "basketball",
+     [
+      "boxing",
+      "sport",
+      "basketball",
+      "karate"
+     ],
+     []
+    ],
+    [
+     "word",
+     "tennis",
+     [
+      "basketball",
+      "football",
+      "volleyball",
+      "tennis"
+     ],
+     []
+    ],
+    [
+     "word",
+     "football",
+     [
+      "football",
+      "baseball",
+      "tennis",
+      "judo"
+     ],
+     []
+    ],
+    [
+     "letters",
+     "football",
+     [],
+     [
+      "l",
+      "f",
+      "a",
+      "t",
+      "l",
+      "o",
+      "o",
+      "b"
+     ]
+    ],
+    [
+     "letters",
+     "basketball",
+     [],
+     [
+      "k",
+      "l",
+      "e",
+      "a",
+      "b",
+      "s",
+      "t",
+      "l",
+      "b",
+      "a"
+     ]
+    ],
+    [
+     "letters",
+     "volleyball",
+     [],
+     [
+      "a",
+      "l",
+      "e",
+      "y",
+      "l",
+      "b",
+      "l",
+      "l",
+      "o",
+      "v"
+     ]
+    ],
+    [
+     "letters",
+     "tennis",
+     [],
+     [
+      "t",
+      "i",
+      "n",
+      "s",
+      "n",
+      "e"
+     ]
+    ],
+    [
+     "letters",
+     "sport",
+     [],
+     [
+      "o",
+      "s",
+      "t",
+      "p",
+      "r"
+     ]
+    ]
+   ]
+  }
+ ],
+ "lists": [
+  [
+   "en",
+   [
+    [
+     "list:en-freq-1",
+     500,
+     "that",
+     "",
+     ""
+    ],
+    [
+     "list:en-freq-2",
+     500,
+     "former",
+     "",
+     ""
+    ],
+    [
+     "list:en-freq-3",
+     500,
+     "association",
+     "",
+     ""
+    ],
+    [
+     "list:en-freq-4",
+     500,
+     "thomas",
+     "",
+     ""
+    ],
+    [
+     "list:en-freq-5",
+     500,
+     "limit",
+     "",
+     ""
+    ],
+    [
+     "list:en-freq-6",
+     500,
+     "prize",
+     "",
+     ""
+    ]
+   ]
+  ],
+  [
+   "zh",
+   [
+    [
+     "list:zh-hsk-1",
+     506,
+     "白天",
+     "bái tiān",
+     "daytime; during the day"
+    ],
+    [
+     "list:zh-hsk-2",
+     750,
+     "办",
+     "bàn",
+     "to do; to manage"
+    ],
+    [
+     "list:zh-hsk-3",
+     953,
+     "白菜",
+     "bái cài",
+     "Chinese cabbage; pak choi"
+    ],
+    [
+     "list:zh-hsk-4",
+     972,
+     "按时",
+     "àn shí",
+     "on time; before deadline"
+    ],
+    [
+     "list:zh-hsk-5",
+     1059,
+     "版",
+     "bǎn",
+     "a register; block of printing"
+    ],
+    [
+     "list:zh-hsk-6",
+     1123,
+     "百分点",
+     "bǎi fēn diǎn",
+     "percentage point"
+    ]
+   ]
+  ],
+  [
+   "sw",
+   [
+    [
+     "list:sw-freq-1",
+     500,
+     "sana",
+     "",
+     ""
+    ],
+    [
+     "list:sw-freq-2",
+     500,
+     "akawa",
+     "",
+     ""
+    ]
+   ]
+  ],
+  [
+   "nl",
+   []
+  ]
+ ],
+ "written": [
+  [
+   " Journey",
+   "journey",
+   2
+  ],
+  [
+   "schon",
+   "schön",
+   1
+  ],
+  [
+   "jurney",
+   "journey",
+   0
+  ],
+  [
+   "",
+   "a",
+   0
+  ],
+  [
+   "İNEK",
+   "inek",
+   2
+  ]
+ ],
+ "spots": [
+  [
+   "The houses and a House.",
+   "house",
+   "en",
+   [
+    17,
+    22
+   ]
+  ],
+  [
+   "warehouse",
+   "house",
+   "en",
+   null
+  ],
+  [
+   "我爱你",
+   "爱",
+   "zh",
+   [
+    1,
+    2
+   ]
+  ],
+  [
+   "अंगूर है",
+   "अंगू",
+   "hi",
+   null
+  ]
+ ]
+}

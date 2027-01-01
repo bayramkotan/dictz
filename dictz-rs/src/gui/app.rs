@@ -3753,7 +3753,7 @@ impl DictzApp {
                 if item(ui, &tr("Makalelerin içinde ara…"), &k("search_articles")) {
                     actions.push(Action::Tool(Tool::Articles(String::new())));
                 }
-                if item(ui, &tr("Resimli dersler"), &k("learn")) {
+                if item(ui, &tr("Öğren"), &k("learn")) {
                     actions.push(Action::Tool(Tool::Learn));
                 }
                 if item(ui, &tr("Ekran klavyesi"), &k("keyboard")) {
@@ -4142,11 +4142,11 @@ impl DictzApp {
                 if uiicons::button(ui, "sound", &tip, false, !sounds.is_empty() || can_say).clicked() {
                     actions.push(Action::PlayNextSound);
                 }
-                let tip = format!("{} (Ctrl+Shift+E)", tr("Resimli dersler"));
+                let tip = format!("{} (Ctrl+Shift+E)", tr("Öğren"));
                 if uiicons::button(ui, "learn", &tip, self.learn.open, true).clicked() {
                     actions.push(Action::Tool(Tool::Learn));
                 }
-                // the days in a row (0.4.5), left of it: a click opens today's lesson
+                // the days in a row (0.4.5), left of it: a click opens "Serim"
                 self.learn.row(ui.ctx(), &self.data_dir);
                 let (n, done) = self.learn.standing();
                 let head = if n > 0 {
@@ -4162,7 +4162,7 @@ impl DictzApp {
                         .on_hover_text(format!("{head}\n{rest}"))
                         .clicked()
                     {
-                        actions.push(Action::Tool(Tool::Learn));
+                        actions.push(Action::Tool(Tool::Streak));
                     }
                 }
                 if uiicons::button(ui, "random", &tr("Rastgele kelime (Ctrl+R)"), false, true)

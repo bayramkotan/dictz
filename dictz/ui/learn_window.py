@@ -17,6 +17,9 @@ click on the flame opens "Serim" with the calendar, the savers and badges.
 0.4.6: a much bigger "Serim" (``streak_view.py``): a flame that grows, the
 road to the next mark, months with golden days and a medal, this week beside
 the last one, awards in steps, and a broken row that can come back.
+
+0.4.7: *Kelimeler* (``study_view.py``) is the first page: words of topics, lists
+and the reader's own, taught with the dictionaries; the course is *Dersler*.
 """
 from __future__ import annotations
 
@@ -73,6 +76,7 @@ from .learn_draw import (
     picture,
     round_pen,
 )
+from .study_view import Words
 
 HUES = ("#3b6cf6", "#8b5cf6", "#0ea5b7", "#16a34a", "#eb8a00", "#e5487d", "#ef6a3a")
 FLAGS = Path(__file__).resolve().parent.parent / "resources" / "flags"
@@ -403,13 +407,15 @@ def scroll(widget: QWidget) -> QScrollArea:
     return a
 
 
-class LearnWindow(QDialog):
+class LearnWindow(Words, QDialog):
     """``say(lang, word) -> bool`` reads a word aloud (False = it will not)."""
 
     def __init__(self, data_dir: Path | None, say: Callable[[str, str], bool] | None = None,
                  can_hear: Callable[[str], bool] | None = None, parent: QWidget | None = None,
                  words: Callable[[], list[str]] | None = None, article: Callable[[str], str] | None = None,
-                 looked: Callable[[], list[dict]] | None = None, changed: Callable[[], None] | None = None):
+                 looked: Callable[[], list[dict]] | None = None, changed: Callable[[], None] | None = None,
+                 study_words: Callable[[list[str]], list[list[dict]]] | None = None,
+                 lookup: Callable[[str], None] | None = None):
         super().__init__(parent)
         self._favorites = words or list
         self._looked = looked or list  # the history: {word, time}, the newest first
@@ -421,9 +427,10 @@ class LearnWindow(QDialog):
         self._awards: list[tuple[str, int]] = []  # the awards that have just gone up
         self._explained: dict[str, bool] = {}
         self._article = article or (lambda _w: "")
-        self.setWindowTitle(t("Resimli dersler"))
+        self._start_words(study_words, lookup)
+        self.setWindowTitle(t("Öğren"))
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
-        self.resize(780, 700)
+        self.resize(820, 740)
         self.course = crs.load()
         self.progress = crs.Progress(data_dir)
         self._say = say or (lambda *_: False)
@@ -443,8 +450,13 @@ class LearnWindow(QDialog):
 
     def today_again(self) -> None:
         """Opened again: another day may have begun."""
-        if self.isHidden() and not self._steps and not self._card_keys:
+        if self.isHidden() and not self._steps and not self._round and not self._card_keys:
             self._topics()
+
+    def show_row(self) -> None:
+        """Serim (the flame in the toolbar); an open lesson goes on."""
+        if not self._steps and not self._round and not self._card_keys:
+            self._row_page()
 
     # ------------------------------------------------------------ helpers
     @property
@@ -479,30 +491,15 @@ class LearnWindow(QDialog):
         self.unit, self._event, self._steps, self._next_parts, self._in_today = None, None, [], [], False
         self.progress.new_day()
         self._changed()
+        self._group = None
+        if self._tab == "words":
+            self._words_page()
+            return
+        p = self.progress
         w = QWidget()
         col = QVBoxLayout(w)
         col.setContentsMargins(18, 14, 18, 0)
-        top = QHBoxLayout()
-        box = QComboBox()
-        box.setIconSize(QSize(24, 17))
-        for code, name in self.course.langs:
-            if code != current():
-                flag = FLAGS / f"{code}.png"
-                box.addItem(QIcon(str(flag)) if flag.exists() else QIcon(), name, code)
-        box.setCurrentIndex(max(box.findData(self.lang), 0))
-        box.setMinimumHeight(32)
-        box.setToolTip(t("Hangi dili öğrenmek istiyorsun?"))
-        box.activated.connect(lambda i: self._set_lang(box.itemData(i)))
-        top.addWidget(box)
-        top.addStretch(1)
-        p = self.progress
-        for text, tip in ((f"★ {p.learnt(self.lang)}", t("öğrenildi")),
-                          (f"{p.today} / {p.goal}", t("Günlük hedef"))):
-            x = label(text, 12.5, bold=True)
-            x.setToolTip(tip)
-            top.addWidget(x)
-            top.addSpacing(10)
-        col.addLayout(top)
+        col.addLayout(self._top_row())
         due = p.due(self.course, self.lang)
         done = p.row.done(date.today().toordinal())
         col.addWidget(self._today_card(due, done))
@@ -529,6 +526,40 @@ class LearnWindow(QDialog):
         col.addWidget(area, 1)
         self._page(w)
         QTimer.singleShot(0, lambda: area.verticalScrollBar().setValue(max(0, (now // 4 - 1) * 172)))
+
+    def _top_row(self) -> QHBoxLayout:
+        """The language, the two halves, words learnt and the day's goal."""
+        top = QHBoxLayout()
+        box = QComboBox()
+        box.setIconSize(QSize(24, 17))
+        for code, name in self.course.langs:
+            if code != current():
+                flag = FLAGS / f"{code}.png"
+                box.addItem(QIcon(str(flag)) if flag.exists() else QIcon(), name, code)
+        box.setCurrentIndex(max(box.findData(self.lang), 0))
+        box.setMinimumHeight(32)
+        box.setToolTip(t("Hangi dili öğrenmek istiyorsun?"))
+        box.activated.connect(lambda i: self._set_lang(box.itemData(i)))
+        top.addWidget(box)
+        top.addSpacing(12)
+        for name, text in (("words", "Kelimeler"), ("lessons", "Dersler")):
+            b = Chunky(t(text), HUES[0] if self._tab == name else None, size=11.5)
+            b.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+            b.clicked.connect(lambda _=False, name=name: self._show_tab(name))
+            top.addWidget(b)
+        top.addStretch(1)
+        p = self.progress
+        for text, tip in ((f"★ {p.learnt(self.lang)}", t("öğrenildi")),
+                          (f"{p.today} / {p.goal}", t("Günlük hedef"))):
+            x = label(text, 12.5, bold=True)
+            x.setToolTip(tip)
+            top.addWidget(x)
+            top.addSpacing(10)
+        return top
+
+    def _show_tab(self, name: str) -> None:
+        self._tab = name
+        self._topics()
 
     def _set_lang(self, lang: str) -> None:
         self.progress.lang = lang
@@ -888,11 +919,16 @@ class LearnWindow(QDialog):
     def _start(self, steps: list, seed: int) -> None:
         self._steps, self._dice = steps, crs.Dice(seed + 1)
         self._at, self._asked, self._right, self._missed = 0, 0, 0, set()
+        self._lesson_page(self._stop)
+        self._open()
+
+    def _lesson_page(self, leave: Callable[[], None]) -> None:
+        """The frame of a lesson or a round: the bar, the step, the answer's strip."""
         w = QWidget()
         col = QVBoxLayout(w)
         col.setContentsMargins(18, 14, 18, 18)
         top = QHBoxLayout()
-        top.addWidget(self._back(self._stop))
+        top.addWidget(self._back(leave))
         self._bar = Bar()
         self._bar.hue = QColor(self.hue)
         top.addWidget(self._bar, 1)
@@ -901,13 +937,19 @@ class LearnWindow(QDialog):
         col.addLayout(self._place, 1)
         self._strip = QLabel()
         self._strip.setMinimumHeight(52)
+        self._strip.setWordWrap(True)
         self._strip.setTextFormat(Qt.TextFormat.PlainText)
         col.addWidget(self._strip)
         self._go = Chunky(t("Devam"), self.hue, size=13)
-        self._go.clicked.connect(self._next)
+        self._go.clicked.connect(lambda: self._round_next() if self._round else self._next())
         col.addWidget(self._go)
+        self._know = QToolButton()
+        self._know.setText(t("Bunu zaten biliyorum"))
+        self._know.setAutoRaise(True)
+        self._know.clicked.connect(self._round_known)
+        self._know.hide()
+        col.addWidget(self._know, 0, Qt.AlignmentFlag.AlignHCenter)
         self._page(w)
-        self._open()
 
     def _stop(self) -> None:
         """Out of an unfinished lesson: ten answers were a day all the same."""
@@ -924,19 +966,8 @@ class LearnWindow(QDialog):
 
     def _open(self) -> None:
         s = self._steps[self._at]
-        self._answered = False
-        self._buttons: list[Chunky] = []
-        self._built: list[int] = []
-        self._bar.part = self._at / len(self._steps)
-        self._bar.update()
-        self._strip.setText("")
-        self._strip.setStyleSheet("")
+        self._clear_step(len(self._steps))
         self._go.setVisible(s.ask == "meet")
-        while self._place.count():
-            old = self._place.takeAt(0).widget()
-            if old is not None:
-                old.hide()
-                old.deleteLater()
         w = QWidget()
         col = QVBoxLayout(w)
         col.setSpacing(8)
@@ -952,6 +983,20 @@ class LearnWindow(QDialog):
         if s.ask in ("meet", "listen"):
             QTimer.singleShot(250, lambda: self._steps and self._steps[self._at] is s and self._hear(s.word))
         self.setFocus()
+
+    def _clear_step(self, steps: int) -> None:
+        self._answered = False
+        self._buttons: list[Chunky] = []
+        self._built: list[int] = []
+        self._bar.part = self._at / steps
+        self._bar.update()
+        self._strip.setText("")
+        self._strip.setStyleSheet("")
+        while self._place.count():
+            old = self._place.takeAt(0).widget()
+            if old is not None:
+                old.hide()
+                old.deleteLater()
 
     def _hear(self, w: crs.Word) -> None:
         if self._can_hear(self.lang):
@@ -1134,16 +1179,16 @@ class LearnWindow(QDialog):
             self._hear(s.word)
         self._show_answer(ok, f"{s.word.of(self.lang)}  =  {s.word.of(self.native)}")
 
-    def _show_answer(self, ok: bool, text: str) -> None:
+    def _show_answer(self, ok: bool, text: str, nearly: bool = False) -> None:
         self._answered = True
         color = GOOD if ok else BAD
-        first = (t("Harika!"), t("Çok iyi!"), t("Mükemmel!"))[self._at % 3] if ok else t("Doğrusu")
+        first = (t("Harika!"), t("Çok iyi!"), t("Mükemmel!"))[self._at % 3] if ok and not nearly else t("Doğrusu")
         self._strip.setText(first + (f"\n{text}" if text else ""))
         back = mix(self.palette().color(QPalette.ColorRole.Window), color, 0.22).name()
         self._strip.setStyleSheet(f"background: {back}; border-radius: 12px; padding: 8px 14px; font-weight: 600; font-size: 12.5pt;")
         self._go.hue = color
         self._go.setVisible(True)
-        self._bar.part = (self._at + 1) / len(self._steps)
+        self._bar.part = (self._at + 1) / len(self._round or self._steps)
         self._bar.update()
 
     def _next(self) -> None:
@@ -1194,6 +1239,8 @@ class LearnWindow(QDialog):
     # ------------------------------------------------------------ keys
     def keyPressEvent(self, e) -> None:  # noqa: N802
         key, text = e.key(), e.text()
+        if self._words_key(key, text):
+            return
         if key == Qt.Key.Key_Escape:
             if self._card_keys:
                 self._cards_stop()

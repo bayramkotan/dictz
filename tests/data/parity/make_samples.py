@@ -828,6 +828,57 @@ def write_sysvoice_golden() -> None:
     (HERE / "sysvoice_golden.json").write_text(json.dumps(g, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
+STUDY = {  # word: (language, articles)
+    "house": ("en", [
+        ("Simple English", "house", ["EN", "EN"], '<div class="dz-head"><i class="dz-pos">noun</i> <span class="dz-ipa">[…]</span> '
+         '<span class="dz-ipa">/haʊs/</span></div><ol class="dz-senses"><li>A building that one family lives in.<div class="dz-ex">'
+         '<i>They live in a big house.</i></div></li><li><small class="dz-tag">slang</small> A bad thing.<div class="dz-ex">'
+         '<i>That is so house of you.</i></div></li></ol><div class="dz-forms"><small><b>houses</b> <i>plural</i></small></div><hr>'
+         '<div class="dz-head"><i class="dz-pos">verb</i></div><ol class="dz-senses"><li>To give a home.<div class="dz-ex">'
+         '<i>The building houses a school.</i></div><div class="dz-forms"><small><a href="bword://put up">put up</a></small></div></li></ol>'),
+        ("English–Turkish", "House", ["EN", "TR"], '<div class="dz-head"><i class="dz-pos">Özel ad</i></div><ol class="dz-senses"><li>Bir soyadı.</li></ol>'),
+        ("English–German", "house", ["EN", "DE"], '<div class="dz-head"><i class="dz-pos">Substantiv</i></div><ol class="dz-senses"><li>Haus'
+         '<div class="dz-ex"><i>In this house lives a family.</i> <span class="dz-tr">— In diesem Haus wohnt eine Familie.</span></div></li></ol>'),
+        ("Sözlük", "house", None, "<b>house</b> <i>(i.)</i><br>1. ev<br>2. konut &amp; yurt")]),
+    "öğretmen": ("tr", [("Türkçe", "öğretmen", ["TR", "TR"], "öğretmen; mesleği bilgi öğretmek olan kimse, muallim, muallime: "
+                         "okulda ders veren, çocukları yetiştiren ve onlara yol gösteren insan; hoca<br>Öğretmen sınıfa girdi.")]),
+    "爱": ("zh", [("汉英", "爱", ["ZH", "EN"], '<ol class="dz-senses"><li>to love<div class="dz-ex"><i>我很爱我的家人和朋友们。</i></div></li></ol>')]),
+    "filled": ("en", [("English–Turkish", "filled", ["EN", "TR"], "fill sözcüğünün geçmiş zamanı")]),
+}
+
+
+def write_study() -> None:
+    """Teaching words (0.4.7): what the articles say and the steps of a round."""
+    from dictz.core import course, study
+
+    c, facts, rounds = course.load(), [], []
+    entries = {w: [{"title": a, "headword": h, "pair": p, "html": x} for a, h, p, x in e] for w, (_, e) in STUDY.items()}
+    for word, (lang, _) in STUDY.items():
+        for native in ("tr", "de", "en"):
+            for key in (lang, "*"):
+                w = study.StudyWord(key, "" if key == "*" else lang, word)
+                f = study.facts(word, w.lang, native, entries[word])
+                s = study.Studied(w, f)
+                facts.append({"word": word, "lang": w.lang, "native": native, "senses": f.senses, "examples": f.examples, "ipa": f.ipa,
+                              "forms": f.forms, "near": f.near, "source": f.source, "own": f.own, "of": f.lang, "meaning": s.meaning,
+                              "gap": s.gap, "form": s.is_form})
+    for lang, native, unit in (("en", "tr", 6), ("tr", "en", 17), ("ja", "de", 4), ("ar", "fr", 9), ("en", "tr", 22)):
+        g = study.topics(c, lang, native)[unit % (25 if lang in ("en", "tr") else 19)]
+        pool = [study.Studied(w, study.facts(w.word, lang, native, entries["house"])) for w in g.words[:14]]
+        for seed in (3, 8):
+            steps = study.plan(pool[:5], [(w, i) for i, w in enumerate(pool[5:10])], pool, native, course.Dice(seed), voice=seed == 3)
+            rounds.append({"lang": lang, "native": native, "group": g.id, "count": len(g.words), "seed": seed,
+                           "steps": [[s.drill, s.item.word.word, [o.word.word for o in s.options], s.letters] for s in steps]})
+    lists = [[lang, [[g.id, len(g.words), g.words[7].word, g.words[7].reading, g.words[7].meaning] for g in study.lists(c, lang, "tr")]]
+             for lang in ("en", "zh", "sw", "nl")]
+    (HERE / "study_golden.json").write_text(json.dumps({
+        "entries": entries, "facts": facts, "rounds": rounds, "lists": lists,
+        "written": [[a, b, study.written(a, b)] for a, b in ((" Journey", "journey"), ("schon", "schön"), ("jurney", "journey"), ("", "a"), ("İNEK", "inek"))],
+        "spots": [[a, b, lang, study.spot(a, b, lang)] for a, b, lang in (
+            ("The houses and a House.", "house", "en"), ("warehouse", "house", "en"), ("我爱你", "爱", "zh"), ("अंगूर है", "अंगू", "hi"))],
+    }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+
 def write_course() -> None:
     """The picture course: Rust's copy of the words, the pictures in one zip
     (stored, fixed dates: the same bytes every time), and plans to compare."""
@@ -839,6 +890,7 @@ def write_course() -> None:
     src, out = ROOT / "dictz" / "resources" / "course", ROOT / "dictz-rs" / "src" / "course"
     out.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src / "course.json", out / "course.json")
+    shutil.copyfile(src.parent / "wordlists.zip", out / "wordlists.zip")
     shutil.copyfile(src.parent / "keyboards.json", ROOT / "dictz-rs" / "src" / "keyboards.json")
     shutil.copyfile(src / "LICENSE-noto-emoji.txt", out / "LICENSE-noto-emoji.txt")
     with zipfile.ZipFile(out / "pics.zip", "w", zipfile.ZIP_STORED) as z:
@@ -1005,5 +1057,6 @@ if __name__ == "__main__":
     write_sysvoice_golden()
     write_tools_golden()
     write_course()
+    write_study()
     write_terminal_golden()
     print("written:", sorted(p.name for p in HERE.iterdir()))

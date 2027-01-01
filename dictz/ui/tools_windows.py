@@ -1001,8 +1001,26 @@ class ToolsMixin:
         parts = [f"{self.query_manager.title(e.dictionary_id)}\n{without_files(to_text(e.definition)).strip()}" for e in entries]
         return "\n\n".join([note] * bool(note) + parts)[:6000]
 
+    def _study_words(self, words: list[str]) -> list[list[dict]]:
+        """Every article of words to be taught; nothing goes to the history."""
+        from ..core.convert import as_html
+
+        qm = self.query_manager
+        return [[{"title": qm.title(e.dictionary_id), "headword": e.headword, "html": as_html(e.definition),
+                  "pair": qm.langs(e.dictionary_id)} for e in qm.search(w, max_articles=12)] for w in words]
+
+    def _study_lookup(self, word: str) -> None:
+        self._open_word(word)
+        self.raise_()
+        self.activateWindow()
+
+    def _serim(self) -> None:
+        """The flame in the toolbar: the page of the days in a row."""
+        self._learn()
+        self._learn_window.show_row()
+
     def _learn(self) -> None:
-        """The picture course (``ui/learn_window.py``)."""
+        """Words and the picture course (``ui/learn_window.py``)."""
         from ..core import voices
         from .learn_window import LearnWindow
 
@@ -1017,7 +1035,8 @@ class ToolsMixin:
             w = self._learn_window = LearnWindow(
                 self.query_manager.data_dir, lambda lang, word: self._reader().say(lang, word, self._learn_window),
                 can_hear, self, words=lambda: self.history.favorites(100_000), article=self._card_text,
-                looked=lambda: self.history.history_items(300), changed=self._refresh_streak)
+                looked=lambda: self.history.history_items(300), changed=self._refresh_streak,
+                study_words=self._study_words, lookup=self._study_lookup)
         w.today_again()
         w.show()
         w.raise_()

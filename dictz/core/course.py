@@ -59,6 +59,7 @@ class Unit:
 class Course:
     langs: list  # (id, own name)
     units: list
+    more: list = field(default_factory=list)  # topics of English and Turkish words without pictures (core/study.py)
 
     def has(self, lang: str) -> bool:
         return any(x == lang for x, _ in self.langs)
@@ -84,7 +85,7 @@ def load() -> Course:
         [(x["id"], x["name"]) for x in raw["langs"]],
         [Unit(u["id"], u["pic"], u["title"],
               [Word(w["id"], w["pic"], dict(zip(ids, w["w"], strict=True)), w["r"]) for w in u["words"]])
-         for u in raw["units"]])
+         for u in raw["units"]], raw["more"])
 
 
 def picture(pic: str) -> Path:
@@ -231,6 +232,7 @@ class Progress:
         self.last_day = ""
         self.goal = 20
         self.lang = ""
+        self.group = ""  # where new words come from (0.4.7)
         try:
             m = json.loads(self.file.read_text(encoding="utf-8")) if self.file else {}
         except (OSError, ValueError):
@@ -244,6 +246,7 @@ class Progress:
             self.new_day()
             self.goal = int(m.get("goal") or 20)
             self.lang = str(m.get("lang") or "")
+            self.group = str(m.get("group") or "")
 
     def save(self) -> None:
         if self.file is None:
@@ -251,12 +254,31 @@ class Progress:
         self.file.parent.mkdir(parents=True, exist_ok=True)
         part = self.file.with_suffix(".json.part")
         part.write_text(json.dumps({
-            "lang": self.lang, "goal": self.goal, "today": self.today, "last_day": self.last_day,
+            "lang": self.lang, "group": self.group, "goal": self.goal, "today": self.today, "last_day": self.last_day,
             **self.row.write(), "stars": self.stars, "cards": self.cards,
         }, ensure_ascii=False), encoding="utf-8")
         part.replace(self.file)
 
-    def grade(self, lang: str, word: str, right: bool, now: float | None = None) -> None:
+    def tried(self, now: float | None = None) -> None:
+        """An exercise of a word was done (0.4.7: a taught word is graded once,
+        after its last step)."""
+        day = date.fromtimestamp(time.time() if now is None else now)
+        self.new_day(day)
+        self.today += 1
+        self.event = self.row.answered(day.toordinal(), self.today) or self.event
+
+    def know(self, lang: str, word: str, now: float | None = None) -> None:
+        """"I know this one": not taught, only asked again much later."""
+        now = time.time() if now is None else now
+        c = self.cards.setdefault(f"{lang}|{word}", {"b": 0, "d": 0, "s": 0, "r": 0})
+        c["s"] += 1
+        c["r"] += 1
+        c["b"] = max(c["b"], 4)
+        c["d"] = int((now + DAYS[4] * 86400) * 1000)
+
+    def grade(self, lang: str, word: str, right: bool, now: float | None = None, counted: bool = True,
+              keep: bool = False) -> None:
+        """``keep``: not quite known, it stays in its box."""
         now = time.time() if now is None else now
         c = self.cards.setdefault(f"{lang}|{word}", {"b": 0, "d": 0, "s": 0, "r": 0})
         day = date.fromtimestamp(now)
@@ -267,9 +289,11 @@ class Progress:
         if right:
             c["r"] += 1
             c["b"] = min(c["b"] + 1, len(DAYS) - 1)
-        else:
+        elif not keep:
             c["b"] = 0
-        c["d"] = int((now + (DAYS[c["b"]] * 86400 if right else 120)) * 1000)
+        c["d"] = int((now + (max(DAYS[c["b"]], 1) * 86400 if right or keep else 120)) * 1000)
+        if not counted:
+            return
         self.today += 1
         self.event = self.row.answered(day.toordinal(), self.today) or self.event
 

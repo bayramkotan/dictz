@@ -106,6 +106,7 @@ pub mod stardict;
 #[cfg(feature = "center")]
 pub mod stats;
 pub mod streak;
+pub mod study;
 pub mod suggest;
 pub mod sysvoice;
 #[cfg(any(feature = "cli", feature = "gui"))]

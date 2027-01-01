@@ -32,6 +32,20 @@ struct RawLang {
 struct Raw {
     langs: Vec<RawLang>,
     units: Vec<Unit>,
+    more: Vec<More>,
+}
+
+/// A topic's English and Turkish words without pictures (`study.rs`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct More {
+    /// The topic's id (one of the units, or a new one).
+    pub id: String,
+    /// Its name (Turkish, translated by `i18n`).
+    pub title: String,
+    /// Its picture.
+    pub pic: String,
+    /// English, Turkish.
+    pub words: Vec<[String; 2]>,
 }
 
 /// One word: its picture, its name in each language and how it is read.
@@ -89,6 +103,8 @@ pub struct Course {
     pub langs: Vec<(String, String)>,
     /// The topics in order.
     pub units: Vec<Unit>,
+    /// More words, and topics, for English and Turkish.
+    pub more: Vec<More>,
 }
 
 impl Course {
@@ -133,6 +149,7 @@ pub fn load() -> &'static Course {
         Course {
             langs: raw.langs.into_iter().map(|l| (l.id, l.name)).collect(),
             units: raw.units,
+            more: raw.more,
         }
     })
 }
@@ -155,7 +172,7 @@ pub fn explained_in(lang: &str, interface: &str) -> String {
 
 // ------------------------------------------------------------ letters
 
-fn is_mark(c: char) -> bool {
+pub(crate) fn is_mark(c: char) -> bool {
     matches!(c, '\u{300}'..='\u{36f}' | '\u{64b}'..='\u{65f}' | '\u{900}'..='\u{903}'
         | '\u{93a}'..='\u{94f}' | '\u{962}' | '\u{963}' | '\u{fe0f}')
 }
@@ -447,6 +464,8 @@ pub struct Progress {
     pub goal: u32,
     /// The language learnt last.
     pub lang: String,
+    /// Where new words come from (0.4.7, `study.rs`).
+    pub group: String,
 }
 
 /// The local date of `now` (seconds) moved by `days`, as yyyy-mm-dd (SQLite
@@ -535,6 +554,7 @@ impl Progress {
                 n => n,
             },
             lang: text("lang"),
+            group: text("group"),
             file,
         };
         p.new_day();
@@ -564,7 +584,7 @@ impl Progress {
         }
         let part = file.with_extension("json.part");
         let mut m = json!({
-            "lang": self.lang, "goal": self.goal, "today": self.today, "last_day": self.last_day,
+            "lang": self.lang, "group": self.group, "goal": self.goal, "today": self.today, "last_day": self.last_day,
             "stars": self.stars, "cards": self.cards,
         });
         if let Some(m) = m.as_object_mut() {
@@ -581,8 +601,18 @@ impl Progress {
 
     /// Record an answer given at `now` (seconds).
     pub fn grade_at(&mut self, lang: &str, word: &str, right: bool, now: f64) {
-        let today = day(now, 0);
-        self.begin(today.clone());
+        self.move_card(lang, word, right, false, now);
+        self.tried(now);
+    }
+
+    /// A word taught in several steps is graded once (0.4.7): without a slip
+    /// it moves up a box, with one it stays, with more it starts again.
+    pub fn taught(&mut self, lang: &str, word: &str, slips: u32, now: f64) {
+        self.move_card(lang, word, slips == 0, slips == 1, now);
+    }
+
+    fn move_card(&mut self, lang: &str, word: &str, right: bool, keep: bool, now: f64) {
+        self.begin(day(now, 0));
         let c = self.cards.entry(format!("{lang}|{word}")).or_default();
         if c.s > 0 && c.d as f64 <= now * 1000.0 {
             *self.row.did.entry("review".into()).or_default() += 1;
@@ -591,20 +621,35 @@ impl Progress {
         if right {
             c.r += 1;
             c.b = (c.b + 1).clamp(0, DAYS.len() as i64 - 1);
-        } else {
+        } else if !keep {
             c.b = 0;
         }
-        let wait = if right {
-            DAYS[c.b as usize] * 86400
+        let wait = if right || keep {
+            DAYS[c.b.clamp(0, DAYS.len() as i64 - 1) as usize].max(1) * 86400
         } else {
             120
         };
         c.d = ((now + wait as f64) * 1000.0) as i64;
+    }
+
+    /// An exercise of a word was done.
+    pub fn tried(&mut self, now: f64) {
+        let today = day(now, 0);
+        self.begin(today.clone());
         self.today += 1;
         self.event = self
             .row
             .answered(streak::number(&today), self.today)
             .or(self.event);
+    }
+
+    /// "I know this one": not taught, only asked again much later.
+    pub fn know(&mut self, lang: &str, word: &str, now: f64) {
+        let c = self.cards.entry(format!("{lang}|{word}")).or_default();
+        c.s += 1;
+        c.r += 1;
+        c.b = c.b.max(4);
+        c.d = ((now + (DAYS[4] * 86400) as f64) * 1000.0) as i64;
     }
 
     /// A word looked up in a dictionary was asked.

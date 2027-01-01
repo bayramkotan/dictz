@@ -368,7 +368,7 @@ impl Learn {
                 self.in_today = false;
                 self.scroll = true;
                 self.mine_known = false; // the window asks again
-                self.page = Page::Topics;
+                self.home();
             }
         }
     }

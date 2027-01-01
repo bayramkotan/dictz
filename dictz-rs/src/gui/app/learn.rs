@@ -18,6 +18,8 @@ use crate::streak::Event;
 
 #[path = "row.rs"]
 mod row;
+#[path = "study.rs"]
+mod study;
 #[path = "today.rs"]
 mod today;
 
@@ -82,7 +84,13 @@ impl Pictures {
 
 #[derive(Default, PartialEq, Clone, Copy)]
 enum Page {
+    /// The words (0.4.7, study.rs): the first page, a group, a word, a round.
     #[default]
+    Words,
+    Group,
+    Word,
+    Round,
+    RoundEnd,
     Topics,
     Topic,
     Lesson,
@@ -156,6 +164,7 @@ pub(super) struct Learn {
     awards: Vec<(&'static str, u32)>,
     began: Option<f64>,
     months_back: i64,
+    words: study::Words,
 }
 
 /// How a chunky button looks.
@@ -356,7 +365,8 @@ impl Learn {
 
     // ------------------------------------------------------------ the topics
 
-    fn topics(&mut self, ui: &mut egui::Ui, flags: &mut super::super::langflags::Flags) {
+    /// The language, the two halves, words learnt and the day's goal.
+    fn top_row(&mut self, ui: &mut egui::Ui, flags: &mut super::super::langflags::Flags) {
         let c = course::load();
         ui.horizontal(|ui| {
             let lang = self.lang().to_string();
@@ -383,12 +393,15 @@ impl Learn {
                                 self.progress.lang = code.clone();
                                 let _ = self.progress.save();
                                 self.scroll = true;
+                                self.home();
                             }
                         });
                     }
                 })
                 .response
                 .on_hover_text(tr("Hangi dili öğrenmek istiyorsun?"));
+            ui.add_space(10.0);
+            self.halves(ui);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let p = &self.progress;
                 let t = |s: String| RichText::new(s).size(15.0).strong();
@@ -401,6 +414,14 @@ impl Learn {
                 star(ui.painter(), r.center(), 7.5, GOLD);
             });
         });
+    }
+
+    fn topics(&mut self, ui: &mut egui::Ui, flags: &mut super::super::langflags::Flags) {
+        let c = course::load();
+        self.top_row(ui, flags);
+        if self.page != Page::Topics {
+            return;
+        }
         ui.add_space(4.0);
         let lang = self.lang().to_string();
         let due = self.progress.due(&lang);
@@ -565,7 +586,7 @@ impl Learn {
     fn card(&mut self, ui: &mut egui::Ui) {
         let hue = HUES[CARDS];
         let Some(word) = self.deck.first().cloned() else {
-            self.page = Page::Topics;
+            self.home();
             return;
         };
         let mut leave = false;
@@ -680,7 +701,7 @@ impl Learn {
         let (lang, native) = (self.lang().to_string(), self.native());
         ui.horizontal(|ui| {
             if Self::back(ui) {
-                self.page = Page::Topics;
+                self.home();
                 self.scroll = true;
             }
             self.picture(ui, &u.pic, 50.0);
@@ -1381,11 +1402,19 @@ impl DictzApp {
             if !course::load().has(&l.progress.lang) {
                 l.progress.lang = if current() == "en" { "de" } else { "en" }.into();
             }
-            l.page = Page::Topics;
+            l.home();
             l.scroll = true;
             l.mine_known = false;
         }
         l.open = true;
+    }
+
+    /// The flame in the toolbar: "Serim"; an open lesson goes on.
+    pub(super) fn open_row(&mut self) {
+        self.open_learn();
+        if self.learn.steps.is_empty() && self.learn.page != Page::Round {
+            self.learn.page = Page::Row;
+        }
     }
 
     /// Is a voice for `lang` on this computer?
@@ -1474,12 +1503,13 @@ impl DictzApp {
         let mut open = true;
         let mut asked = Vec::new(); // 🔊 pressed: read, or offer the voice
         let mut quiet = Vec::new(); // read only when a voice is there
+        let (mut told, mut softly) = (Vec::new(), Vec::new()); // the same with their language
         let screen = ctx.screen_rect();
         let size = vec2(
-            (screen.width() - 40.0).clamp(480.0, 780.0),
-            (screen.height() - 80.0).clamp(420.0, 640.0),
+            (screen.width() - 40.0).clamp(480.0, 840.0),
+            (screen.height() - 80.0).clamp(420.0, 700.0),
         );
-        egui::Window::new(tr("Resimli dersler"))
+        egui::Window::new(tr("Öğren"))
             .collapsible(false)
             .resizable(false)
             .open(&mut open)
@@ -1491,6 +1521,11 @@ impl DictzApp {
                 ui.set_min_size(size);
                 ui.set_max_size(size);
                 match l.page {
+                    Page::Words => l.words_page(ui, &mut self.flags),
+                    Page::Group => l.group_page(ui, hear),
+                    Page::Word => l.word_page(ui, &mut told),
+                    Page::Round => l.round_page(ui, &mut told, &mut softly),
+                    Page::RoundEnd => l.round_end(ui),
                     Page::Topics => l.topics(ui, &mut self.flags),
                     Page::Topic => l.topic(ui, &mut asked),
                     Page::End => l.end(ui, &mut asked),
@@ -1520,14 +1555,16 @@ impl DictzApp {
             });
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
             match self.learn.page {
-                Page::Topics => open = false,
-                Page::Topic => self.learn.page = Page::Topics,
+                Page::Topics | Page::Words => open = false,
+                Page::Topic | Page::Group => self.learn.home(),
+                Page::Word => self.learn.page = Page::Group,
+                Page::Round => self.learn.round_stop(),
                 Page::Card => {
                     self.learn.parts.clear();
                     self.learn.end_cards();
                 }
-                Page::Row => self.learn.page = Page::Topics,
-                Page::Day | Page::End => {
+                Page::Row => self.learn.home(),
+                Page::Day | Page::End | Page::RoundEnd => {
                     self.learn.celebrated();
                     self.learn.stop();
                 }
@@ -1539,6 +1576,7 @@ impl DictzApp {
                 self.learn.back = Some(self.card_text(&w));
             }
         }
+        self.study_wants(hear);
         if self.learn.page == Page::Topics && !self.learn.mine_known {
             self.learn.mine = self.due_favorites();
             self.learn.looked = self.looked_due();
@@ -1551,7 +1589,11 @@ impl DictzApp {
             let _ = self.learn.progress.save();
             self.learn.open = false;
         }
-        if let Some(w) = asked.pop() {
+        if let Some((l, w)) = told.pop() {
+            self.say_text(&l, &w, None);
+        } else if let Some((l, w)) = softly.pop().filter(|x| self.can_hear(&x.0)) {
+            self.say_text(&l, &w, None);
+        } else if let Some(w) = asked.pop() {
             self.say_text(&lang, &w, None);
         } else if let (true, Some(w)) = (hear, quiet.pop()) {
             self.say_text(&lang, &w, None);

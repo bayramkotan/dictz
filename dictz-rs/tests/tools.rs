@@ -448,3 +448,95 @@ fn the_language_of_a_text() {
     assert_eq!(text_lang("xyz", |_| vec![], "de"), "de");
     assert_eq!(text_lang("xyz", |_| vec![], ""), "");
 }
+
+#[test]
+fn teaching_words_like_python() {
+    use dictz::study::{self, Drill, Entry, Studied, StudyWord};
+    let path = std::env::var("DICTZ_STUDY_GOLDEN").unwrap_or_else(|_| {
+        format!(
+            "{}/../tests/data/parity/study_golden.json",
+            env!("CARGO_MANIFEST_DIR")
+        )
+    });
+    let g: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let text = |v: &serde_json::Value| v.as_str().unwrap().to_string();
+    let entries =
+        |w: &str| -> Vec<Entry> { serde_json::from_value(g["entries"][w].clone()).unwrap() };
+    for f in g["facts"].as_array().unwrap() {
+        let (word, lang, native) = (text(&f["word"]), text(&f["lang"]), text(&f["native"]));
+        let x = study::facts(&word, &lang, &native, &entries(&word));
+        let w = StudyWord {
+            key: if lang.is_empty() {
+                "*".into()
+            } else {
+                lang.clone()
+            },
+            lang: lang.clone(),
+            word: word.clone(),
+            ..Default::default()
+        };
+        let s = Studied::new(w, x);
+        let x = &s.facts;
+        let got = serde_json::json!({
+            "word": word, "lang": lang, "native": native, "senses": x.senses, "examples": x.examples, "ipa": x.ipa,
+            "forms": x.forms, "near": x.near, "source": x.source, "own": x.own, "of": x.lang, "meaning": s.meaning,
+            "gap": s.gap(), "form": s.is_form(),
+        });
+        assert_eq!(&got, f);
+    }
+    for r in g["rounds"].as_array().unwrap() {
+        let (lang, native) = (text(&r["lang"]), text(&r["native"]));
+        let t = study::topics(&lang, &native);
+        let t = t.iter().find(|t| r["group"] == t.id.as_str()).unwrap();
+        assert_eq!(r["count"], t.words.len());
+        let pool: Vec<Studied> = t.words[..t.words.len().min(14)]
+            .iter()
+            .map(|w| {
+                let f = study::facts(&w.word, &lang, &native, &entries("house"));
+                Studied::new(w.clone(), f)
+            })
+            .collect();
+        let old: Vec<_> = pool[5..pool.len().min(10)]
+            .iter()
+            .cloned()
+            .zip(0..)
+            .collect();
+        let seed = r["seed"].as_u64().unwrap();
+        let mut dice = dictz::course::Dice::new(seed);
+        let steps = study::plan(&pool[..5], &old, &pool, &native, &mut dice, seed == 3);
+        let got: Vec<_> = steps
+            .iter()
+            .map(|s| {
+                let o: Vec<_> = s.options.iter().map(|o| &o.word.word).collect();
+                serde_json::json!([s.drill.id(), s.item.word.word, o, s.letters])
+            })
+            .collect();
+        assert_eq!(serde_json::json!(got), r["steps"]);
+        assert!(steps.iter().any(|s| s.drill == Drill::Card));
+    }
+    for l in g["lists"].as_array().unwrap() {
+        let got: Vec<_> = study::lists(l[0].as_str().unwrap(), "tr")
+            .iter()
+            .map(|t| {
+                let w = &t.words[7];
+                serde_json::json!([t.id, t.words.len(), w.word, w.reading, w.meaning])
+            })
+            .collect();
+        assert_eq!(serde_json::json!(got), l[1]);
+    }
+    for w in g["written"].as_array().unwrap() {
+        assert_eq!(
+            w[2],
+            study::written(w[0].as_str().unwrap(), w[1].as_str().unwrap())
+        );
+    }
+    for s in g["spots"].as_array().unwrap() {
+        let got = study::spot(
+            s[0].as_str().unwrap(),
+            s[1].as_str().unwrap(),
+            s[2].as_str().unwrap(),
+        );
+        assert_eq!(s[3], serde_json::json!(got));
+    }
+}

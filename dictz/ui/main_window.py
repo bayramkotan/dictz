@@ -407,15 +407,15 @@ class MainWindow(ExtrasMixin, ToolsMixin, MoreMixin, QMainWindow):
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         tb.addWidget(spacer)
-        self.learn_action = self._act(t("Resimli dersler"), self._learn, "Ctrl+Shift+E", "learn",
-                                      tip=t("Resimli dersler") + " (Ctrl+Shift+E)")
+        self.learn_action = self._act(t("Öğren"), self._learn, "Ctrl+Shift+E", "learn",
+                                      tip=t("Öğren") + " (Ctrl+Shift+E)")
         self.random_action = self._act(t("Rastgele"), self._random_word, "Ctrl+R", "random", tip=t("Rastgele kelime (Ctrl+R)"))
         tb.addAction(self.learn_action)
-        # the days in a row beside it (0.4.5): a click opens today's lesson
+        # the days in a row beside it (0.4.5): a click opens "Serim"
         self.streak_button = QToolButton(self)
         self.streak_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.streak_button.setAutoRaise(True)
-        self.streak_button.clicked.connect(lambda: self._learn())
+        self.streak_button.clicked.connect(lambda: self._serim())
         tb.addWidget(self.streak_button)
         self._refresh_streak()
         self._streak_timer = QTimer(self)  # midnight passes while dictz is open
