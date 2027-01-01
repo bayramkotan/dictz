@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.6] — 2027-01-01
+
 ### Your days in a row, much bigger
 His words (2026-12-31): "Çok detaylı çalış ve serileri geliştir. Çok basit duruyor."
 
